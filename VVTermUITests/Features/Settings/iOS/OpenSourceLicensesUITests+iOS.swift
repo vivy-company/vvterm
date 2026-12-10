@@ -26,7 +26,7 @@ final class OpenSourceLicensesUITests: XCTestCase {
         settings.tap()
 
         let about = app.buttons["vvterm.settings.route.aboutAndSupport"]
-        XCTAssertTrue(about.waitForExistence(timeout: 8))
+        XCTAssertTrue(scrollToHittable(about, in: app))
         about.tap()
 
         let licenses = app.buttons["vvterm.settings.openSourceLicenses"]
@@ -53,6 +53,8 @@ final class OpenSourceLicensesUITests: XCTestCase {
                 .waitForExistence(timeout: 5)
         )
 
+        app.navigationBars["Ghostty"].buttons["Open Source & Licenses"].tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
         close.tap()
         XCTAssertTrue(licenses.waitForExistence(timeout: 5))
         XCTAssertTrue(licenses.isHittable)
