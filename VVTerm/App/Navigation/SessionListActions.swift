@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 /// App-level actions coordinate terminal and Files owners without changing their models.
@@ -43,4 +42,3 @@ struct SessionListActions {
         tabManager.disconnectServer(serverID)
     }
 }
-#endif

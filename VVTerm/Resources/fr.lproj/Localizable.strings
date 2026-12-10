@@ -2089,6 +2089,7 @@
 "Select Split Right" = "Sélectionner le volet de droite";
 "Select a destination folder to download a folder." = "Sélectionnez un dossier de destination pour télécharger un dossier.";
 "Server List" = "Liste des serveurs";
+"Grouped by Server" = "Par serveur";
 "Some storage members could not be checked." = "Certains membres du stockage n’ont pas pu être vérifiés.";
 "Spare" = "Secours";
 "Special" = "Spécial";

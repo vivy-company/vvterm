@@ -12,7 +12,15 @@ final class SessionsNavigationUITests: TerminalReconnectUITestCase {
             throw XCTSkip("This check needs an expanded sidebar.")
         }
         let list = app.descendants(matching: .any)["vvterm.serverList.list"].firstMatch
-        let search = app.searchFields["Search servers"]
+        let search: XCUIElement
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let button = app.buttons["vvterm.serverList.search"]
+            XCTAssertTrue(button.isHittable)
+            button.tap()
+            search = app.textFields["vvterm.serverList.searchField"]
+        } else {
+            search = app.searchFields["Search servers"]
+        }
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(search.frame.minX, list.frame.minX)
         XCTAssertLessThanOrEqual(search.frame.maxX, list.frame.maxX)

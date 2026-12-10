@@ -39,6 +39,8 @@ struct SettingsRouteCatalogTests {
     }
 
     @Test("Search finds page titles, labels, and common terms", arguments: [
+        ("Grouped by Server", SettingsRoute.navigationAndStats),
+        ("sidebar", SettingsRoute.navigationAndStats),
         ("cursor", SettingsRoute.terminalAppearance),
         ("tmux", SettingsRoute.sessionsAndConnections),
         ("zellij", SettingsRoute.sessionsAndConnections),

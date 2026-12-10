@@ -394,6 +394,7 @@ struct TerminalReconnectUITestHarness: View {
             credentials.privateKey = privateKey
             try KeychainManager.shared.storeCredentials(credentials, for: server)
             if usesNavigationHarness {
+                fileTabs.disconnect(serverId: server.id)
                 serverManager.stateStore.replaceCollections(
                     servers: navigationFixtureServers(activeServer: server),
                     workspaces: [
@@ -432,7 +433,6 @@ struct TerminalReconnectUITestHarness: View {
                 throw VVTermError.connectionFailed("Cold relaunch snapshot was not restored")
             }
             if usesSessionsHarness {
-                fileTabs.disconnect(serverId: server.id)
                 _ = fileTabs.openTab(for: server, seedPath: "/tmp", hasProAccess: true)
             }
             tabManager.sessionState.selectView(.terminal, for: server.id)

@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 struct SessionListEntry: Identifiable {
@@ -15,15 +14,6 @@ struct SessionListEntry: Identifiable {
         let status: SessionConnectionStatus
         let transport: ShellTransport
         let remoteSession: String
-        var persistentBackend: String? = nil
-
-        var transportLabel: String {
-            switch transport {
-            case .ssh, .sshFallback: "SSH"
-            case .mosh: "Mosh"
-            case .eternalTerminal: "ET"
-            }
-        }
     }
 
     var statuses: [SessionConnectionStatus] {
@@ -31,13 +21,10 @@ struct SessionListEntry: Identifiable {
             if !$0.contains($1) { $0.append($1) }
         }
     }
-    var badges: [String] {
-        panes.flatMap { [$0.transportLabel] + [$0.persistentBackend].compactMap { $0 } }
-            .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-    }
-
     var statusLabel: String { statuses.map(\.label).joined(separator: " · ") }
-    var icon: String { id.view == .files ? "folder" : "terminal" }
+    var statusIndicator: SessionConnectionStatus.Indicator {
+        statuses.map(\.indicator).max { $0.rawValue < $1.rawValue } ?? .disconnected
+    }
 
     static func entries(server: Server, tabManager: TerminalTabManager,
                         fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore) -> [Self] {
@@ -57,9 +44,7 @@ struct SessionListEntry: Identifiable {
                                  title: tabManager.titleStore.displayTitle(forPane: paneID, fallback: tab.title) ?? tab.title,
                                  status: state.map { SessionConnectionStatus(pane: $0, hasResumeCheckpoint: checkpoint) } ?? .ended,
                                  transport: state?.activeTransport ?? .ssh,
-                                 remoteSession: (state?.remoteSessionStatus ?? .off).shortLabel(backendName: backend),
-                                 persistentBackend: state?.remoteSessionStatus == .foreground
-                                    || state?.remoteSessionStatus == .background ? backend : nil)
+                                 remoteSession: (state?.remoteSessionStatus ?? .off).shortLabel(backendName: backend))
                  }, fileStatus: nil, path: nil)
         }
         let files = fileTabs.tabs(for: server.id).map { tab in
@@ -86,4 +71,3 @@ struct SessionListEntry: Identifiable {
         }
     }
 }
-#endif

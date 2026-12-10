@@ -7,6 +7,9 @@ import SwiftUI
 
 #if os(iOS)
 struct ServerListScreen: View {
+    static let floatingButtonSize: CGFloat = 44
+    static let floatingButtonBottomPadding: CGFloat = 8
+
     @ObservedObject var serverManager: ServerManager
     let tabManager: TerminalTabManager
     @ObservedObject var fileTabs: RemoteFileTabManager
@@ -24,6 +27,7 @@ struct ServerListScreen: View {
     let onActiveConnectionSelected: (Server) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var storeManager: StoreManager
     @EnvironmentObject private var appLockManager: AppLockManager
     @State private var showingAddWorkspace = false
@@ -33,7 +37,10 @@ struct ServerListScreen: View {
     @State private var editingEnvironment: ServerEnvironment?
     @State private var environmentToDelete: ServerEnvironment?
     @State private var environmentDeletionError: String?
+    @AppStorage(ServerListLayout.defaultsKey) private var layout = ServerListLayout.defaultValue
     @State private var searchText = ""
+    @State private var showingPhoneSearch = false
+    @FocusState private var phoneSearchFocused: Bool
     @State private var serverFormIntent: ServerFormIntent?
     @State private var serverToMove: Server?
     @State private var lockedServerAlert: Server?
@@ -86,19 +93,33 @@ struct ServerListScreen: View {
     }
 
     private var serverList: some View {
-        List {
-            if !isSidebar || !filteredServers.isEmpty {
-                serversSection
-                    .listRowBackground(compactRowBackground)
-                SessionListSection(servers: filteredServers, tabManager: tabManager,
-                                   fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServerID,
-                                   onOpen: onActiveConnectionSelected)
-                    .listRowBackground(compactRowBackground)
+        let servers = filteredServers
+        return Group {
+            if layout == .grouped {
+                SessionListSection(
+                    servers: servers, tabManager: tabManager,
+                    fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServerID,
+                    onConnect: openServer,
+                    unlockedServerIDs: storeManager.allowsProFeatures ? nil : serverManager.stateStore.unlockedServerIDs(hasProAccess: false),
+                    serverMenu: { server in serverRow(server).managementActions(isLocked: isServerLocked(server), showsConnect: false) },
+                    onOpen: onActiveConnectionSelected
+                )
+            } else {
+                List {
+                    if !isSidebar || !servers.isEmpty {
+                        serversSection(servers)
+                            .listRowBackground(compactRowBackground)
+                        SessionListSection(servers: servers, tabManager: tabManager,
+                                           fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServerID,
+                                           onOpen: onActiveConnectionSelected)
+                            .listRowBackground(compactRowBackground)
+                    }
+                }
             }
         }
         .accessibilityIdentifier("vvterm.serverList.list")
         .overlay(alignment: .center) {
-            if filteredServers.isEmpty {
+            if servers.isEmpty {
                 NoServersEmptyState(
                     onAddServer: { presentAddServer() },
                     onAddWorkspace: { showingAddWorkspace = true },
@@ -108,74 +129,113 @@ struct ServerListScreen: View {
         }
     }
 
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
     @ViewBuilder
-    private var navigationContent: some View {
-        if isSidebar {
-            Group {
-                if #available(iOS 26.0, *) {
-                    serverList
-                        .contentMargins(.top, 8, for: .scrollContent)
-                        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search servers")
-                } else {
-                    serverList
-                        .searchable(text: $searchText, placement: .navigationBarDrawer, prompt: "Search servers")
-                }
-            }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-                .background {
-                    if compactSidebar {
-                        Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-                    }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        workspaceToolbarButton
-                            .accessibilityIdentifier("vvterm.sidebar.workspace")
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: { presentAddServer() }) {
-                            Label("Add Server", systemImage: "plus")
-                        }
-                        .accessibilityIdentifier("vvterm.serverList.add")
-                    }
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Label("Settings", systemImage: "gear")
-                        }
-                        .accessibilityIdentifier("vvterm.serverList.settings")
-                    }
-                }
-        } else {
+    private var searchableServerList: some View {
+        if isPhone {
             serverList
-                .listStyle(.sidebar)
-                .searchable(text: $searchText, prompt: "Search servers")
-                .navigationTitle("Servers")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        workspaceToolbarButton.accessibilityIdentifier("vvterm.sidebar.workspace")
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(action: { presentAddServer() }) { Image(systemName: "plus") }
-                            .accessibilityIdentifier("vvterm.serverList.add")
-                    }
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
-                            showingSettings = true
-                        } label: {
-                            Image(systemName: "gear")
+        } else if isSidebar {
+            if #available(iOS 26.0, *) {
+                serverList
+                    .contentMargins(.top, 8, for: .scrollContent)
+                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search servers")
+            } else {
+                serverList.searchable(text: $searchText, placement: .navigationBarDrawer, prompt: "Search servers")
+            }
+        } else {
+            serverList.searchable(text: $searchText, prompt: "Search servers")
+        }
+    }
+
+    private var navigationContent: some View {
+        Group {
+            if isSidebar {
+                searchableServerList
+                    .scrollContentBackground(.hidden)
+                    .background {
+                        if compactSidebar {
+                            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                         }
-                        .accessibilityIdentifier("vvterm.serverList.settings")
+                    }
+            } else {
+                searchableServerList
+                    .navigationTitle("Servers")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .listStyle(.sidebar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                workspaceToolbarButton.accessibilityIdentifier("vvterm.sidebar.workspace")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button { presentAddServer() } label: { Label("Add Server", systemImage: "plus") }
+                    .accessibilityIdentifier("vvterm.serverList.add")
+            }
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button { showingSettings = true } label: { Label("Settings", systemImage: "gear") }
+                    .accessibilityIdentifier("vvterm.serverList.settings")
+            }
+        }
+    }
+
+    private var phoneSearchControl: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "magnifyingglass")
+                .frame(width: Self.floatingButtonSize, height: Self.floatingButtonSize)
+                .accessibilityHidden(true)
+                .overlay {
+                    if !showingPhoneSearch {
+                        Button { showingPhoneSearch = true } label: {
+                            Color.clear.contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(Text("Search servers"))
+                        .accessibilityIdentifier("vvterm.serverList.search")
                     }
                 }
+            if showingPhoneSearch {
+                TextField("Search servers", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($phoneSearchFocused)
+                    .onAppear { phoneSearchFocused = true }
+                    .accessibilityIdentifier("vvterm.serverList.searchField")
+                Button {
+                    phoneSearchFocused = false
+                    searchText = ""
+                    showingPhoneSearch = false
+                } label: {
+                    Label("Close", systemImage: "xmark.circle.fill")
+                        .frame(minWidth: Self.floatingButtonSize, minHeight: Self.floatingButtonSize)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("vvterm.serverList.closeSearch")
+            }
         }
+        .background { Color.clear.adaptiveGlass().allowsHitTesting(false).accessibilityHidden(true) }
     }
 
     var body: some View {
         navigationContent
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            if isPhone || (layout == .grouped && selectedWorkspace != nil) {
+                HStack(spacing: 8) {
+                    if isPhone { phoneSearchControl }
+                    if selectedWorkspace != nil {
+                        environmentFilterMenu
+                            .adaptiveGlassCircle()
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .animation(showingPhoneSearch && !reduceMotion ? .easeInOut(duration: 0.25) : nil, value: showingPhoneSearch)
+                .padding(.horizontal, 16)
+                .padding(.bottom, Self.floatingButtonBottomPadding)
+            }
+        }
         .sheet(isPresented: $showingAddWorkspace) {
             NavigationStack {
                 WorkspaceFormSheet(
@@ -391,82 +451,105 @@ struct ServerListScreen: View {
     }
 
     @ViewBuilder
-    private var serversSection: some View {
+    private func serversSection(_ servers: [Server]) -> some View {
         Section {
-            if filteredServers.isEmpty {
+            if servers.isEmpty {
                 Color.clear
                     .frame(height: 1)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else {
-                ForEach(filteredServers) { server in
-                    ServerListRow(
-                        serverManager: serverManager,
-                        server: server,
-                        isSidebar: isSidebar,
-                        onTap: { onServerSelected(server) },
-                        onEdit: { serverFormIntent = .edit(server) },
-                        onMove: { serverToMove = server },
-                        onDuplicate: { serverFormIntent = .duplicate(server) },
-                        onWake: { startWake(for: server) },
-                        onLockedTap: { lockedServerAlert = server }
-                    )
+                ForEach(servers) { server in
+                    serverRow(server)
                     .accessibilityIdentifier(
                         "vvterm.serverList.server.\(server.id.uuidString)"
                     )
                 }
             }
         } header: {
-            HStack {
-                Text("Servers")
+            serversHeader
+        }
+    }
 
-                Spacer()
+    private func isServerLocked(_ server: Server) -> Bool {
+        serverManager.isServerLocked(server, hasProAccess: storeManager.allowsProFeatures)
+    }
 
-                if selectedWorkspace != nil {
-                    EnvironmentFilterMenu(
-                        selected: $selectedEnvironment,
-                        environments: environmentOptions,
-                        serverCounts: serverCountsByEnvironment,
-                        onCreateCustom: {
-                            if storeManager.allowsProFeatures {
-                                showingCreateEnvironment = true
-                            } else {
-                                showingCustomEnvironmentAlert = true
-                            }
-                        },
-                        onEditCustom: { environment in
-                            if storeManager.allowsProFeatures {
-                                editingEnvironment = environment
-                            } else {
-                                showingCustomEnvironmentAlert = true
-                            }
-                        },
-                        onDeleteCustom: { environment in
-                            if storeManager.allowsProFeatures {
-                                environmentToDelete = environment
-                            } else {
-                                showingCustomEnvironmentAlert = true
-                            }
-                        }
-                    )
-                }
+    private func openServer(_ server: Server) {
+        if isServerLocked(server) {
+            lockedServerAlert = server
+        } else {
+            onServerSelected(server)
+        }
+    }
+
+    private func serverRow(_ server: Server) -> ServerListRow {
+        ServerListRow(
+            serverManager: serverManager,
+            server: server,
+            isSidebar: isSidebar,
+            onTap: { onServerSelected(server) },
+            onEdit: { serverFormIntent = .edit(server) },
+            onMove: { serverToMove = server },
+            onDuplicate: { serverFormIntent = .duplicate(server) },
+            onWake: { startWake(for: server) },
+            onLockedTap: { lockedServerAlert = server }
+        )
+    }
+
+    private var serversHeader: some View {
+        HStack {
+            Text("Servers")
+
+            Spacer()
+
+            if !isPhone, selectedWorkspace != nil {
+                environmentFilterMenu
+                    .labelStyle(.titleOnly)
+                    .buttonStyle(.plain)
+                    .padding(.trailing, disclosureHeaderAdjustment)
             }
         }
     }
 
-    private var filteredServers: [Server] {
-        guard let workspace = selectedWorkspace else {
-            // If no workspace selected, show all servers
-            let allServers = serverManager.servers
-            if searchText.isEmpty { return allServers }
-            let lowercased = searchText.lowercased()
-            return allServers.filter {
-                $0.name.lowercased().contains(lowercased) ||
-                $0.host.lowercased().contains(lowercased)
-            }
-        }
+    // Match the trailing inset of the native disclosure button.
+    private var disclosureHeaderAdjustment: CGFloat {
+        if #available(iOS 17, *) { return -8 }
+        return 0
+    }
 
-        var servers = serverManager.servers(in: workspace, environment: selectedEnvironment)
+    private var environmentFilterMenu: some View {
+        EnvironmentFilterMenu(
+            selected: $selectedEnvironment,
+            environments: environmentOptions,
+            serverCounts: serverCountsByEnvironment,
+            onCreateCustom: {
+                if storeManager.allowsProFeatures {
+                    showingCreateEnvironment = true
+                } else {
+                    showingCustomEnvironmentAlert = true
+                }
+            },
+            onEditCustom: { environment in
+                if storeManager.allowsProFeatures {
+                    editingEnvironment = environment
+                } else {
+                    showingCustomEnvironmentAlert = true
+                }
+            },
+            onDeleteCustom: { environment in
+                if storeManager.allowsProFeatures {
+                    environmentToDelete = environment
+                } else {
+                    showingCustomEnvironmentAlert = true
+                }
+            }
+        )
+    }
+
+    private var filteredServers: [Server] {
+        var servers = selectedWorkspace.map { serverManager.servers(in: $0, environment: selectedEnvironment) }
+            ?? serverManager.servers
 
         if !searchText.isEmpty {
             let lowercased = searchText.lowercased()
@@ -476,7 +559,7 @@ struct ServerListScreen: View {
             }
         }
 
-        return servers.sorted { $0.name < $1.name }
+        return selectedWorkspace == nil ? servers : servers.sorted { $0.name < $1.name }
     }
 
     private var serverCountsByEnvironment: [UUID: Int] {

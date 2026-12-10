@@ -101,63 +101,31 @@ struct ServerListRow: View {
                 Label("Remove", systemImage: "trash")
             }
         }
-        .contextMenu {
-            if isLocked {
-                Button {
-                    onLockedTap?()
-                } label: {
-                    Label("Unlock with Pro", systemImage: "lock.open.fill")
-                }
+        .contextMenu { managementActions(isLocked: isLocked) }
+    }
 
-                if let onMove {
-                    Button {
-                        onMove()
-                    } label: {
-                        Label("Move", systemImage: "folder")
-                    }
-                }
-
-                duplicateButton
-
-                Button {
-                    onEdit()
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                }
-
-                Button(role: .destructive) {
-                    Task { try? await serverManager.deleteServer(server) }
-                } label: {
-                    Label("Remove", systemImage: "trash")
-                }
-            } else {
-                Button {
-                    onTap()
-                } label: {
-                    Label("Connect", systemImage: "play.fill")
-                }
-
-                if let onMove {
-                    Button {
-                        onMove()
-                    } label: {
-                        Label("Move", systemImage: "folder")
-                    }
-                }
-
-                duplicateButton
-
-                ServerWakeActionButton(
-                    serverID: server.id,
-                    onAction: onWake
-                )
-
-                Button {
-                    onEdit()
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                }
+    @ViewBuilder
+    func managementActions(isLocked: Bool, showsConnect: Bool = true) -> some View {
+        if isLocked {
+            Button { onLockedTap?() } label: {
+                Label("Unlock with Pro", systemImage: "lock.open.fill")
             }
+        } else if showsConnect {
+            Button(action: onTap) { Label("Connect", systemImage: "play.fill") }
+        }
+
+        if let onMove {
+            Button(action: onMove) { Label("Move", systemImage: "folder") }
+        }
+        duplicateButton
+        if !isLocked {
+            ServerWakeActionButton(serverID: server.id, onAction: onWake)
+        }
+        Button(action: onEdit) { Label("Server Settings", systemImage: "slider.horizontal.3") }
+        Button(role: .destructive) {
+            Task { try? await serverManager.deleteServer(server) }
+        } label: {
+            Label("Remove", systemImage: "trash")
         }
     }
 

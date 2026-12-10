@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 
 struct SessionDetailsView: View {
@@ -21,7 +20,9 @@ struct SessionDetailsView: View {
             if let path = entry.path { Section("Path") { Text(path).textSelection(.enabled) } }
         }
         .navigationTitle("Details")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 SheetDismissButton(fallbackLabel: .icon) { dismiss() }
@@ -30,5 +31,3 @@ struct SessionDetailsView: View {
         }
     }
 }
-
-#endif

@@ -320,6 +320,8 @@ struct ContentView: View {
                 ServerSidebarView(
                     serverManager: serverManager,
                     tabManager: tabManager,
+                    fileTabs: fileTabs,
+                    fileBrowser: fileBrowser,
                     terminalNavigation: terminalNavigation,
                     serverWakeCoordinator: serverWakeCoordinator,
                     serverFormDependencies: serverFormDependencies,
@@ -362,6 +364,8 @@ struct ContentView: View {
                         ServerSidebarView(
                             serverManager: serverManager,
                             tabManager: tabManager,
+                            fileTabs: fileTabs,
+                            fileBrowser: fileBrowser,
                             terminalNavigation: terminalNavigation,
                             serverWakeCoordinator: serverWakeCoordinator,
                             serverFormDependencies: serverFormDependencies,

@@ -2086,6 +2086,7 @@
 "Select Split Right" = "오른쪽 분할 화면 선택";
 "Select a destination folder to download a folder." = "폴더를 다운로드하려면 대상 폴더를 선택하세요.";
 "Server List" = "서버 목록";
+"Grouped by Server" = "서버별로 그룹화";
 "Some storage members could not be checked." = "일부 저장 장치 구성원을 검사하지 못했습니다.";
 "Spare" = "예비";
 "Special" = "특수";

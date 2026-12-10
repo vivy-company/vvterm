@@ -85,54 +85,42 @@ struct ServerRow: View {
                     onSelect()
                 }
             }
-            .contextMenu {
-                if isLocked {
-                    Button {
-                        onLockedTap?()
-                    } label: {
-                        Label("Unlock with Pro", systemImage: "lock.open.fill")
-                    }
-                    if let onMove {
-                        Button { onMove(server) } label: {
-                            Label("Move to Workspace", systemImage: "arrow.turn.right.up")
-                        }
-                    }
-                    duplicateButton
-                    Button { onEdit(server) } label: {
-                        Label("Server Settings", systemImage: "slider.horizontal.3")
-                    }
-                    Button(role: .destructive) {
-                        Task { try? await serverManager.deleteServer(server) }
-                    } label: {
-                        Label("Delete Server", systemImage: "trash")
-                    }
-                } else {
-                    Button {
-                        onConnect(server)
-                    } label: {
-                        Label("Open Connection", systemImage: "point.forward.to.point.capsulepath.fill")
-                    }
-                    if let onMove {
-                        Button { onMove(server) } label: {
-                            Label("Move to Workspace", systemImage: "arrow.turn.right.up")
-                        }
-                    }
-                    duplicateButton
-                    ServerWakeActionButton(
-                        serverID: server.id,
-                        onAction: { onWake(server) }
-                    )
-                    Button { onEdit(server) } label: {
-                        Label("Server Settings", systemImage: "slider.horizontal.3")
-                    }
-                    Divider()
-                    Button(role: .destructive) {
-                        Task { try? await serverManager.deleteServer(server) }
-                    } label: {
-                        Label("Delete Server", systemImage: "trash")
-                    }
-                }
+            .contextMenu { managementActions() }
+    }
+
+    @ViewBuilder
+    func managementActions(showsConnect: Bool = true) -> some View {
+        if isLocked {
+            Button {
+                onLockedTap?()
+            } label: {
+                Label("Unlock with Pro", systemImage: "lock.open.fill")
             }
+        } else if showsConnect {
+            Button {
+                onConnect(server)
+            } label: {
+                Label("Open Connection", systemImage: "point.forward.to.point.capsulepath.fill")
+            }
+        }
+        if let onMove {
+            Button { onMove(server) } label: {
+                Label("Move to Workspace", systemImage: "arrow.turn.right.up")
+            }
+        }
+        duplicateButton
+        if !isLocked {
+            ServerWakeActionButton(serverID: server.id, onAction: { onWake(server) })
+        }
+        Button { onEdit(server) } label: {
+            Label("Server Settings", systemImage: "slider.horizontal.3")
+        }
+        Divider()
+        Button(role: .destructive) {
+            Task { try? await serverManager.deleteServer(server) }
+        } label: {
+            Label("Delete Server", systemImage: "trash")
+        }
     }
 
     private var duplicateButton: some View {

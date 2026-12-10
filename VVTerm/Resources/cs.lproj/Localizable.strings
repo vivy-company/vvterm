@@ -2088,6 +2088,7 @@
 "Select Split Right" = "Vybrat pravý panel";
 "Select a destination folder to download a folder." = "Vyberte cílovou složku pro stažení složky.";
 "Server List" = "Seznam serverů";
+"Grouped by Server" = "Seskupit podle serveru";
 "Some storage members could not be checked." = "Některé členy úložiště se nepodařilo zkontrolovat.";
 "Spare" = "Záložní";
 "Special" = "Speciální";

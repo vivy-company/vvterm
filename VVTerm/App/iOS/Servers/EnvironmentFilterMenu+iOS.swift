@@ -82,26 +82,29 @@ struct EnvironmentFilterMenu: View {
                 }
             }
         } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(selected?.color ?? Color.primary)
-                    .frame(width: 10, height: 10)
-                Text(selected?.displayShortName ?? String(localized: "All"))
-                EnvironmentDisclosureIcon()
+            Label {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(selected?.color ?? Color.primary)
+                        .frame(width: 10, height: 10)
+                    Text(selected?.displayShortName ?? String(localized: "All"))
+                    EnvironmentDisclosureIcon()
+                }
+                .font(.subheadline)
+                .padding(.vertical, 4)
+                .foregroundStyle(.primary)
+                .textCase(nil)
+            } icon: {
+                Image(systemName: selected == nil
+                    ? "line.3.horizontal.decrease.circle"
+                    : "line.3.horizontal.decrease.circle.fill")
+                    .frame(width: ServerListScreen.floatingButtonSize, height: ServerListScreen.floatingButtonSize)
+                    .contentShape(Rectangle())
             }
-            .font(.subheadline)
-            .padding(.vertical, 4)
-            .foregroundStyle(Color.primary)
-            .textCase(nil)
         }
-        .buttonStyle(.plain)
-        // Native collapsible sidebar sections extend their disclosure past the header text inset.
-        .padding(.trailing, disclosureHeaderAdjustment)
-    }
-
-    private var disclosureHeaderAdjustment: CGFloat {
-        if #available(iOS 17, *) { return -8 }
-        return 0
+        .accessibilityLabel(Text("Environment"))
+        .accessibilityValue(Text(selected?.displayName ?? String(localized: "All")))
+        .accessibilityIdentifier("vvterm.serverList.environmentFilter")
     }
 
     private func environmentButton(_ env: ServerEnvironment) -> some View {

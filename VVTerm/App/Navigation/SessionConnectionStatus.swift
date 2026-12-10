@@ -1,11 +1,10 @@
 //
-//  SessionConnectionStatus+iOS.swift
+//  SessionConnectionStatus.swift
 //  VVTerm
 //
 
 import Foundation
 
-#if os(iOS)
 nonisolated enum SessionConnectionStatus: Equatable, Sendable {
     case ended
     case ready
@@ -38,6 +37,21 @@ nonisolated enum SessionConnectionStatus: Equatable, Sendable {
         }
     }
 
+    // When panes differ, show the state that needs the most attention.
+    enum Indicator: Int {
+        case connected, ready, disconnected, busy, failed
+    }
+
+    var indicator: Indicator {
+        switch self {
+        case .connected: .connected
+        case .ready, .resumable: .ready
+        case .ended: .disconnected
+        case .loading, .connecting, .reconnecting: .busy
+        case .failed: .failed
+        }
+    }
+
     var label: String {
         switch self {
         case .ended: String(localized: "Disconnected")
@@ -59,5 +73,3 @@ nonisolated enum SessionConnectionStatus: Equatable, Sendable {
         }
     }
 }
-
-#endif

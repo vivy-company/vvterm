@@ -97,7 +97,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
             ["language", "system", "light", "dark", "theme", "color scheme"]
         case .navigationAndStats:
             [
-                "server views", "view order", "open servers in", "reset views",
+                "server views", "sidebar", "home screen", "grouped", "view order", "open servers in", "reset views",
                 "stats", "appearance and layout", "metrics", "dashboard",
             ]
         case .privacyAndAppLock:
@@ -158,7 +158,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
             ["Appearance & Language", "Language", "System", "Light", "Dark"]
         case .navigationAndStats:
             [
-                "Server Views", "Views", "Open Servers In", "View Options",
+                "Server Views", "Server List", "Layout", "Grouped by Server", "Views", "Open Servers In", "View Options",
                 "Stats", "Appearance and layout",
             ]
         case .privacyAndAppLock:

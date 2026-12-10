@@ -3,11 +3,20 @@ import SwiftUI
 struct NavigationStatsSettingsView: View {
     let statsPreferencesStore: PreferencesStore
 
+    @AppStorage(ServerListLayout.defaultsKey) private var serverListLayout = ServerListLayout.defaultValue
     @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
     @State private var isShowingStatsAppearance = false
 
     var body: some View {
         Form {
+            Section("Server List") {
+                Picker("Layout", selection: $serverListLayout) {
+                    Text("Server List").tag(ServerListLayout.list)
+                    Text("Grouped by Server").tag(ServerListLayout.grouped)
+                }
+                .accessibilityIdentifier("vvterm.settings.serverListLayout")
+            }
+
             Section {
                 if viewTabConfig.currentVisibleTabs.isEmpty {
                     Text("At least one server view must remain enabled.")

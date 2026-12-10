@@ -28,6 +28,21 @@ struct SessionListModelTests {
         guard case .failed = statuses.last else { Issue.record("Failure must remain visible"); return }
     }
 
+    @Test func pillShowsThePaneThatNeedsAttention() {
+        func indicator(_ statuses: [SessionConnectionStatus]) -> SessionConnectionStatus.Indicator {
+            let panes = statuses.map { SessionListEntry.Pane(
+                id: UUID(), title: "Shell", status: $0, transport: .ssh, remoteSession: "off"
+            ) }
+            return SessionListEntry(id: .terminal(serverID: UUID(), tabID: UUID()), title: "Split",
+                                    createdAt: .now, panes: panes, fileStatus: nil, path: nil).statusIndicator
+        }
+        #expect(indicator([.connected]) == .connected)
+        #expect(indicator([.connected, .ended]) == .disconnected)
+        #expect(indicator([.resumable, .reconnecting(attempt: 1)]) == .busy)
+        #expect(indicator([.failed("offline"), .connecting, .connected]) == .failed)
+        #expect(SessionConnectionStatus.ready.indicator == .ready)
+    }
+
     @Test func rowsKeepOrderAndSelectOrCloseOnlyTheRequestedTab() throws {
         let manager = TerminalTestComposition.makeManager()
         let suite = "sessions-test-" + UUID().uuidString
@@ -47,8 +62,6 @@ struct SessionListModelTests {
         #expect(rows.map(\.id.tabID) == [first.id, second.id, file.id])
         #expect(rows[0].title == LocalizedFormat.string("Terminal tab %lld", Int64(1)))
         #expect(rows[1].title == LocalizedFormat.string("Terminal tab %lld", Int64(2)))
-        #expect(rows[0].badges == ["SSH"])
-        #expect(rows[2].badges.isEmpty)
         manager.titleStore.setRuntimeTitle("A changed title", for: second.rootPaneId)
         #expect(SessionListEntry.entries(server: server, tabManager: manager, fileTabs: files, fileBrowser: browser).map(\.id) == rows.map(\.id))
         #expect(SessionListEntry.entries(server: server, tabManager: manager, fileTabs: files, fileBrowser: browser)[1].title == "A changed title")
@@ -63,17 +76,6 @@ struct SessionListModelTests {
         #expect(!actions.select(rows[2].id))
         actions.close(rows[0].id)
         #expect(manager.sessionState.tabs(for: server.id).map(\.id) == [second.id])
-    }
-
-    @Test func badgesKeepTransportAndPersistentBackendWithoutDuplicates() {
-        let pane = SessionListEntry.Pane(id: UUID(), title: "Shell", status: .connected,
-                                        transport: .mosh, remoteSession: "zmx", persistentBackend: "zmx")
-        let entry = SessionListEntry(id: .terminal(serverID: UUID(), tabID: UUID()), title: "Shell",
-                                    createdAt: .now, panes: [pane, pane], fileStatus: nil, path: nil)
-        #expect(entry.badges == ["Mosh", "zmx"])
-        let fallback = SessionListEntry.Pane(id: UUID(), title: "Shell", status: .connected,
-                                            transport: .sshFallback, remoteSession: "off")
-        #expect(fallback.transportLabel == "SSH")
     }
 
     @Test func destinationsKeepTabKindAndServerIdentity() {

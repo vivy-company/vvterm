@@ -2087,6 +2087,7 @@
 "Select Split Right" = "右の分割画面を選択";
 "Select a destination folder to download a folder." = "フォルダをダウンロードするには保存先フォルダを選択してください。";
 "Server List" = "サーバ一覧";
+"Grouped by Server" = "サーバーごとに表示";
 "Some storage members could not be checked." = "一部のストレージメンバーを確認できませんでした。";
 "Spare" = "スペア";
 "Special" = "特殊";

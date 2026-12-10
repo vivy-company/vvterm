@@ -46,7 +46,7 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
         coordinator.updateLayout(prefersSingleColumn: prefersSingleColumn)
         coordinator.sidebar.rootView = AnyView(
             sidebar { [weak coordinator] in coordinator?.showDetail() }
-                .environment(\.self, context.environment)
+                .modifier(ColumnEnvironment(inherited: context.environment))
         )
         // A collapsed Back transition still displays its outgoing detail.
         // Keep that content until the native pop finishes.
@@ -55,7 +55,7 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
                 NavigationStack { detail { [weak coordinator] in coordinator?.toggleSidebar() } }
                     // This root also participates in UIKit's collapsed navigation stack.
                     .navigationBarBackButtonHidden(true)
-                    .environment(\.self, context.environment)
+                    .modifier(ColumnEnvironment(inherited: context.environment))
             )
         }
         coordinator.updateSelection(hasSelection)
@@ -122,6 +122,17 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
                                  topColumnForCollapsingToProposedTopColumn proposedTopColumn: UISplitViewController.Column) -> UISplitViewController.Column {
             hasSelection ? .secondary : .primary
         }
+    }
+}
+/// Each hosting controller must respond when assistive technology starts after launch.
+struct ColumnEnvironment: ViewModifier {
+    let inherited: EnvironmentValues
+    @Environment(\.accessibilityEnabled) private var accessibilityEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.accessibilityEnabled, accessibilityEnabled || inherited.accessibilityEnabled)
+            .environment(\.self, inherited)
     }
 }
 #endif

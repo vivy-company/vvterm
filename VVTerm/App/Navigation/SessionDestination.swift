@@ -1,4 +1,3 @@
-#if os(iOS)
 import Foundation
 
 enum SessionDestination: Hashable, Identifiable {
@@ -20,4 +19,3 @@ enum SessionDestination: Hashable, Identifiable {
         switch self { case .terminal: .terminal; case .files: .files }
     }
 }
-#endif

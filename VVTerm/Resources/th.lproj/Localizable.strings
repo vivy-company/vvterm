@@ -2087,6 +2087,7 @@
 "Select Split Right" = "เลือกหน้าจอแบ่งด้านขวา";
 "Select a destination folder to download a folder." = "เลือกโฟลเดอร์ปลายทางเพื่อดาวน์โหลดโฟลเดอร์";
 "Server List" = "รายการเซิร์ฟเวอร์";
+"Grouped by Server" = "จัดกลุ่มตามเซิร์ฟเวอร์";
 "Some storage members could not be checked." = "ไม่สามารถตรวจสอบสมาชิกพื้นที่จัดเก็บบางรายการได้";
 "Spare" = "สำรอง";
 "Special" = "พิเศษ";

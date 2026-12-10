@@ -15,6 +15,8 @@ struct ServerSidebarView: View {
     @EnvironmentObject private var storeManager: StoreManager
     @EnvironmentObject private var appLockManager: AppLockManager
     @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
+    private let fileTabs: RemoteFileTabManager
+    private let fileBrowser: RemoteFileBrowserStore
     private let tabManager: TerminalTabManager
     @ObservedObject private var terminalNavigation: TerminalSessionNavigationProjection
     private let serverWakeCoordinator: ServerWakeCoordinator
@@ -33,6 +35,7 @@ struct ServerSidebarView: View {
     @State private var editingEnvironment: ServerEnvironment?
     @State private var environmentToDelete: ServerEnvironment?
     @State private var environmentDeletionError: String?
+    @AppStorage(ServerListLayout.defaultsKey) private var layout = ServerListLayout.defaultValue
     @State private var searchText = ""
     @State private var serverFormIntent: ServerFormIntent?
     @State private var serverToMove: Server?
@@ -42,6 +45,8 @@ struct ServerSidebarView: View {
     init(
         serverManager: ServerManager,
         tabManager: TerminalTabManager,
+        fileTabs: RemoteFileTabManager,
+        fileBrowser: RemoteFileBrowserStore,
         terminalNavigation: TerminalSessionNavigationProjection,
         serverWakeCoordinator: ServerWakeCoordinator,
         serverFormDependencies: ServerFormDependencies,
@@ -59,6 +64,8 @@ struct ServerSidebarView: View {
         _workspaceSelectionStore = ObservedObject(
             wrappedValue: workspaceSelectionStore
         )
+        self.fileTabs = fileTabs
+        self.fileBrowser = fileBrowser
         self.tabManager = tabManager
         _terminalNavigation = ObservedObject(wrappedValue: terminalNavigation)
         self.serverWakeCoordinator = serverWakeCoordinator
@@ -205,25 +212,26 @@ struct ServerSidebarView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(filteredServers) { server in
-                            ServerRow(
-                                serverManager: serverManager,
-                                terminalNavigation: terminalNavigation,
-                                server: server,
-                                isSelected: selectedServer?.id == server.id,
-                                isLocked: stateStore.isServerLocked(
-                                    server,
-                                    hasProAccess: storeManager.allowsProFeatures
-                                ),
-                                onSelect: { selectServer(server) },
-                                onEdit: { serverFormIntent = .edit($0) },
-                                onMove: { serverToMove = $0 },
-                                onDuplicate: { serverFormIntent = .duplicate($0) },
-                                onWake: { startWake(for: $0) },
-                                onConnect: { connectToServer($0) },
-                                onLockedTap: { lockedServerAlert = server }
+                        if layout == .grouped {
+                            SessionListSection(
+                                servers: filteredServers, tabManager: tabManager,
+                                fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServer?.id,
+                                onConnect: { server in
+                                    if isServerLocked(server) {
+                                        lockedServerAlert = server
+                                    } else {
+                                        connectToServer(server)
+                                    }
+                                },
+                                unlockedServerIDs: storeManager.allowsProFeatures ? nil : stateStore.unlockedServerIDs(hasProAccess: false),
+                                serverMenu: { serverRow($0).managementActions(showsConnect: false) },
+                                onOpen: { selectedServer = $0 }
                             )
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            ForEach(filteredServers) { server in
+                                serverRow(server)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
                     .padding(.horizontal, 12)
@@ -703,6 +711,27 @@ struct ServerSidebarView: View {
     }
 
     // MARK: - Empty States
+
+    private func isServerLocked(_ server: Server) -> Bool {
+        stateStore.isServerLocked(server, hasProAccess: storeManager.allowsProFeatures)
+    }
+
+    private func serverRow(_ server: Server) -> ServerRow {
+        ServerRow(
+            serverManager: serverManager,
+            terminalNavigation: terminalNavigation,
+            server: server,
+            isSelected: selectedServer?.id == server.id,
+            isLocked: isServerLocked(server),
+            onSelect: { selectServer(server) },
+            onEdit: { serverFormIntent = .edit($0) },
+            onMove: { serverToMove = $0 },
+            onDuplicate: { serverFormIntent = .duplicate($0) },
+            onWake: { startWake(for: $0) },
+            onConnect: { connectToServer($0) },
+            onLockedTap: { lockedServerAlert = server }
+        )
+    }
 
     private func selectServer(_ server: Server) {
         Task { @MainActor in

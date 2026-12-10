@@ -2084,6 +2084,7 @@
 "Select Split Right" = "选择右侧分屏";
 "Select a destination folder to download a folder." = "请选择目标文件夹以下载文件夹。";
 "Server List" = "服务器列表";
+"Grouped by Server" = "按服务器分组";
 "Some storage members could not be checked." = "部分存储成员无法检查。";
 "Spare" = "备用";
 "Special" = "特殊";

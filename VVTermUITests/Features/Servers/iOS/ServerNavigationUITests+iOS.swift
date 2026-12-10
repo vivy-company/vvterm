@@ -174,7 +174,6 @@ final class ServerNavigationUITests: XCTestCase {
             .matching(
                 NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab.")
             )
-            .containing(.image, identifier: "terminal")
             .firstMatch
         let list = app.descendants(matching: .any)
             .matching(identifier: "vvterm.serverList.list")
@@ -283,7 +282,6 @@ final class ServerNavigationUITests: XCTestCase {
             .matching(
                 NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab.")
             )
-            .containing(.image, identifier: "terminal")
             .firstMatch
         let list = app.descendants(matching: .any)
             .matching(identifier: "vvterm.serverList.list")
@@ -343,6 +341,7 @@ final class ServerNavigationUITests: XCTestCase {
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
             "-hasSeenWelcome", "YES",
+            "-serverListLayout", "list",
             "-iCloudSyncEnabled", "NO",
             "-sshAutoReconnect", "YES",
             "-terminalTmuxEnabledDefault", "NO",

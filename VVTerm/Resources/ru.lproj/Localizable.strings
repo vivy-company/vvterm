@@ -2087,6 +2087,7 @@
 "Select Split Right" = "Выбрать правую панель";
 "Select a destination folder to download a folder." = "Выберите папку назначения, чтобы скачать папку.";
 "Server List" = "Список серверов";
+"Grouped by Server" = "По серверам";
 "Some storage members could not be checked." = "Не удалось проверить некоторых участников хранилища.";
 "Spare" = "Резерв";
 "Special" = "Специальный";
