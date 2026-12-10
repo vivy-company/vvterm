@@ -35,7 +35,6 @@ final class SettingsWindowPresenter {
         sshKeySettingsCoordinator: SSHKeySettingsCoordinator,
         knownHostSettingsCoordinator: KnownHostSettingsCoordinator,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
-        analyticsOptOutAction: AnalyticsOptOutAction,
         remoteSessionBackends: [RemoteSessionBackendMetadata],
         ghosttyApp: GhosttyRuntime
     ) {
@@ -53,7 +52,6 @@ final class SettingsWindowPresenter {
                 knownHostSettingsCoordinator: knownHostSettingsCoordinator,
                 statsPreferencesStore: statsPreferencesStore,
                 voiceModelManagers: voiceModelManagers,
-                analyticsOptOutAction: analyticsOptOutAction,
                 remoteSessionBackends: remoteSessionBackends
             )
             return Self.makeSettingsWindow(rootView: settingsView.environmentObject(ghosttyApp))
@@ -113,7 +111,6 @@ private struct LocalizedSettingsView: View {
     @ObservedObject var knownHostSettingsCoordinator: KnownHostSettingsCoordinator
     let statsPreferencesStore: PreferencesStore
     let voiceModelManagers: VoiceSettingsModelManagerOwner
-    let analyticsOptOutAction: AnalyticsOptOutAction
     let remoteSessionBackends: [RemoteSessionBackendMetadata]
 
     var body: some View {
@@ -122,7 +119,6 @@ private struct LocalizedSettingsView: View {
             SettingsView(
                 statsPreferencesStore: statsPreferencesStore,
                 voiceModelManagers: voiceModelManagers,
-                analyticsOptOutAction: analyticsOptOutAction,
                 remoteSessionBackends: remoteSessionBackends
             )
                 .modifier(AppearanceModifier())

@@ -42,7 +42,7 @@ struct SettingsRouteCatalogTests {
         ("cursor", SettingsRoute.terminalAppearance),
         ("tmux", SettingsRoute.sessionsAndConnections),
         ("zellij", SettingsRoute.sessionsAndConnections),
-        ("analytics", SettingsRoute.privacyAndAppLock),
+        ("biometric", SettingsRoute.privacyAndAppLock),
         ("fingerprint", SettingsRoute.trustedHosts),
         ("keyboard", SettingsRoute.keyboardAndInput),
         ("Chat Mode", SettingsRoute.keyboardAndInput),

@@ -20,7 +20,6 @@
 "Voice Input" = "语音输入";
 "Sessions & SSH" = "会话与 SSH";
 "Help & About" = "帮助与关于";
-"Analytics" = "分析";
 "App Lock" = "应用锁";
 "Help & Feedback" = "帮助与反馈";
 "Terminal Session" = "终端会话";
@@ -1263,8 +1262,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "免费版最多允许 %lld 个活动连接。请断开另一台服务器的连接或升级。";
 "From" = "从";
 "Group" = "用户组";
-"Help Improve VVTerm" = "帮助改善 VVTerm";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "帮助改进 VVTerm 共享有关使用哪些功能的匿名统计信息 - 绝不是您键入的内容、您的服务器或任何可识别您身份的信息。";
 "Hide Hidden Files" = "隐藏隐藏文件";
 "Hide Sidebar" = "隐藏侧边栏";
 "Hide search" = "隐藏搜索";

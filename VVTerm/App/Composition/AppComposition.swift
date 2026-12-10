@@ -5,7 +5,6 @@ import UserNotifications
 @MainActor
 struct AppComposition {
     let networkMonitor: NetworkMonitor
-    let analyticsTracker: AnalyticsTracker
     let ghosttyApp: GhosttyRuntime
     let terminalNotificationNavigation: TerminalNotificationNavigationStore
     let storeManager: StoreManager
@@ -32,14 +31,12 @@ struct AppComposition {
     let syncSettingsCoordinator: SyncSettingsCoordinator
     let sshKeySettingsCoordinator: SSHKeySettingsCoordinator
     let knownHostSettingsCoordinator: KnownHostSettingsCoordinator
-    let onWelcomeCompleted: @MainActor () -> Void
     let statsRuntimeStore: ServerStatsRuntimeStore
     let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     let serverFormDependencies: ServerFormDependencies
     let voiceModelManagers: VoiceSettingsModelManagerOwner
     let statsSecurityApprovalActions: ServerStatsSecurityApprovalActions
     let terminalSecurityActions: TerminalSecurityActions
-    let analyticsOptOutAction: AnalyticsOptOutAction
     let appLifecycleDependencies: AppLifecycleDependencies
     #if os(macOS)
     let aboutWindowPresenter: AboutWindowPresenter
@@ -72,7 +69,6 @@ struct AppComposition {
             )
         }
         let networkMonitor = NetworkMonitor.shared
-        let analyticsTracker = AnalyticsTracker.shared
         let cloudKitManager = CloudKitManager.shared
         let keychainManager = KeychainManager.shared
         let knownHostsManager = KnownHostsManager.shared
@@ -138,7 +134,6 @@ struct AppComposition {
                 serverCloud: cloudKitSync.serverCloud,
                 credentialRepository: keychainManager,
                 knownHosts: knownHostsManager,
-                freePlanTracker: analyticsTracker,
                 actionAuthorizer: appLockManager,
                 syncRepository: cloudKitSyncCoordinator,
                 didDeleteServerLocalData: { serverID in
@@ -192,7 +187,6 @@ struct AppComposition {
         let engagementTracker = EngagementTracker(
             dependencies: .live(
                 defaults: defaults,
-                analytics: analyticsTracker,
                 now: now,
                 calendar: calendar,
                 applicationIsActive: applicationIsActive
@@ -232,7 +226,6 @@ struct AppComposition {
                 serverWakeCoordinator.startAutomaticallyIfEnabled(for: server)
             },
             engagementTracker: engagementTracker,
-            analyticsTracker: analyticsTracker,
             liveActivityManager: liveActivityManager,
             remoteMosh: remoteMosh,
             remoteSessions: remoteSessions,
@@ -250,10 +243,7 @@ struct AppComposition {
         serverDeletionTerminalCleanup.bind(to: tabManager)
         let storeManager = StoreManager(
             client: AppStoreKitClient(),
-            effects: .live(
-                analytics: analyticsTracker,
-                engagementTracker: engagementTracker
-            )
+            effects: .live(engagementTracker: engagementTracker)
         )
         let terminalAccessoryPreferencesManager = TerminalAccessoryPreferencesManager(
             dependencies: .live(
@@ -265,10 +255,7 @@ struct AppComposition {
                 writerID: deviceID,
                 isSyncEnabled: isSyncEnabled,
                 now: now,
-                makeID: makeID,
-                trackCustomActionCreated: { kind in
-                    analyticsTracker.trackCustomActionCreated(kind: kind.rawValue)
-                }
+                makeID: makeID
             )
         )
         #if os(iOS)
@@ -330,14 +317,6 @@ struct AppComposition {
             keychainManager: keychainManager,
             knownHostsManager: knownHostsManager
         )
-        let analyticsOptOutAction = AnalyticsOptOutAction(
-            emitAnalyticsDisabled: {
-                analyticsTracker.trackAnalyticsDisabled()
-            }
-        )
-        let onWelcomeCompleted: @MainActor () -> Void = {
-            analyticsTracker.trackWelcomeCompleted()
-        }
         let cloudDataSyncCoordinator = AppCloudDataSyncCoordinator(
             isEnabled: { SyncSettings.isEnabled(in: defaults) },
             steps: [
@@ -434,14 +413,12 @@ struct AppComposition {
             sshKeySettingsCoordinator: sshKeySettingsCoordinator,
             knownHostSettingsCoordinator: knownHostSettingsCoordinator,
             voiceModelManagers: voiceModelManagers,
-            analyticsOptOutAction: analyticsOptOutAction,
             remoteSessionBackends: remoteSessions.backendMetadata,
             ghosttyApp: ghosttyApp
         )
         #endif
 
         self.networkMonitor = networkMonitor
-        self.analyticsTracker = analyticsTracker
         self.ghosttyApp = ghosttyApp
         self.terminalNotificationNavigation = terminalNotificationNavigation
         self.storeManager = storeManager
@@ -468,14 +445,12 @@ struct AppComposition {
         self.syncSettingsCoordinator = syncSettingsCoordinator
         self.sshKeySettingsCoordinator = sshKeySettingsCoordinator
         self.knownHostSettingsCoordinator = knownHostSettingsCoordinator
-        self.onWelcomeCompleted = onWelcomeCompleted
         self.statsRuntimeStore = statsRuntimeStore
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
         self.serverFormDependencies = serverFormDependencies
         self.voiceModelManagers = voiceModelManagers
         self.statsSecurityApprovalActions = statsSecurityApprovalActions
         self.terminalSecurityActions = terminalSecurityActions
-        self.analyticsOptOutAction = analyticsOptOutAction
         self.appLifecycleDependencies = appLifecycleDependencies
         #if os(macOS)
         self.aboutWindowPresenter = aboutWindowPresenter

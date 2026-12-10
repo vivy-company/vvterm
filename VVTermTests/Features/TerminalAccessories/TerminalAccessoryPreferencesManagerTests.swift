@@ -152,15 +152,6 @@ private final class TerminalAccessoryResolutionSourceStub: TerminalAccessoryReso
 }
 
 @MainActor
-private final class TerminalAccessoryAnalyticsSpy {
-    private(set) var createdKinds: [TerminalAccessoryCustomActionKind] = []
-
-    func record(_ kind: TerminalAccessoryCustomActionKind) {
-        createdKinds.append(kind)
-    }
-}
-
-@MainActor
 private final class TerminalAccessoryProfileStoreSpy: TerminalAccessoryProfilePersisting {
     private let initialProfile: TerminalAccessoryProfile
     private(set) var savedProfiles: [TerminalAccessoryProfile] = []
@@ -204,7 +195,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
         let queue = TerminalAccessoryMutationQueueSpy()
         let lifecycle = TerminalAccessorySyncLifecycleStub()
         let resolutionSource = TerminalAccessoryResolutionSourceStub()
-        let analytics = TerminalAccessoryAnalyticsSpy()
         let now = Date(timeIntervalSince1970: 123)
         let actionID = UUID()
         var syncEnabled = true
@@ -217,8 +207,7 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
             writerID: writerID,
             isSyncEnabled: { syncEnabled },
             now: { now },
-            makeID: { actionID },
-            trackCustomActionCreated: analytics.record
+            makeID: { actionID }
         )
 
         XCTAssertTrue(dependencies.cloud === cloud)
@@ -233,8 +222,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
         XCTAssertEqual(dependencies.makeID(), actionID)
         XCTAssertTrue(dependencies.startsSynchronization)
 
-        dependencies.trackCustomActionCreated(.command)
-        XCTAssertEqual(analytics.createdKinds, [.command])
         XCTAssertEqual(
             dependencies.profileStore.loadProfile(
                 defaultWriterID: writerID
@@ -251,11 +238,9 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
     func testCreateCustomActionPersistsAndUpdatesProfileMetadata() throws {
         let now = Date(timeIntervalSince1970: 1234)
         let actionID = UUID()
-        let analytics = TerminalAccessoryAnalyticsSpy()
         let manager = makeManager(
             now: { now },
-            makeID: { actionID },
-            analytics: analytics
+            makeID: { actionID }
         )
 
         let action = try manager.createCustomAction(
@@ -274,7 +259,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
         XCTAssertEqual(manager.profile.lastWriterDeviceId, writerID)
         XCTAssertEqual(manager.profile.customActions.first?.commandContent, "ls -la")
         XCTAssertNotNil(defaults.data(forKey: persistenceKey))
-        XCTAssertEqual(analytics.createdKinds, [.command])
     }
 
     func testManagerLoadsAndSavesOnlyThroughInjectedProfileStore() {
@@ -596,7 +580,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
         isSyncEnabled: @escaping () -> Bool = { false },
         now: @escaping () -> Date = Date.init,
         makeID: @escaping () -> UUID = UUID.init,
-        analytics: TerminalAccessoryAnalyticsSpy? = nil,
         waitForSyncDebounce: @escaping () async throws -> Void = {},
         startsSynchronization: Bool = false
     ) -> TerminalAccessoryPreferencesManager {
@@ -604,7 +587,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
         let queue = queue ?? TerminalAccessoryMutationQueueSpy()
         let lifecycle = lifecycle ?? TerminalAccessorySyncLifecycleStub()
         let resolutionSource = resolutionSource ?? TerminalAccessoryResolutionSourceStub()
-        let analytics = analytics ?? TerminalAccessoryAnalyticsSpy()
         return TerminalAccessoryPreferencesManager(
             dependencies: TerminalAccessoryPreferencesDependencies(
                 profileStore: profileStore ?? UserDefaultsTerminalAccessoryProfileStore(
@@ -619,7 +601,6 @@ final class TerminalAccessoryPreferencesManagerTests: XCTestCase {
                 isSyncEnabled: isSyncEnabled,
                 now: now,
                 makeID: makeID,
-                trackCustomActionCreated: analytics.record,
                 waitForSyncDebounce: waitForSyncDebounce,
                 startsSynchronization: startsSynchronization
             )

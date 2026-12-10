@@ -476,7 +476,6 @@ struct ServerManagerMutationTransactionTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: local,
                 preferences: ServerManagerPreferencesFake(),
-                freePlanTracker: FreePlanAssignmentTrackerFake(),
                 isSyncEnabled: { false },
                 now: now,
                 makeID: makeID,

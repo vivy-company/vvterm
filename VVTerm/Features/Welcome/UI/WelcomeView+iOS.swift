@@ -4,16 +4,12 @@ import UIKit
 
 extension WelcomeView {
     var platformContent: some View {
-        WelcomeContent(
-            hasSeenWelcome: $hasSeenWelcome,
-            onCompleted: onCompleted
-        )
+        WelcomeContent(hasSeenWelcome: $hasSeenWelcome)
     }
 }
 
 private struct WelcomeContent: View {
     @Binding var hasSeenWelcome: Bool
-    let onCompleted: () -> Void
     @State private var showingProUpgrade = false
 
     var body: some View {
@@ -88,7 +84,6 @@ private struct WelcomeContent: View {
             VStack(spacing: 14) {
                 Button {
                     hasSeenWelcome = true
-                    onCompleted()
                 } label: {
                     Text("Continue")
                         .font(.headline)

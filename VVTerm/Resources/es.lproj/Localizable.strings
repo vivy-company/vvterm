@@ -20,7 +20,6 @@
 "Voice Input" = "Entrada de voz";
 "Sessions & SSH" = "Sesiones y SSH";
 "Help & About" = "Ayuda e información";
-"Analytics" = "Analíticas";
 "App Lock" = "Bloqueo de la app";
 "Help & Feedback" = "Ayuda y comentarios";
 "Terminal Session" = "Sesión de terminal";
@@ -1266,8 +1265,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "El plan gratuito permite %lld conexión activa. Desconecte otro servidor o actualice.";
 "From" = "De";
 "Group" = "grupo";
-"Help Improve VVTerm" = "Ayude a mejorar VVTerm";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "Ayude a mejorar VVTerm comparte estadísticas anónimas sobre las funciones que se utilizan, nunca lo que escribe, sus servidores ni nada que lo identifique.";
 "Hide Hidden Files" = "Ocultar archivos ocultos";
 "Hide Sidebar" = "Ocultar barra lateral";
 "Hide search" = "Ocultar búsqueda";

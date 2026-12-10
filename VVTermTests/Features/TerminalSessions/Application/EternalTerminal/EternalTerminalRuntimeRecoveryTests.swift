@@ -76,7 +76,6 @@ struct EternalTerminalRuntimeRecoveryTests {
     private final class Fixture {
         let preparer = Preparer()
         var states: [ConnectionState] = []
-        var events: [EternalTerminalRuntimeEvent] = []
         var runtime: EternalTerminalRuntime!
 
         init() {
@@ -94,7 +93,6 @@ struct EternalTerminalRuntimeRecoveryTests {
                     unregister: { _, _ in }
                 ),
                 dependencies: .init(
-                    recordEvent: { [weak self] in self?.events.append($0) },
                     remoteSessionKiller: Killer(), sessionPreparer: preparer
                 )
             )
@@ -124,7 +122,6 @@ struct EternalTerminalRuntimeRecoveryTests {
         await fixture.preparer.session.emit(.connected)
         for _ in 0..<200 { await Task.yield() }
 
-        #expect(!fixture.events.contains { if case .connectionFailed = $0 { return true }; return false })
         #expect(!fixture.states.contains { if case .failed = $0 { return true }; return false })
         #expect(fixture.preparer.discardedPaneIDs.isEmpty)
         await fixture.runtime.close()
@@ -155,7 +152,11 @@ struct EternalTerminalRuntimeRecoveryTests {
         let fixture = Fixture()
         await fixture.start()
         await fixture.preparer.session.emit(.failed(.connectionClosed))
-        #expect(await fixture.wait { fixture.events.contains(.connectionFailed(reason: "lifecycle")) })
+        #expect(await fixture.wait {
+            fixture.states.last == .failed(.eternalTerminal(
+                failure: .connectionClosed, host: "example.invalid", port: 2022
+            ))
+        })
         #expect(fixture.preparer.discardedPaneIDs.isEmpty)
         await fixture.runtime.close()
     }

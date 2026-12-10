@@ -55,7 +55,6 @@ struct TerminalAccessoryPreferencesDependencies {
     let isSyncEnabled: () -> Bool
     let now: () -> Date
     let makeID: () -> UUID
-    let trackCustomActionCreated: (TerminalAccessoryCustomActionKind) -> Void
     let waitForSyncDebounce: () async throws -> Void
     let startsSynchronization: Bool
 }

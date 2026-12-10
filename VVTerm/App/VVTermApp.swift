@@ -24,7 +24,6 @@ struct VVTermApp: App {
         voiceModelManagers = composition.voiceModelManagers
         statsSecurityApprovalActions = composition.statsSecurityApprovalActions
         terminalSecurityActions = composition.terminalSecurityActions
-        onWelcomeCompleted = composition.onWelcomeCompleted
         _ghosttyApp = StateObject(wrappedValue: composition.ghosttyApp)
         _terminalNotificationNavigation = StateObject(wrappedValue: composition.terminalNotificationNavigation)
         _storeManager = StateObject(wrappedValue: composition.storeManager)
@@ -61,9 +60,7 @@ struct VVTermApp: App {
         _knownHostSettingsCoordinator = StateObject(
             wrappedValue: composition.knownHostSettingsCoordinator
         )
-        #if os(iOS)
-        analyticsOptOutAction = composition.analyticsOptOutAction
-        #else
+        #if os(macOS)
         _workspaceSelectionStore = StateObject(wrappedValue: composition.workspaceSelectionStore)
         aboutWindowPresenter = composition.aboutWindowPresenter
         settingsWindowPresenter = composition.settingsWindowPresenter
@@ -82,7 +79,6 @@ struct VVTermApp: App {
 
         #if os(iOS)
         VVTermLauncherWidgetRefresh.refreshIfNeeded()
-        composition.analyticsTracker.prepareAppleAdsAttribution()
         #endif
     }
 
@@ -99,7 +95,6 @@ struct VVTermApp: App {
     @StateObject private var terminalNotificationNavigation: TerminalNotificationNavigationStore
     #if os(iOS)
     @StateObject private var screenAwakeCoordinator = TerminalScreenAwakeCoordinator()
-    private let analyticsOptOutAction: AnalyticsOptOutAction
     #endif
     @StateObject private var appLockManager: AppLockManager
     @StateObject private var serverManager: ServerManager
@@ -127,7 +122,6 @@ struct VVTermApp: App {
     @StateObject private var syncSettingsCoordinator: SyncSettingsCoordinator
     @StateObject private var sshKeySettingsCoordinator: SSHKeySettingsCoordinator
     @StateObject private var knownHostSettingsCoordinator: KnownHostSettingsCoordinator
-    private let onWelcomeCompleted: @MainActor () -> Void
     private let statsRuntimeStore: ServerStatsRuntimeStore
     private let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     private let serverFormDependencies: ServerFormDependencies
@@ -316,10 +310,7 @@ struct VVTermApp: App {
                 get: { !hasSeenWelcome },
                 set: { if !$0 { hasSeenWelcome = true } }
             )) {
-                WelcomeView(
-                    hasSeenWelcome: $hasSeenWelcome,
-                    onCompleted: onWelcomeCompleted
-                )
+                WelcomeView(hasSeenWelcome: $hasSeenWelcome)
                     .adaptiveSoftScrollEdges()
             }
     }
@@ -423,8 +414,7 @@ struct VVTermApp: App {
             serverFormDependencies: serverFormDependencies,
             voiceModelManagers: voiceModelManagers,
             voiceInputRuntimeStore: voiceInputRuntimeStore,
-            makeLocalDiscoveryManager: makeLocalDiscoveryManager,
-            analyticsOptOutAction: analyticsOptOutAction
+            makeLocalDiscoveryManager: makeLocalDiscoveryManager
         )
             .environmentObject(ghosttyApp)
             .environmentObject(terminalThemeManager)
@@ -437,10 +427,7 @@ struct VVTermApp: App {
                 get: { !hasSeenWelcome },
                 set: { if !$0 { hasSeenWelcome = true } }
             )) {
-                WelcomeView(
-                    hasSeenWelcome: $hasSeenWelcome,
-                    onCompleted: onWelcomeCompleted
-                )
+                WelcomeView(hasSeenWelcome: $hasSeenWelcome)
                     .adaptiveSoftScrollEdges()
             }
     }

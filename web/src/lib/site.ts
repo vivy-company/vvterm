@@ -11,9 +11,6 @@ export const SITE = {
   githubUrl: "https://github.com/vivy-company/vvterm",
   discordUrl: "https://discord.gg/zemMZtrkSb",
   appStoreId: "6757482822",
-  umamiWebsiteId: "22711a63-9ec0-491c-ad86-71cb0b6ad4dd",
-  gtagId: "AW-17966112771",
-  gtagConversionId: "AW-17966112771/kskJCIz44oUcEIPA9PZC",
 };
 
 export const translations = { en, zh } as const;

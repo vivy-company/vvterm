@@ -225,6 +225,17 @@ final class TerminalSettingsNavigationUITests: TerminalReconnectUITestCase {
                 .waitForExistence(timeout: 8),
             "Settings did not open from the server list toolbar."
         )
+
+        let search = app.searchFields["Search Settings"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("biometric")
+        let privacy = app.buttons["vvterm.settings.route.privacyAndAppLock"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        privacy.tap()
+
+        XCTAssertTrue(app.switches["Privacy Mode"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["Help Improve VVTerm"].exists)
     }
 
     @MainActor

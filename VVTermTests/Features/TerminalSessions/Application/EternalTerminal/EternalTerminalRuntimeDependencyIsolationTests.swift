@@ -4,15 +4,6 @@ import Testing
 @testable import VVTerm
 
 @MainActor
-private final class EternalTerminalEventRecorder {
-    private(set) var events: [EternalTerminalRuntimeEvent] = []
-
-    func record(_ event: EternalTerminalRuntimeEvent) {
-        events.append(event)
-    }
-}
-
-@MainActor
 private final class EternalTerminalOwnerState {
     var isCurrent = true
 }
@@ -260,7 +251,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var endReasons: [TerminalShellEndReason] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: preparer
             ),
@@ -290,7 +280,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         )
         var endReasons: [TerminalShellEndReason] = []
         let dependencies = EternalTerminalRuntimeDependencies(
-            recordEvent: { _ in },
             remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
             sessionPreparer: SequencedEternalTerminalSessionPreparer(
                 sessions: [session]
@@ -339,7 +328,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var replayGuardStates: [Bool] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session]
@@ -368,7 +356,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var resumeContexts: [RemoteSessionLifecycleContext?] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session]
@@ -412,7 +399,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var replayGuardStates: [Bool] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session]
@@ -443,7 +429,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var replayGuardStates: [Bool] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session]
@@ -475,7 +460,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         )
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session],
@@ -512,7 +496,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         var replayGuardStates: [Bool] = []
         let runtime = makeRuntime(
             dependencies: EternalTerminalRuntimeDependencies(
-                recordEvent: { _ in },
                 remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
                 sessionPreparer: SequencedEternalTerminalSessionPreparer(
                     sessions: [session]
@@ -541,7 +524,6 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         let session = TestEternalTerminalSession()
         var endReasons: [TerminalShellEndReason] = []
         let dependencies = EternalTerminalRuntimeDependencies(
-            recordEvent: { _ in },
             remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
             sessionPreparer: SequencedEternalTerminalSessionPreparer(
                 sessions: [session],
@@ -577,9 +559,7 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
         let gate = EternalTerminalConnectGate()
         let firstSession = TestEternalTerminalSession(connectGate: gate)
         let replacementSession = TestEternalTerminalSession(connectGate: gate)
-        let events = EternalTerminalEventRecorder()
         let dependencies = EternalTerminalRuntimeDependencies(
-            recordEvent: { [events] event in events.record(event) },
             remoteSessionKiller: EternalTerminalRemoteSessionKillRecorder(),
             sessionPreparer: SequencedEternalTerminalSessionPreparer(
                 sessions: [firstSession, replacementSession]
@@ -608,24 +588,11 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
     }
 
     @Test
-    func runtimesAndPortsKeepEffectsAndRemoteSessionKillsWithTheirOwners() async {
-        let firstEvents = EternalTerminalEventRecorder()
-        let secondEvents = EternalTerminalEventRecorder()
+    func remoteSessionKillsUseTheirInjectedOwner() async {
         let firstSessions = EternalTerminalRemoteSessionKillRecorder()
         let secondSessions = EternalTerminalRemoteSessionKillRecorder()
-        let firstDependencies = dependencies(events: firstEvents, sessions: firstSessions)
-        let secondDependencies = dependencies(events: secondEvents, sessions: secondSessions)
-        let firstRuntime = makeRuntime(
-            dependencies: firstDependencies
-        )
-        let secondRuntime = makeRuntime(
-            dependencies: secondDependencies
-        )
-
-        firstRuntime.startIfNeeded()
-        firstRuntime.abortConnection()
-        firstDependencies.record(.connectionReconnecting)
-        firstDependencies.record(.connectionFailed(reason: "network"))
+        let firstDependencies = dependencies(sessions: firstSessions)
+        let secondDependencies = dependencies(sessions: secondSessions)
         let identifier = try! RemoteSessionIdentifier(
             backendIdentifier: .tmux,
             validating: "first-session"
@@ -635,27 +602,18 @@ struct EternalTerminalRuntimeDependencyIsolationTests {
             using: SSHClient.testing()
         )
 
-        #expect(firstEvents.events == [
-            .connectionAttempted,
-            .connectionReconnecting,
-            .connectionFailed(reason: "network")
-        ])
-        #expect(secondEvents.events.isEmpty)
         #expect(await firstSessions.recordedIdentifiers() == [identifier])
         #expect(await secondSessions.recordedIdentifiers().isEmpty)
 
-        await firstRuntime.close()
-        await secondRuntime.close()
+        await secondDependencies.killRemoteSession(identifier, using: SSHClient.testing())
+        #expect(await firstSessions.recordedIdentifiers() == [identifier])
+        #expect(await secondSessions.recordedIdentifiers() == [identifier])
     }
 
     private func dependencies(
-        events: EternalTerminalEventRecorder,
         sessions: EternalTerminalRemoteSessionKillRecorder
     ) -> EternalTerminalRuntimeDependencies {
         EternalTerminalRuntimeDependencies(
-            recordEvent: { [events] event in
-                events.record(event)
-            },
             remoteSessionKiller: sessions,
             sessionPreparer: FailingEternalTerminalSessionPreparer()
         )

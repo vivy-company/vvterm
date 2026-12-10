@@ -48,7 +48,6 @@ struct TerminalReconnectUITestHarness: View {
     private let voiceModelManagers: VoiceSettingsModelManagerOwner
     private let voiceInputRuntimeStore: VoiceInputRuntimeStore
     private let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
-    private let analyticsOptOutAction = AnalyticsOptOutAction(emitAnalyticsDisabled: {})
     @StateObject private var fileTabs: RemoteFileTabManager
     @ObservedObject private var fileBrowser: RemoteFileBrowserStore
     @State private var fixtureState = FixtureState.preparing
@@ -199,8 +198,7 @@ struct TerminalReconnectUITestHarness: View {
                     serverFormDependencies: serverFormDependencies,
                     voiceModelManagers: voiceModelManagers,
                     voiceInputRuntimeStore: voiceInputRuntimeStore,
-                    makeLocalDiscoveryManager: makeLocalDiscoveryManager,
-                    analyticsOptOutAction: analyticsOptOutAction
+                    makeLocalDiscoveryManager: makeLocalDiscoveryManager
                 )
             } else {
                 NavigationStack {
@@ -214,7 +212,6 @@ struct TerminalReconnectUITestHarness: View {
                         serverFormDependencies: serverFormDependencies,
                         voiceModelManagers: voiceModelManagers,
                         voiceInputRuntimeStore: voiceInputRuntimeStore,
-                        analyticsOptOutAction: analyticsOptOutAction,
                         route: .active(serverId: server.id),
                         makeLocalDiscoveryManager: makeLocalDiscoveryManager,
                         onBack: {}

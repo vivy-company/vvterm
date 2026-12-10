@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VVTerm
 
-
 @MainActor
 final class ServerCancellationIgnoringGate<Value: Sendable> {
     private var continuation: CheckedContinuation<Value, Never>?
@@ -334,15 +333,6 @@ final class ProtectedServerActionAuthorizerFake: ProtectedServerActionAuthorizin
 @MainActor
 final class ServerKnownHostRepositoryFake: ServerKnownHostRepository {
     func remove(host: String, port: Int) {}
-}
-
-@MainActor
-final class FreePlanAssignmentTrackerFake: FreePlanAssignmentTracking {
-    func trackFreePlanGenerationAssigned(
-        generation: String,
-        serverCount: Int,
-        reason: String
-    ) {}
 }
 
 @MainActor

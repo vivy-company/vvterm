@@ -18,7 +18,6 @@
 		D1A7B0C12EAB100100A00002 /* MoshBootstrap in Frameworks */ = {isa = PBXBuildFile; productRef = D1A7B0C12EAB100100A00012 /* MoshBootstrap */; };
 		D2C4F00131AA100100B00001 /* Cloudflared in Frameworks */ = {isa = PBXBuildFile; productRef = D2C4F00131AA100100B00011 /* Cloudflared */; };
 		D39900000000000000000002 /* Vendor/libghostty/GhosttyKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = D39900000000000000000001 /* Vendor/libghostty/GhosttyKit.xcframework */; };
-		E7C4A10031BB100100C00001 /* Umami in Frameworks */ = {isa = PBXBuildFile; productRef = E7C4A10031BB100100C00011 /* Umami */; };
 		E8A1E70031C1000100E00001 /* ETSession in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00011 /* ETSession */; };
 		E8A1E70031C1000100E00002 /* ETBootstrap in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00012 /* ETBootstrap */; };
 		E8A1E70031C1000100E00003 /* ETSession in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00011 /* ETSession */; };
@@ -179,7 +178,6 @@
 				D1A7B0C12EAB100100A00002 /* MoshBootstrap in Frameworks */,
 				E8A1E70031C1000100E00001 /* ETSession in Frameworks */,
 				E8A1E70031C1000100E00002 /* ETBootstrap in Frameworks */,
-				E7C4A10031BB100100C00001 /* Umami in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,7 +286,6 @@
 				D1A7B0C12EAB100100A00012 /* MoshBootstrap */,
 				E8A1E70031C1000100E00011 /* ETSession */,
 				E8A1E70031C1000100E00012 /* ETBootstrap */,
-				E7C4A10031BB100100C00011 /* Umami */,
 			);
 			productName = VVTerm;
 			productReference = CC83127E2F0CD84D006804BF /* VVTerm.app */;
@@ -395,7 +392,6 @@
 				D2C4F00131AA100100B00021 /* XCRemoteSwiftPackageReference "swift-cloudflared" */,
 				D1A7B0C12EAB100100A00021 /* XCRemoteSwiftPackageReference "swift-mosh" */,
 				E8A1E70031C1000100E00021 /* XCRemoteSwiftPackageReference "swift-et" */,
-				E7C4A10031BB100100C00021 /* XCRemoteSwiftPackageReference "swift-umami" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CC83127F2F0CD84D006804BF /* Products */;
@@ -1098,14 +1094,6 @@
 				version = 0.1.3;
 			};
 		};
-		E7C4A10031BB100100C00021 /* XCRemoteSwiftPackageReference "swift-umami" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/wiedymi/swift-umami";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
-		};
 		E8A1E70031C1000100E00021 /* XCRemoteSwiftPackageReference "swift-et" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/wiedymi/swift-et";
@@ -1151,11 +1139,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D2C4F00131AA100100B00021 /* XCRemoteSwiftPackageReference "swift-cloudflared" */;
 			productName = Cloudflared;
-		};
-		E7C4A10031BB100100C00011 /* Umami */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E7C4A10031BB100100C00021 /* XCRemoteSwiftPackageReference "swift-umami" */;
-			productName = Umami;
 		};
 		E8A1E70031C1000100E00011 /* ETSession */ = {
 			isa = XCSwiftPackageProductDependency;

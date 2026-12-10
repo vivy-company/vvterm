@@ -13,7 +13,6 @@ enum TerminalTabManagerLiveComposition {
         serverManager: ServerManager,
         prepareInitialConnection: @escaping @MainActor (Server) -> Void,
         engagementTracker: EngagementTracker,
-        analyticsTracker: AnalyticsTracker,
         liveActivityManager: LiveActivityManager,
         remoteMosh: any TerminalRemoteMoshServicing,
         remoteSessions: any TerminalRemoteSessionServicing,
@@ -55,12 +54,7 @@ enum TerminalTabManagerLiveComposition {
                 refreshLiveActivity: { connectionStates in
                     liveActivityManager.refresh(with: connectionStates)
                 },
-                recordSuccessfulConnection: { id, transport in
-                    engagementTracker.recordSuccessfulConnection(
-                        id: id,
-                        transport: transport
-                    )
-                },
+                recordSuccessfulConnection: engagementTracker.recordSuccessfulConnection(id:),
                 publishDetectedSystem: { server, identity in
                     await serverManager.publishDetectedSystemIdentity(
                         identity,
@@ -71,15 +65,11 @@ enum TerminalTabManagerLiveComposition {
                     engagementTracker.noteTerminalSessionEnded(
                         otherTerminalsActive: otherTerminalsActive
                     )
-                },
-                recordSplitPaneCreated: {
-                    analyticsTracker.trackSplitPaneCreated()
                 }
             ),
             remoteMosh: remoteMosh,
             eternalTerminalRuntime: .live(
                 resumeStore: eternalTerminalResumeStore,
-                analyticsTracker: analyticsTracker,
                 remoteSessions: remoteSessions,
                 sshClientFactory: sshClientFactory
             )

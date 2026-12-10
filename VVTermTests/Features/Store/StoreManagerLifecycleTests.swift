@@ -13,11 +13,7 @@ final class StoreManagerLifecycleTests: XCTestCase {
         let client = StoreClientFake()
         client.purchaseResult = .verified(productId: VVTermProducts.proMonthly)
         client.entitlementResult = entitlementResult(productIds: [VVTermProducts.proMonthly])
-        var recordedEffects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { recordedEffects.append($0) }
-        )
+        let manager = makeManager(client)
 
         await manager.purchase(monthlyProduct)
 
@@ -26,20 +22,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
         XCTAssertTrue(manager.isPro)
         XCTAssertEqual(client.purchasedProductIds, [VVTermProducts.proMonthly])
         XCTAssertEqual(client.entitlementRequestCount, 1)
-        XCTAssertEqual(
-            recordedEffects,
-            [
-                .purchaseStarted(
-                    source: .general,
-                    productID: VVTermProducts.proMonthly
-                ),
-                .entitlementsUpdated(isPro: true),
-                .purchaseSucceeded(
-                    source: .general,
-                    productID: VVTermProducts.proMonthly
-                )
-            ]
-        )
     }
 
     func testLatePurchaseResultCannotOverwriteANewerPurchase() async {
@@ -52,11 +34,7 @@ final class StoreManagerLifecycleTests: XCTestCase {
             purchaseIndex += 1
             return await (index == 0 ? firstGate : secondGate).wait()
         }
-        var effects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { effects.append($0) }
-        )
+        let manager = makeManager(client)
 
         let firstPurchase = Task { await manager.purchase(monthlyProduct) }
         await firstGate.waitUntilEntered()
@@ -71,14 +49,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
         XCTAssertEqual(manager.purchaseState, .idle)
         XCTAssertNil(manager.lastPurchasedProductId)
         XCTAssertEqual(client.entitlementRequestCount, 0)
-        XCTAssertEqual(
-            effects,
-            [
-                .purchaseStarted(source: .general, productID: VVTermProducts.proMonthly),
-                .purchaseStarted(source: .general, productID: VVTermProducts.proMonthly),
-                .purchasePending(source: .general, productID: VVTermProducts.proMonthly)
-            ]
-        )
     }
 
     func testUnverifiedPurchaseFailsWithoutGrantingAccess() async {
@@ -173,11 +143,7 @@ final class StoreManagerLifecycleTests: XCTestCase {
             requestIndex += 1
             return await (index == 0 ? firstGate : secondGate).wait()
         }
-        var effects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { effects.append($0) }
-        )
+        let manager = makeManager(client)
 
         let firstCheck = Task { await manager.checkEntitlements() }
         await firstGate.waitUntilEntered()
@@ -191,7 +157,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
 
         XCTAssertEqual(manager.accessState, .free)
         XCTAssertFalse(manager.isPro)
-        XCTAssertEqual(effects, [.entitlementsUpdated(isPro: false)])
     }
 
     func testVerifiedGraceAndBillingRetryStatesKeepAccess() async {
@@ -232,136 +197,12 @@ final class StoreManagerLifecycleTests: XCTestCase {
     func testUnknownPurchaseReturnsToIdleWithoutRefreshingEntitlements() async {
         let client = StoreClientFake()
         client.purchaseResult = .unknown
-        var recordedEffects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { recordedEffects.append($0) }
-        )
+        let manager = makeManager(client)
 
         await manager.purchase(monthlyProduct)
 
         XCTAssertEqual(manager.purchaseState, .idle)
         XCTAssertEqual(client.entitlementRequestCount, 0)
-        XCTAssertEqual(
-            recordedEffects,
-            [
-                .purchaseStarted(
-                    source: .general,
-                    productID: VVTermProducts.proMonthly
-                )
-            ]
-        )
-    }
-
-    func testPaywallAndNonSuccessPurchaseEffectsAreExact() async {
-        let scenarios: [(StorePurchaseResult, StoreManagerEffect)] = [
-            (
-                .userCancelled,
-                .purchaseCancelled(
-                    source: .serverLimit,
-                    productID: VVTermProducts.proMonthly
-                )
-            ),
-            (
-                .pending,
-                .purchasePending(
-                    source: .serverLimit,
-                    productID: VVTermProducts.proMonthly
-                )
-            ),
-            (
-                .unverified(productId: VVTermProducts.proMonthly),
-                .purchaseFailed(
-                    source: .serverLimit,
-                    productID: VVTermProducts.proMonthly,
-                    reason: "StoreError"
-                )
-            )
-        ]
-
-        for (purchaseResult, outcomeEffect) in scenarios {
-            let client = StoreClientFake()
-            client.purchaseResult = purchaseResult
-            var recordedEffects: [StoreManagerEffect] = []
-            let manager = StoreManager(
-                client: client,
-                effects: StoreManagerEffects { recordedEffects.append($0) }
-            )
-
-            manager.notePaywallPresented(source: .serverLimit)
-            manager.notePaywallCTATapped(product: monthlyProduct)
-            await manager.purchase(monthlyProduct)
-
-            XCTAssertEqual(
-                recordedEffects,
-                [
-                    .paywallPresented(source: .serverLimit),
-                    .paywallCTATapped(
-                        source: .serverLimit,
-                        productID: VVTermProducts.proMonthly
-                    ),
-                    .purchaseStarted(
-                        source: .serverLimit,
-                        productID: VVTermProducts.proMonthly
-                    ),
-                    outcomeEffect
-                ],
-                "Unexpected effects for \(purchaseResult)"
-            )
-        }
-    }
-
-    func testReviewAfterPurchaseRoutesThroughStoreEffects() {
-        let client = StoreClientFake()
-        var recordedEffects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { recordedEffects.append($0) }
-        )
-
-        manager.requestReviewAfterPurchase()
-
-        XCTAssertEqual(recordedEffects, [.reviewRequestedAfterPurchase])
-    }
-
-    func testLimitHitsRecordEachTypedPayloadExactlyOnce() {
-        let inputs: [(
-            source: PaywallSource,
-            generation: FreePlanGeneration,
-            current: Int,
-            limit: Int
-        )] = [
-            (.serverLimit, .legacyThreeServers, Int.max, 3),
-            (.workspaceLimit, .currentOneServer, 1, 1),
-            (.tabLimit, .currentOneServer, 1, 1),
-            (.fileTabLimit, .legacyThreeServers, 1, 1)
-        ]
-        var recordedEffects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: StoreClientFake(),
-            effects: StoreManagerEffects { recordedEffects.append($0) }
-        )
-
-        for input in inputs {
-            manager.noteLimitHit(
-                source: input.source,
-                generation: input.generation,
-                current: input.current,
-                limit: input.limit
-            )
-        }
-
-        XCTAssertEqual(
-            recordedEffects,
-            inputs.map { input in
-                .limitHit(
-                    source: input.source,
-                    generation: input.generation,
-                    current: input.current,
-                    limit: input.limit
-                )
-            }
-        )
     }
 
     func testProductLoadingFailureStillGrantsMonthlyAccess() async {
@@ -396,18 +237,13 @@ final class StoreManagerLifecycleTests: XCTestCase {
             entitlementReturned.fulfill()
             return result
         }
-        var effects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { effects.append($0) }
-        )
+        let manager = makeManager(client)
 
         manager.start()
         await fulfillment(of: [entitlementStarted, productRetriesFinished], timeout: 5)
 
         XCTAssertEqual(manager.accessState, .checking)
         XCTAssertTrue(manager.allowsProFeatures)
-        XCTAssertTrue(effects.isEmpty)
 
         gate.resume(with: .free)
         await fulfillment(of: [entitlementReturned], timeout: 1)
@@ -415,7 +251,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
 
         XCTAssertEqual(manager.accessState, .free)
         XCTAssertFalse(manager.allowsProFeatures)
-        XCTAssertEqual(effects, [.entitlementsUpdated(isPro: false)])
         manager.stop()
     }
 
@@ -523,11 +358,7 @@ final class StoreManagerLifecycleTests: XCTestCase {
         let client = StoreClientFake()
         let startupCompleted = expectation(description: "Startup completed")
         client.onEntitlementRequest = { startupCompleted.fulfill() }
-        var recordedEffects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { recordedEffects.append($0) }
-        )
+        let manager = makeManager(client)
 
         manager.start()
         await fulfillment(of: [startupCompleted], timeout: 1)
@@ -553,7 +384,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
         await Task.yield()
 
         XCTAssertFalse(manager.isPro)
-        XCTAssertEqual(recordedEffects, [.entitlementsUpdated(isPro: false)])
     }
 
     func testStopRejectsLateStartupEntitlementResult() async {
@@ -567,11 +397,7 @@ final class StoreManagerLifecycleTests: XCTestCase {
             entitlementReturned.fulfill()
             return result
         }
-        var effects: [StoreManagerEffect] = []
-        let manager = StoreManager(
-            client: client,
-            effects: StoreManagerEffects { effects.append($0) }
-        )
+        let manager = makeManager(client)
 
         manager.start()
         await fulfillment(of: [entitlementStarted], timeout: 1)
@@ -582,7 +408,6 @@ final class StoreManagerLifecycleTests: XCTestCase {
         await Task.yield()
 
         XCTAssertEqual(manager.accessState, .checking)
-        XCTAssertTrue(effects.isEmpty)
     }
 
     func testOwnerReleaseCancelsStartupAndTransactionStream() async {
@@ -688,7 +513,7 @@ private enum StoreProductLoadFailure: Error {
 }
 
 @MainActor
-private final class StoreClientFake: StoreClient {
+final class StoreClientFake: StoreClient {
     var loadedProducts: [StoreProduct] = []
     var purchaseResult: StorePurchaseResult = .pending
     var entitlementResult = StoreEntitlementResult.free

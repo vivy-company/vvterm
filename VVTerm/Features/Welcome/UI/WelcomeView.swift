@@ -7,7 +7,6 @@ import SwiftUI
 
 struct WelcomeView: View {
     @Binding var hasSeenWelcome: Bool
-    let onCompleted: () -> Void
 
     var body: some View {
         platformContent
@@ -15,5 +14,5 @@ struct WelcomeView: View {
 }
 
 #Preview {
-    WelcomeView(hasSeenWelcome: .constant(false), onCompleted: {})
+    WelcomeView(hasSeenWelcome: .constant(false))
 }

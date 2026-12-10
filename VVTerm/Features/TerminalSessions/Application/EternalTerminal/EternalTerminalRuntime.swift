@@ -30,23 +30,6 @@ nonisolated enum EternalTerminalStatePolicy {
     }
 }
 
-nonisolated enum EternalTerminalFailureAnalytics {
-    static func analyticsCategory(for failure: EternalTerminalSessionFailure) -> String {
-        switch failure {
-        case .bootstrapSSH, .bootstrapResponse, .malformedBootstrapCredentials:
-            return "bootstrap"
-        case .transport: return "network"
-        case .invalidKey: return "authentication"
-        case .protocolMismatch: return "protocol"
-        case .disconnectedBufferFull: return "buffer"
-        case .connectionInProgress, .connectionClosed, .applicationSuspended: return "lifecycle"
-        case .sessionUnrecoverable: return "recovery"
-        case .client: return "client"
-        case .resumeState, .unknown: return "unknown"
-        }
-    }
-}
-
 nonisolated enum EternalTerminalStartupCommand {
     static func remoteScriptPath(token: UUID) -> String {
         "/tmp/vvterm-et-start-\(token.uuidString.lowercased()).sh"
@@ -162,8 +145,6 @@ final class EternalTerminalRuntime {
     private var stateTask: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
     private var connectAttemptID: UUID?
-    private var reconnectEventActive = false
-    private var failureReported = false
     private var networkRecoveryProbe = EternalTerminalRecoveryProbe()
     private var startupApplied = false
     private var standaloneStartupActionAwaitingExit = false
@@ -224,7 +205,6 @@ final class EternalTerminalRuntime {
         let dependencies = dependencies
         let ownerAccess = ownerAccess
 
-        dependencies.record(.connectionAttempted)
         connectAttemptID = attemptID
         connectTask = Task { [weak self] in
             do {
@@ -552,13 +532,7 @@ final class EternalTerminalRuntime {
             return nil
         }
         let recoveryProbeIDAtEvent = networkRecoveryProbe.pendingID
-        if state == .reconnecting || state == .disconnected {
-            if !reconnectEventActive {
-                reconnectEventActive = true
-                dependencies.record(.connectionReconnecting)
-            }
-        } else if state == .connected {
-            reconnectEventActive = false
+        if state == .connected {
             guard lastTerminalSize.cols > 0, lastTerminalSize.rows > 0 else {
                 logger.error("ET connected without a valid terminal grid")
                 return nil
@@ -690,16 +664,6 @@ final class EternalTerminalRuntime {
             } catch {
                 logger.error("Failed to invalidate ET resume credentials: \(error.localizedDescription, privacy: .public)")
             }
-        }
-        if !failureReported {
-            failureReported = true
-            dependencies.record(
-                .connectionFailed(
-                    reason: EternalTerminalFailureAnalytics.analyticsCategory(
-                        for: failure
-                    )
-                )
-            )
         }
         ownerAccess.updateConnectionState(
             paneId,

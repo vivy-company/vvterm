@@ -175,7 +175,6 @@ final class TerminalAccessoryPreferencesManager: ObservableObject {
         applyProfileMutation(at: now) { nextProfile, _ in
             nextProfile.customActions.insert(action, at: 0)
         }
-        dependencies.trackCustomActionCreated(kind)
         return action
     }
 

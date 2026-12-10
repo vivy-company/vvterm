@@ -27,7 +27,6 @@ struct ServerTerminalRoute: View {
     let serverFormDependencies: ServerFormDependencies
     let voiceModelManagers: VoiceSettingsModelManagerOwner
     let voiceInputRuntimeStore: VoiceInputRuntimeStore
-    let analyticsOptOutAction: AnalyticsOptOutAction
     let route: ServerTerminalNavigationRoute
     let onToggleSidebar: (() -> Void)?
     let onSessionServerSelected: ((Server) -> Void)?
@@ -62,7 +61,6 @@ struct ServerTerminalRoute: View {
         serverFormDependencies: ServerFormDependencies,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
         voiceInputRuntimeStore: VoiceInputRuntimeStore,
-        analyticsOptOutAction: AnalyticsOptOutAction,
         route: ServerTerminalNavigationRoute,
         makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory,
         onToggleSidebar: (() -> Void)? = nil,
@@ -78,7 +76,6 @@ struct ServerTerminalRoute: View {
         self.serverFormDependencies = serverFormDependencies
         self.voiceModelManagers = voiceModelManagers
         self.voiceInputRuntimeStore = voiceInputRuntimeStore
-        self.analyticsOptOutAction = analyticsOptOutAction
         self.route = route
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
         self.onToggleSidebar = onToggleSidebar
@@ -175,7 +172,6 @@ struct ServerTerminalRoute: View {
                     SettingsView(
                         statsPreferencesStore: statsDependencies.preferencesStore,
                         voiceModelManagers: voiceModelManagers,
-                        analyticsOptOutAction: analyticsOptOutAction,
                         remoteSessionBackends: tabManager.remoteSessionCoordinator.backendMetadata
                     )
                         .modifier(AppearanceModifier())

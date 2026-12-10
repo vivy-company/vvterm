@@ -298,14 +298,6 @@ nonisolated enum EternalTerminalVendorErrorMapper {
     }
 }
 
-extension EternalTerminalFailureAnalytics {
-    nonisolated static func analyticsCategory(for error: Error) -> String {
-        analyticsCategory(
-            for: EternalTerminalVendorErrorMapper.failure(for: error)
-        )
-    }
-}
-
 extension EternalTerminalResumePolicy {
     nonisolated static func shouldDiscardCredentials(after error: Error) -> Bool {
         shouldDiscardCredentials(

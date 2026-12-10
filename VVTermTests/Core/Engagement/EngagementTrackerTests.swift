@@ -10,24 +10,20 @@ struct EngagementTrackerTests {
         let dayOne = Date(timeIntervalSince1970: 1_700_000_000)
         let clock = EngagementTestClock(now: dayOne)
         let persistence = EngagementPersistenceSpy()
-        let analytics = EngagementAnalyticsSpy()
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: analytics,
             clock: clock
         )
         let firstID = UUID(uuidString: "10000000-0000-0000-0000-000000000001")!
 
-        tracker.recordSuccessfulConnection(id: firstID, transport: "ssh")
-        tracker.recordSuccessfulConnection(id: firstID, transport: "ignored-duplicate")
+        tracker.recordSuccessfulConnection(id: firstID)
+        tracker.recordSuccessfulConnection(id: firstID)
         clock.now = dayOne.addingTimeInterval(86_400)
         tracker.recordSuccessfulConnection(
-            id: UUID(uuidString: "10000000-0000-0000-0000-000000000002")!,
-            transport: "mosh"
+            id: UUID(uuidString: "10000000-0000-0000-0000-000000000002")!
         )
         tracker.recordSuccessfulConnection(
-            id: UUID(uuidString: "10000000-0000-0000-0000-000000000003")!,
-            transport: "et"
+            id: UUID(uuidString: "10000000-0000-0000-0000-000000000003")!
         )
 
         tracker.noteTerminalSessionEnded(otherTerminalsActive: true)
@@ -37,8 +33,6 @@ struct EngagementTrackerTests {
         #expect(persistence.history.successfulConnectionCount == 3)
         #expect(persistence.history.usageDayCount == 2)
         #expect(persistence.history.lastReviewRequest == clock.now)
-        #expect(analytics.successfulConnectionTransports == ["ssh", "mosh", "et"])
-        #expect(analytics.reviewPromptRequestCount == 1)
         #expect(tracker.reviewRequestToken == 1)
     }
 
@@ -53,19 +47,16 @@ struct EngagementTrackerTests {
                 lastReviewRequest: nil
             )
         )
-        let analytics = EngagementAnalyticsSpy()
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: analytics,
             clock: clock
         )
 
-        tracker.recordSuccessfulConnection(id: UUID(), transport: "ssh")
+        tracker.recordSuccessfulConnection(id: UUID())
         tracker.notePaywallPresented()
         tracker.noteTerminalSessionEnded(otherTerminalsActive: false)
 
         #expect(tracker.reviewRequestToken == 0)
-        #expect(analytics.reviewPromptRequestCount == 0)
         #expect(persistence.history.lastReviewRequest == nil)
     }
 
@@ -80,16 +71,14 @@ struct EngagementTrackerTests {
                 lastReviewRequest: nil
             )
         )
-        let analytics = EngagementAnalyticsSpy()
         let applicationState = EngagementApplicationState(isActive: false)
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: analytics,
             clock: clock,
             applicationState: applicationState
         )
 
-        tracker.recordSuccessfulConnection(id: UUID(), transport: "ssh")
+        tracker.recordSuccessfulConnection(id: UUID())
         tracker.noteTerminalSessionEnded(otherTerminalsActive: false)
         #expect(tracker.reviewRequestToken == 0)
 
@@ -109,17 +98,14 @@ struct EngagementTrackerTests {
                 lastReviewRequest: nil
             )
         )
-        let analytics = EngagementAnalyticsSpy()
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: analytics,
             clock: clock
         )
 
         tracker.noteTerminalSessionEnded(otherTerminalsActive: false)
 
         #expect(tracker.reviewRequestToken == 0)
-        #expect(analytics.reviewPromptRequestCount == 0)
     }
 
     @Test
@@ -136,10 +122,8 @@ struct EngagementTrackerTests {
                 lastReviewRequest: previousRequest
             )
         )
-        let analytics = EngagementAnalyticsSpy()
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: analytics,
             clock: clock
         )
 
@@ -150,7 +134,6 @@ struct EngagementTrackerTests {
         tracker.requestReviewAfterPurchase()
 
         #expect(tracker.reviewRequestToken == 1)
-        #expect(analytics.reviewPromptRequestCount == 1)
         #expect(persistence.history.lastReviewRequest == clock.now)
     }
 
@@ -168,11 +151,10 @@ struct EngagementTrackerTests {
         )
         let tracker = makeTracker(
             persistence: persistence,
-            analytics: EngagementAnalyticsSpy(),
             clock: clock
         )
 
-        tracker.recordSuccessfulConnection(id: UUID(), transport: "ssh")
+        tracker.recordSuccessfulConnection(id: UUID())
 
         #expect(persistence.history.successfulConnectionCount == Int.max)
         #expect(persistence.history.usageDayCount == Int.max)
@@ -180,7 +162,6 @@ struct EngagementTrackerTests {
 
     private func makeTracker(
         persistence: EngagementPersistenceSpy,
-        analytics: EngagementAnalyticsSpy,
         clock: EngagementTestClock,
         applicationState: EngagementApplicationState? = nil
     ) -> EngagementTracker {
@@ -190,7 +171,6 @@ struct EngagementTrackerTests {
         return EngagementTracker(
             dependencies: EngagementTrackerDependencies(
                 persistence: persistence,
-                analytics: analytics,
                 now: { clock.now },
                 startOfDay: { calendar.startOfDay(for: $0) },
                 applicationIsActive: { applicationState.isActive }
@@ -248,29 +228,23 @@ struct EngagementTrackerLiveDependenciesTests {
             lastReviewRequest: nil
         )
         UserDefaultsEngagementPersistence(defaults: defaults).saveHistory(history)
-        let analytics = EngagementAnalyticsSpy()
         let now = Date(timeIntervalSince1970: 123_456)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let applicationState = EngagementApplicationState(isActive: true)
         let dependencies = EngagementTrackerDependencies.live(
             defaults: defaults,
-            analytics: analytics,
             now: { now },
             calendar: calendar,
             applicationIsActive: { applicationState.isActive }
         )
 
         #expect(dependencies.persistence.loadHistory() == history)
-        #expect(dependencies.analytics === analytics)
         #expect(dependencies.now() == now)
         #expect(dependencies.startOfDay(now) == calendar.startOfDay(for: now))
         #expect(dependencies.applicationIsActive())
         applicationState.isActive = false
         #expect(!dependencies.applicationIsActive())
-
-        dependencies.analytics.trackReviewPromptRequested()
-        #expect(analytics.reviewPromptRequestCount == 1)
     }
 }
 
@@ -290,20 +264,6 @@ private final class EngagementPersistenceSpy: EngagementPersisting {
     func saveHistory(_ history: EngagementHistory) {
         self.history = history
         savedHistories.append(history)
-    }
-}
-
-@MainActor
-private final class EngagementAnalyticsSpy: EngagementAnalytics {
-    private(set) var successfulConnectionTransports: [String] = []
-    private(set) var reviewPromptRequestCount = 0
-
-    func trackConnectionSucceeded(transport: String) {
-        successfulConnectionTransports.append(transport)
-    }
-
-    func trackReviewPromptRequested() {
-        reviewPromptRequestCount += 1
     }
 }
 

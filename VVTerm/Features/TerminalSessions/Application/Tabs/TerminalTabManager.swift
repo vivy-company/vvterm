@@ -568,11 +568,7 @@ final class TerminalTabManager {
         hasProAccess: Bool
     ) -> UUID? {
         guard hasProAccess else { return nil }
-        let newPaneId = createSplitPane(tab: tab, paneId: paneId, placement: placement)
-        if newPaneId != nil {
-            dependencies.effects.recordSplitPaneCreated()
-        }
-        return newPaneId
+        return createSplitPane(tab: tab, paneId: paneId, placement: placement)
     }
 
     private func createSplitPane(tab: TerminalTab, paneId: UUID, placement: TerminalSplitPlacement) -> UUID? {
@@ -1049,11 +1045,7 @@ final class TerminalTabManager {
                 remoteSessionCoordinator.updateStatus(.background, for: paneId)
             }
         case .connected:
-            dependencies.effects.recordSuccessfulConnection(
-                paneId,
-                sessionState.paneState(for: paneId)?.activeTransport.rawValue
-                    ?? ShellTransport.ssh.rawValue
-            )
+            dependencies.effects.recordSuccessfulConnection(paneId)
         case .idle:
             break
         }

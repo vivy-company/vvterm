@@ -62,10 +62,9 @@ private final class TerminalEffectRecorder {
     private(set) var authorizationRequests: [UUID] = []
     private(set) var initialConnectionPreparations: [UUID] = []
     private(set) var liveActivityRefreshCount = 0
-    private(set) var successfulConnections: [(UUID, String)] = []
+    private(set) var successfulConnections: [UUID] = []
     private(set) var detectedSystems: [(UUID, RemoteSystemIdentity)] = []
     private(set) var sessionEndStates: [Bool] = []
-    private(set) var splitPaneCount = 0
 
     func effects() -> TerminalSessionApplicationEffects {
         TerminalSessionApplicationEffects(
@@ -82,17 +81,14 @@ private final class TerminalEffectRecorder {
             refreshLiveActivity: { [self] _ in
                 liveActivityRefreshCount += 1
             },
-            recordSuccessfulConnection: { [self] id, transport in
-                successfulConnections.append((id, transport))
+            recordSuccessfulConnection: { [self] id in
+                successfulConnections.append(id)
             },
             publishDetectedSystem: { [self] server, identity in
                 detectedSystems.append((server.id, identity))
             },
             noteTerminalSessionEnded: { [self] otherTerminalsActive in
                 sessionEndStates.append(otherTerminalsActive)
-            },
-            recordSplitPaneCreated: { [self] in
-                splitPaneCount += 1
             }
         )
     }
@@ -825,13 +821,11 @@ struct TerminalTabManagerDependencyIsolationTests {
         first.closeTab(tab)
 
         #expect(firstEffects.liveActivityRefreshCount > 1)
-        #expect(firstEffects.successfulConnections.map(\.0) == [tab.rootPaneId])
+        #expect(firstEffects.successfulConnections == [tab.rootPaneId])
         #expect(firstEffects.sessionEndStates == [false])
-        #expect(firstEffects.splitPaneCount == 1)
         #expect(secondEffects.liveActivityRefreshCount == 1)
         #expect(secondEffects.successfulConnections.isEmpty)
         #expect(secondEffects.sessionEndStates.isEmpty)
-        #expect(secondEffects.splitPaneCount == 0)
         #expect(await firstMosh.installCount() == 1)
         #expect(await secondMosh.installCount() == 0)
         #expect(await secondTmux.killedSessionIdentifiers().isEmpty)

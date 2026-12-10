@@ -174,7 +174,6 @@ struct ProUpgradeSheet: View {
         VStack(spacing: 5) {
             Button {
                 if let product = selectedProduct {
-                    storeManager.notePaywallCTATapped(product: product)
                     Task { await storeManager.purchase(product) }
                 }
             } label: {
@@ -340,7 +339,7 @@ struct ProUpgradeSheet: View {
     }
 
     private func preparePaywall() async {
-        storeManager.notePaywallPresented(source: source)
+        storeManager.notePaywallPresented()
         await storeManager.loadProducts()
         guard !Task.isCancelled else { return }
         selectedPlan = defaultPlan
@@ -565,7 +564,6 @@ struct ProUpgradePresentationModifier: ViewModifier {
         platformBody(content: content)
     }
 }
-
 
 // MARK: - Source Copy
 

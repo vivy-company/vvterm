@@ -38,8 +38,6 @@ const canonical = new URL(canonicalPath, SITE.siteUrl).toString();
     <meta name="apple-itunes-app" content={`app-id=${SITE.appStoreId}`} />
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="canonical" href={canonical} />
-    <link rel="preconnect" href="https://analytics.vivy.app" />
-    <link rel="preconnect" href="https://www.googletagmanager.com" />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:url" content={canonical} />
@@ -53,22 +51,11 @@ const canonical = new URL(canonicalPath, SITE.siteUrl).toString();
     <meta property="twitter:title" content={title} />
     <meta property="twitter:description" content={description} />
     <meta property="twitter:image" content={`${SITE.siteUrl}/og.png`} />
-    <script defer src="https://analytics.vivy.app/script.js" data-website-id={SITE.umamiWebsiteId}></script>
-    <script async src={`https://www.googletagmanager.com/gtag/js?id=${SITE.gtagId}`}></script>
     <script is:inline>
       const savedTheme = localStorage.getItem("vvterm-theme");
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       const theme = savedTheme || (prefersDark ? "dark" : "light");
       document.documentElement.classList.toggle("dark", theme === "dark");
-    </script>
-    <script is:inline define:vars={{ gtagId: SITE.gtagId }}>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        window.dataLayer.push(arguments);
-      }
-      window.gtag = gtag;
-      gtag("js", new Date());
-      gtag("config", gtagId);
     </script>
     {structuredData.map((schema) => <script type="application/ld+json" set:html={JSON.stringify(schema)} />)}
   </head>

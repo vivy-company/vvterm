@@ -20,7 +20,6 @@
 "Voice Input" = "Hlasový vstup";
 "Sessions & SSH" = "Relace a SSH";
 "Help & About" = "Nápověda a informace";
-"Analytics" = "Analytika";
 "App Lock" = "Zámek aplikace";
 "Help & Feedback" = "Nápověda a zpětná vazba";
 "Terminal Session" = "Relace terminálu";
@@ -1267,8 +1266,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "Bezplatný plán umožňuje %lld aktivní připojení. Odpojte jiný server nebo upgradujte.";
 "From" = "Od";
 "Group" = "Skupina";
-"Help Improve VVTerm" = "Pomozte zlepšit VVTerm";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "Pomozte zlepšit VVTerm sdílí anonymní statistiky o tom, které funkce se používají – nikdy to, co zadáte, vaše servery nebo cokoli, co vás identifikuje.";
 "Hide Hidden Files" = "Skrýt skryté soubory";
 "Hide Sidebar" = "Skrýt postranní panel";
 "Hide search" = "Skrýt vyhledávání";

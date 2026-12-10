@@ -6,7 +6,6 @@ import os.log
 struct ServerStateStoreDependencies {
     let localRepository: any ServerLocalRepository
     let preferences: any ServerManagerPreferences
-    let freePlanTracker: any FreePlanAssignmentTracking
     let isSyncEnabled: () -> Bool
     let now: () -> Date
     let makeID: () -> UUID
@@ -35,10 +34,7 @@ final class ServerStateStore: ObservableObject {
             freePlanGeneration: dependencies.preferences.freePlanGeneration ?? .currentOneServer
         )
         loadLocalData()
-        refreshFreePlanGeneration(
-            persistCurrentIfNeeded: !isSyncEnabled,
-            reason: "local_load"
-        )
+        refreshFreePlanGeneration(persistCurrentIfNeeded: !isSyncEnabled)
     }
 
     var servers: [Server] { snapshot.servers }
@@ -395,16 +391,16 @@ final class ServerStateStore: ObservableObject {
         return reordered
     }
 
-    func refreshFreePlanGeneration(persistCurrentIfNeeded: Bool, reason: String) {
+    func refreshFreePlanGeneration(persistCurrentIfNeeded: Bool) {
         if let storedGeneration = dependencies.preferences.freePlanGeneration {
             updateSnapshot { $0.freePlanGeneration = storedGeneration }
             return
         }
 
         if servers.contains(where: { $0.createdAt < FreeTierLimits.currentOneServerPlanCutoff }) {
-            persistFreePlanGeneration(.legacyThreeServers, reason: reason)
+            persistFreePlanGeneration(.legacyThreeServers)
         } else if persistCurrentIfNeeded {
-            persistFreePlanGeneration(.currentOneServer, reason: reason)
+            persistFreePlanGeneration(.currentOneServer)
         } else {
             updateSnapshot { $0.freePlanGeneration = .currentOneServer }
         }
@@ -745,14 +741,9 @@ final class ServerStateStore: ObservableObject {
         logger.error("Quarantined unreadable local \(issue.collection.rawValue, privacy: .public) data")
     }
 
-    private func persistFreePlanGeneration(_ generation: FreePlanGeneration, reason: String) {
+    private func persistFreePlanGeneration(_ generation: FreePlanGeneration) {
         updateSnapshot { $0.freePlanGeneration = generation }
         dependencies.preferences.freePlanGeneration = generation
-        dependencies.freePlanTracker.trackFreePlanGenerationAssigned(
-            generation: generation.rawValue,
-            serverCount: servers.count,
-            reason: reason
-        )
     }
 
     private func makeDefaultWorkspace(id: UUID) -> Workspace {

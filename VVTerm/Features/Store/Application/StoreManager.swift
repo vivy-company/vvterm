@@ -42,8 +42,6 @@ final class StoreManager: ObservableObject {
     @Published private(set) var purchaseState: PurchaseState = .idle
     @Published private(set) var restoreState: RestoreState = .idle
     @Published private(set) var lastPurchasedProductId: String?
-    private(set) var activePaywallSource: PaywallSource = .general
-    private(set) var hasPresentedPaywallThisLaunch = false
 
     private var startupTask: Task<Void, Never>?
     private var startupToken: StartupToken?
@@ -202,35 +200,12 @@ final class StoreManager: ObservableObject {
 
     // MARK: - Paywall Presentation
 
-    func notePaywallPresented(source: PaywallSource) {
-        activePaywallSource = source
-        hasPresentedPaywallThisLaunch = true
-        effects.record(.paywallPresented(source: source))
-    }
-
-    func notePaywallCTATapped(product: StoreProduct) {
-        effects.record(.paywallCTATapped(
-            source: activePaywallSource,
-            productID: product.id
-        ))
+    func notePaywallPresented() {
+        effects.notePaywallPresented()
     }
 
     func requestReviewAfterPurchase() {
-        effects.record(.reviewRequestedAfterPurchase)
-    }
-
-    func noteLimitHit(
-        source: PaywallSource,
-        generation: FreePlanGeneration,
-        current: Int,
-        limit: Int
-    ) {
-        effects.record(.limitHit(
-            source: source,
-            generation: generation,
-            current: current,
-            limit: limit
-        ))
+        effects.requestReviewAfterPurchase()
     }
 
     // MARK: - Purchase
@@ -243,13 +218,8 @@ final class StoreManager: ObservableObject {
                 purchaseOperationID = nil
             }
         }
-        let source = activePaywallSource
         purchaseState = .purchasing
         lastPurchasedProductId = nil
-        effects.record(.purchaseStarted(
-            source: source,
-            productID: product.id
-        ))
         logger.info("Purchasing \(product.id)")
 
         do {
@@ -260,7 +230,9 @@ final class StoreManager: ObservableObject {
             case .verified:
                 await checkEntitlements()
                 guard purchaseOperationID == operationID else { return }
-                applySuccessfulPurchase(of: product, source: source)
+                lastPurchasedProductId = product.id
+                purchaseState = .purchased
+                logger.info("Purchase successful: \(product.id)")
 
             case .unverified(let productId):
                 logger.error(
@@ -269,17 +241,9 @@ final class StoreManager: ObservableObject {
                 throw StoreError.verificationFailed
 
             case .userCancelled:
-                effects.record(.purchaseCancelled(
-                    source: source,
-                    productID: product.id
-                ))
                 applyIdlePurchaseState(logMessage: "Purchase cancelled by user")
 
             case .pending:
-                effects.record(.purchasePending(
-                    source: source,
-                    productID: product.id
-                ))
                 applyIdlePurchaseState(logMessage: "Purchase pending")
 
             case .unknown:
@@ -287,11 +251,6 @@ final class StoreManager: ObservableObject {
             }
         } catch {
             guard purchaseOperationID == operationID else { return }
-            effects.record(.purchaseFailed(
-                source: source,
-                productID: product.id,
-                reason: String(describing: type(of: error))
-            ))
             purchaseState = .failed(error.localizedDescription)
             logger.error("Purchase failed: \(error.localizedDescription)")
         }
@@ -445,16 +404,6 @@ final class StoreManager: ObservableObject {
         return status.state == .subscribed || status.state == .inGracePeriod
     }
 
-    private func applySuccessfulPurchase(of product: StoreProduct, source: PaywallSource) {
-        lastPurchasedProductId = product.id
-        purchaseState = .purchased
-        effects.record(.purchaseSucceeded(
-            source: source,
-            productID: product.id
-        ))
-        logger.info("Purchase successful: \(product.id)")
-    }
-
     private func applyIdlePurchaseState(logMessage: String) {
         purchaseState = .idle
         logger.info("\(logMessage)")
@@ -475,7 +424,6 @@ final class StoreManager: ObservableObject {
             hasLifetimeAccess: hasLifetime,
             subscriptionStatus: status
         )
-        effects.record(.entitlementsUpdated(isPro: isPro))
         logger.info("Entitlements checked: isPro=\(hasAccess), isLifetime=\(hasLifetime)")
     }
 

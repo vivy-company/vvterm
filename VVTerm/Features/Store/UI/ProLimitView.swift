@@ -72,7 +72,6 @@ struct LimitReachedAlert: ViewModifier {
     let limitType: LimitType
     @Binding var isPresented: Bool
     @EnvironmentObject private var serverManager: ServerManager
-    @EnvironmentObject private var storeManager: StoreManager
     @State private var showUpgrade = false
 
     enum LimitType {
@@ -127,36 +126,7 @@ struct LimitReachedAlert: ViewModifier {
             } message: {
                 Text(limitType.message(serverLimit: serverManager.freeServerLimit))
             }
-            .onChange(of: isPresented) { presented in
-                if presented {
-                    trackLimitHit()
-                }
-            }
             .proUpgradePresentation(isPresented: $showUpgrade, source: limitType.paywallSource)
-    }
-
-    private func trackLimitHit() {
-        let current: Int
-        let limit: Int
-
-        switch limitType {
-        case .servers:
-            current = serverManager.servers.count
-            limit = serverManager.freeServerLimit
-        case .workspaces:
-            current = serverManager.workspaces.count
-            limit = FreeTierLimits.maxWorkspaces
-        case .tabs, .fileTabs:
-            current = FreeTierLimits.maxTabs
-            limit = FreeTierLimits.maxTabs
-        }
-
-        storeManager.noteLimitHit(
-            source: limitType.paywallSource,
-            generation: serverManager.freePlanGeneration,
-            current: current,
-            limit: limit
-        )
     }
 }
 

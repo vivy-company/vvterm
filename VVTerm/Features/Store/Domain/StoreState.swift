@@ -104,19 +104,19 @@ nonisolated enum RestoreState: Equatable {
     }
 }
 
-nonisolated enum PaywallSource: String, Equatable, Sendable {
+nonisolated enum PaywallSource: Equatable, Sendable {
     case general
-    case serverLimit = "server_limit"
-    case workspaceLimit = "workspace_limit"
-    case tabLimit = "tab_limit"
-    case fileTabLimit = "file_tab_limit"
-    case splitPane = "split_pane"
-    case customEnvironment = "custom_environment"
-    case snippetLimit = "snippet_limit"
+    case serverLimit
+    case workspaceLimit
+    case tabLimit
+    case fileTabLimit
+    case splitPane
+    case customEnvironment
+    case snippetLimit
     case welcome
     case settings
-    case sidebarBanner = "sidebar_banner"
-    case dockerStats = "docker_stats"
+    case sidebarBanner
+    case dockerStats
 }
 
 nonisolated enum VVTermProducts {

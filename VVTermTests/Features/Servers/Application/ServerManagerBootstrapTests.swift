@@ -507,7 +507,6 @@ struct ServerManagerBootstrapTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: local,
                 preferences: preferences,
-                freePlanTracker: FreePlanAssignmentTrackerFake(),
                 isSyncEnabled: isSyncEnabled,
                 now: now,
                 makeID: UUID.init,

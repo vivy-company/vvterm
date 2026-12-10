@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VVTerm
 
-
 @Suite(.serialized)
 @MainActor
 struct ServerManagerLoadLifecycleTests {
@@ -1010,7 +1009,6 @@ struct ServerManagerLoadLifecycleTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: local ?? ServerLocalRepositoryFake(servers: [], workspaces: []),
                 preferences: preferences ?? ServerManagerPreferencesFake(),
-                freePlanTracker: FreePlanAssignmentTrackerFake(),
                 isSyncEnabled: isSyncEnabled,
                 now: now,
                 makeID: makeID,

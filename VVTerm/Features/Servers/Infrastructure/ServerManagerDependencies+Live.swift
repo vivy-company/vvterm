@@ -52,7 +52,6 @@ extension AppLockManager: ProtectedServerActionAuthorizing {
     }
 }
 extension KnownHostsManager: ServerKnownHostRepository {}
-extension AnalyticsTracker: FreePlanAssignmentTracking {}
 
 extension ServerManagerDependencies {
     static func live(
@@ -60,7 +59,6 @@ extension ServerManagerDependencies {
         serverCloud: ServerCloudKitClient,
         credentialRepository: any ServerManagerCredentialRepository,
         knownHosts: any ServerKnownHostRepository,
-        freePlanTracker: any FreePlanAssignmentTracking,
         actionAuthorizer: any ProtectedServerActionAuthorizing,
         syncRepository: any ServerSyncRepository,
         didDeleteServerLocalData: @escaping (UUID) -> Void,
@@ -72,7 +70,6 @@ extension ServerManagerDependencies {
             dependencies: ServerStateStoreDependencies(
                 localRepository: ServerLocalStore(defaults: defaults),
                 preferences: ServerManagerUserDefaultsPreferences(defaults: defaults),
-                freePlanTracker: freePlanTracker,
                 isSyncEnabled: { SyncSettings.isEnabled(in: defaults) },
                 now: now,
                 makeID: makeID,

@@ -51,11 +51,6 @@ struct EternalTerminalStatePolicyTests {
             host: "example.com",
             port: 2022
         )))
-        #expect(
-            EternalTerminalFailureAnalytics.analyticsCategory(
-                for: EternalTerminalSessionFailure.sessionUnrecoverable
-            ) == "recovery"
-        )
     }
 
     @Test

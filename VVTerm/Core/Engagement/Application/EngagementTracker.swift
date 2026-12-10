@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Tracks lightweight usage signals and decides when to request an App Store review.
+/// Uses local session history to decide when to request an App Store review.
 @MainActor
 final class EngagementTracker: ObservableObject {
     /// Incremented when a root view should call the system review request action.
@@ -19,15 +19,9 @@ final class EngagementTracker: ObservableObject {
         self.dependencies = dependencies
     }
 
-    var successfulConnectionCount: Int {
-        dependencies.persistence.loadHistory().successfulConnectionCount
-    }
-
     /// Counts a session or pane that reached a connected state, once per launch per id.
-    func recordSuccessfulConnection(id: UUID, transport: String) {
+    func recordSuccessfulConnection(id: UUID) {
         guard connectionsCountedThisLaunch.insert(id).inserted else { return }
-
-        dependencies.analytics.trackConnectionSucceeded(transport: transport)
 
         var history = dependencies.persistence.loadHistory()
         history.successfulConnectionCount = incrementedWithoutOverflow(
@@ -81,7 +75,6 @@ final class EngagementTracker: ObservableObject {
 
         history.lastReviewRequest = now
         dependencies.persistence.saveHistory(history)
-        dependencies.analytics.trackReviewPromptRequested()
         reviewRequestToken = reviewRequestToken == Int.max ? 0 : reviewRequestToken + 1
     }
 

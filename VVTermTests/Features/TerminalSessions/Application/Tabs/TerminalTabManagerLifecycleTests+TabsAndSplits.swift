@@ -280,7 +280,6 @@ extension TerminalTabManagerLifecycleTests {
                         serverCloud: cloudKitSync.serverCloud,
                         credentialRepository: KeychainManager.shared,
                         knownHosts: KnownHostsManager.shared,
-                        freePlanTracker: AnalyticsTracker.shared,
                         actionAuthorizer: appLockManager,
                         syncRepository: cloudKitSync.coordinator,
                         didDeleteServerLocalData: { _ in },

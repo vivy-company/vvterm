@@ -15,7 +15,6 @@ struct ServerStateStoreTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: repository,
                 preferences: preferences,
-                freePlanTracker: ServerStateFreePlanTracker(),
                 isSyncEnabled: { false },
                 now: { Date(timeIntervalSinceReferenceDate: 1_000) },
                 makeID: {
@@ -312,7 +311,6 @@ struct ServerStateStoreTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: repository,
                 preferences: ServerStatePreferences(),
-                freePlanTracker: ServerStateFreePlanTracker(),
                 isSyncEnabled: { false },
                 now: now,
                 makeID: makeID,
@@ -430,15 +428,6 @@ private final class ServerStatePreferences: ServerManagerPreferences {
     var hasResolvedInitialWorkspace = true
     var hasSeenWelcome = true
     var freePlanGeneration: FreePlanGeneration? = .currentOneServer
-}
-
-@MainActor
-private final class ServerStateFreePlanTracker: FreePlanAssignmentTracking {
-    func trackFreePlanGenerationAssigned(
-        generation: String,
-        serverCount: Int,
-        reason: String
-    ) {}
 }
 
 private enum ServerStateStoreTestError: Error {

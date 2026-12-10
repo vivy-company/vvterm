@@ -12,7 +12,6 @@ struct ServerListScreen: View {
     @ObservedObject var fileTabs: RemoteFileTabManager
     let fileBrowser: RemoteFileBrowserStore
     let statsDependencies: ServerStatsScreenDependencies
-    let analyticsOptOutAction: AnalyticsOptOutAction
     let serverFormDependencies: ServerFormDependencies
     let serverWakeCoordinator: ServerWakeCoordinator
     let voiceModelManagers: VoiceSettingsModelManagerOwner
@@ -46,7 +45,6 @@ struct ServerListScreen: View {
         fileTabs: RemoteFileTabManager,
         fileBrowser: RemoteFileBrowserStore,
         statsDependencies: ServerStatsScreenDependencies,
-        analyticsOptOutAction: AnalyticsOptOutAction,
         serverFormDependencies: ServerFormDependencies,
         serverWakeCoordinator: ServerWakeCoordinator,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
@@ -63,7 +61,6 @@ struct ServerListScreen: View {
         self.fileTabs = fileTabs
         self.fileBrowser = fileBrowser
         self.statsDependencies = statsDependencies
-        self.analyticsOptOutAction = analyticsOptOutAction
         self.serverFormDependencies = serverFormDependencies
         self.serverWakeCoordinator = serverWakeCoordinator
         self.voiceModelManagers = voiceModelManagers
@@ -195,7 +192,6 @@ struct ServerListScreen: View {
             SettingsView(
                 statsPreferencesStore: statsDependencies.preferencesStore,
                 voiceModelManagers: voiceModelManagers,
-                analyticsOptOutAction: analyticsOptOutAction,
                 remoteSessionBackends: tabManager.remoteSessionCoordinator.backendMetadata
             )
                 .modifier(AppearanceModifier())

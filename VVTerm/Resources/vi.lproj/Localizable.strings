@@ -20,7 +20,6 @@
 "Voice Input" = "Nhập bằng giọng nói";
 "Sessions & SSH" = "Phiên & SSH";
 "Help & About" = "Trợ giúp & Giới thiệu";
-"Analytics" = "Phân tích";
 "App Lock" = "Khóa ứng dụng";
 "Help & Feedback" = "Trợ giúp & Phản hồi";
 "Terminal Session" = "Phiên thiết bị đầu cuối";
@@ -1311,8 +1310,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "Gói miễn phí cho phép %lld kết nối hoạt động. Ngắt kết nối máy chủ khác hoặc nâng cấp.";
 "From" = "Từ";
 "Group" = "Nhóm";
-"Help Improve VVTerm" = "Giúp cải thiện VVTerm";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "Trợ giúp Cải thiện VVTerm chia sẻ số liệu thống kê ẩn danh về những tính năng được sử dụng - không bao giờ những gì bạn nhập, máy chủ của bạn hoặc bất kỳ điều gì nhận dạng bạn.";
 "Hide Hidden Files" = "Ẩn tập tin ẩn";
 "Hide Sidebar" = "Ẩn thanh bên";
 "Hide search" = "Ẩn tìm kiếm";

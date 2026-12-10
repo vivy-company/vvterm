@@ -91,10 +91,9 @@ struct TerminalSessionApplicationEffects {
     let authorizeServer: (Server) async -> Bool
     let prepareInitialConnection: (Server) -> Void
     let refreshLiveActivity: ([ConnectionState]) -> Void
-    let recordSuccessfulConnection: (UUID, String) -> Void
+    let recordSuccessfulConnection: (UUID) -> Void
     let publishDetectedSystem: (Server, RemoteSystemIdentity) async -> Void
     let noteTerminalSessionEnded: (Bool) -> Void
-    let recordSplitPaneCreated: () -> Void
 }
 
 @MainActor
@@ -149,10 +148,9 @@ extension TerminalTabManagerDependencies {
                 authorizeServer: { _ in true },
                 prepareInitialConnection: { _ in },
                 refreshLiveActivity: liveActivityRefresh,
-                recordSuccessfulConnection: { _, _ in },
+                recordSuccessfulConnection: { _ in },
                 publishDetectedSystem: { _, _ in },
-                noteTerminalSessionEnded: { _ in },
-                recordSplitPaneCreated: {}
+                noteTerminalSessionEnded: { _ in }
             ),
             remoteMosh: UnavailableTerminalRemoteMoshService(),
             eternalTerminalRuntime: .testing

@@ -20,7 +20,6 @@ struct iOSContentView: View {
     let serverFormDependencies: ServerFormDependencies
     let voiceModelManagers: VoiceSettingsModelManagerOwner
     let voiceInputRuntimeStore: VoiceInputRuntimeStore
-    let analyticsOptOutAction: AnalyticsOptOutAction
     private let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     @ObservedObject private var serverManager: ServerManager
     private let serverWakeCoordinator: ServerWakeCoordinator
@@ -49,8 +48,7 @@ struct iOSContentView: View {
         serverFormDependencies: ServerFormDependencies,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
         voiceInputRuntimeStore: VoiceInputRuntimeStore,
-        makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory,
-        analyticsOptOutAction: AnalyticsOptOutAction
+        makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory
     ) {
         _serverManager = ObservedObject(wrappedValue: serverManager)
         self.serverWakeCoordinator = serverWakeCoordinator
@@ -64,7 +62,6 @@ struct iOSContentView: View {
         self.voiceModelManagers = voiceModelManagers
         self.voiceInputRuntimeStore = voiceInputRuntimeStore
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
-        self.analyticsOptOutAction = analyticsOptOutAction
     }
 
     private var preferredConnectView: ConnectionViewTabID {
@@ -95,7 +92,6 @@ struct iOSContentView: View {
             fileTabs: fileTabs,
             fileBrowser: fileBrowser,
             statsDependencies: statsDependencies,
-            analyticsOptOutAction: analyticsOptOutAction,
             serverFormDependencies: serverFormDependencies,
             serverWakeCoordinator: serverWakeCoordinator,
             voiceModelManagers: voiceModelManagers,
@@ -130,7 +126,6 @@ struct iOSContentView: View {
                 serverFormDependencies: serverFormDependencies,
                 voiceModelManagers: voiceModelManagers,
                 voiceInputRuntimeStore: voiceInputRuntimeStore,
-                analyticsOptOutAction: analyticsOptOutAction,
                 route: terminalRoute,
                 makeLocalDiscoveryManager: makeLocalDiscoveryManager,
                 onToggleSidebar: onToggleSidebar,

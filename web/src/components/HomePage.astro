@@ -55,8 +55,6 @@ const highlightAnswer = (text: string) =>
             href={SITE.appStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
-            data-track="appstore_click"
-            data-conversion-value="0"
           >
             <Icon class="size-4" name="lucide:download" />
             <span data-i18n="hero.primaryCta">{translations.en.hero.primaryCta}</span>
@@ -66,7 +64,6 @@ const highlightAnswer = (text: string) =>
             href={SITE.githubUrl}
             target="_blank"
             rel="noopener noreferrer"
-            data-track="github_click_hero"
           >
             <Icon class="size-4" name="lucide:github" />
             <span data-i18n="hero.secondaryCta">{translations.en.hero.secondaryCta}</span>
@@ -174,7 +171,7 @@ const highlightAnswer = (text: string) =>
               <li class="flex gap-3"><span class="text-orange-500">✓</span><span>{item}</span></li>
             ))}
           </ul>
-          <a class="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-900/10 bg-white px-5 py-3 text-sm font-semibold text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer" data-track="pricing_free_click" data-conversion-value="0">
+          <a class="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-900/10 bg-white px-5 py-3 text-sm font-semibold text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer">
             <span data-i18n="pricing.free.cta">{translations.en.pricing.free.cta}</span>
           </a>
         </article>
@@ -204,7 +201,7 @@ const highlightAnswer = (text: string) =>
               <li class="flex gap-3"><span class="text-orange-500">✓</span><span>{item}</span></li>
             ))}
           </ul>
-          <a class="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-900/10 bg-white px-5 py-3 text-sm font-semibold text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer" data-pricing-cta data-monthly-label={translations.en.pricing.pro.ctaMonthly} data-yearly-label={translations.en.pricing.pro.ctaYearly} data-monthly-track="pricing_pro_monthly_click" data-yearly-track="pricing_pro_yearly_click" data-monthly-value="6.49" data-yearly-value="24.99" data-billing-cycle="yearly" data-track="pricing_pro_yearly_click" data-conversion-value="24.99">
+          <a class="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-900/10 bg-white px-5 py-3 text-sm font-semibold text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer" data-pricing-cta data-monthly-label={translations.en.pricing.pro.ctaMonthly} data-yearly-label={translations.en.pricing.pro.ctaYearly} data-billing-cycle="yearly">
             <span data-i18n="pricing.pro.ctaYearly">{translations.en.pricing.pro.ctaYearly}</span>
           </a>
         </article>
@@ -221,7 +218,7 @@ const highlightAnswer = (text: string) =>
               <li class="flex gap-3"><span class="text-orange-500">✓</span><span>{item}</span></li>
             ))}
           </ul>
-          <a class="inline-flex min-h-12 items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer" data-track="pricing_lifetime_click" data-conversion-value="49.99">
+          <a class="inline-flex min-h-12 items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600" href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer">
             <span data-i18n="pricing.lifetime.cta">{translations.en.pricing.lifetime.cta}</span>
           </a>
           <p class="mt-4 text-center text-sm text-slate-500 dark:text-slate-400" data-i18n="pricing.lifetime.guarantee">{translations.en.pricing.lifetime.guarantee}</p>
@@ -258,8 +255,6 @@ const highlightAnswer = (text: string) =>
         href={SITE.appStoreUrl}
         target="_blank"
         rel="noopener noreferrer"
-        data-track="closing_appstore_click"
-        data-conversion-value="0"
       >
         <Icon class="size-4" name="lucide:download" />
         <span data-i18n="closing.cta">{translations.en.closing.cta}</span>
@@ -290,7 +285,7 @@ const highlightAnswer = (text: string) =>
           <a href="#features" class="transition hover:text-orange-500" data-i18n="footer.navFeatures">{translations.en.footer.navFeatures}</a>
           <a href="#pricing" class="transition hover:text-orange-500" data-i18n="footer.navPricing">{translations.en.footer.navPricing}</a>
           <a href="#faq" class="transition hover:text-orange-500" data-i18n="footer.navFaq">{translations.en.footer.navFaq}</a>
-          <a class="inline-flex items-center gap-2 transition hover:text-orange-500" href={SITE.githubUrl} target="_blank" rel="noopener noreferrer" data-track="github_click_footer">
+          <a class="inline-flex items-center gap-2 transition hover:text-orange-500" href={SITE.githubUrl} target="_blank" rel="noopener noreferrer">
             <Icon class="size-4" name="lucide:github" />
             <span data-i18n="hero.secondaryCta">{translations.en.hero.secondaryCta}</span>
           </a>
@@ -300,7 +295,7 @@ const highlightAnswer = (text: string) =>
       <div>
         <p class="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500" data-i18n="footer.resourcesTitle">{translations.en.footer.resourcesTitle}</p>
         <nav class="mt-5 grid gap-3 text-sm text-slate-700 dark:text-slate-300">
-          <a href={SITE.discordUrl} target="_blank" rel="noopener noreferrer" data-track="discord_click" data-i18n="footer.discord" class="transition hover:text-orange-500">
+          <a href={SITE.discordUrl} target="_blank" rel="noopener noreferrer" data-i18n="footer.discord" class="transition hover:text-orange-500">
             {translations.en.footer.discord}
           </a>
           <a href="/privacy" class="transition hover:text-orange-500" data-i18n="footer.privacy">{translations.en.footer.privacy}</a>
@@ -337,7 +332,7 @@ const highlightAnswer = (text: string) =>
   </footer>
 </main>
 
-<script is:inline define:vars={{ translations, gtagConversionId: SITE.gtagConversionId }}>
+<script is:inline define:vars={{ translations }}>
   const langSelect = document.querySelector("[data-language-select]");
   const themeToggle = document.querySelector("[data-theme-toggle]");
   const typingText = document.querySelector("[data-typing-text]");
@@ -454,34 +449,7 @@ const highlightAnswer = (text: string) =>
     if (!pricingCta) return;
 
     pricingCta.dataset.billingCycle = cycle;
-    pricingCta.dataset.track = isYearly ? pricingCta.dataset.yearlyTrack : pricingCta.dataset.monthlyTrack;
-    pricingCta.dataset.conversionValue = isYearly ? pricingCta.dataset.yearlyValue : pricingCta.dataset.monthlyValue;
     pricingCta.textContent = isYearly ? pricingCta.dataset.yearlyLabel : pricingCta.dataset.monthlyLabel;
-  };
-
-  const trackEvent = (eventName) => {
-    if (window.umami && typeof window.umami.track === "function") window.umami.track(eventName);
-  };
-
-  const trackConversion = (event, eventName, value) => {
-    trackEvent(eventName);
-    if (typeof window.gtag !== "function") return;
-    event.preventDefault();
-    const url = event.currentTarget.href;
-    let navigated = false;
-    const navigate = () => {
-      if (navigated) return;
-      navigated = true;
-      window.open(url, "_blank", "noopener,noreferrer");
-    };
-    window.gtag("event", "conversion", {
-      send_to: gtagConversionId,
-      value: value || 0,
-      currency: "USD",
-      transaction_id: `${eventName}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      event_callback: navigate,
-    });
-    window.setTimeout(navigate, 1000);
   };
 
   if (langSelect) {
@@ -492,7 +460,6 @@ const highlightAnswer = (text: string) =>
       const lang = event.currentTarget.value;
       localStorage.setItem("vvterm-language", lang);
       applyLanguage(lang);
-      trackEvent(`language_change_${lang}`);
     });
   }
 
@@ -508,20 +475,6 @@ const highlightAnswer = (text: string) =>
       const cycle = button.dataset.billingToggle;
       if (!cycle) return;
       syncBilling(cycle);
-      trackEvent(`billing_toggle_${cycle}`);
-    });
-  });
-
-  document.querySelectorAll("[data-track]").forEach((link) => {
-    link.addEventListener("click", (event) => {
-      const eventName = link.dataset.track;
-      const value = Number(link.dataset.conversionValue || "0");
-      if (!eventName) return;
-      if (link.dataset.conversionValue != null) {
-        trackConversion(event, eventName, value);
-      } else {
-        trackEvent(eventName);
-      }
     });
   });
 

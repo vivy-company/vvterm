@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     let statsPreferencesStore: PreferencesStore
     let voiceModelManagers: VoiceSettingsModelManagerOwner
-    let analyticsOptOutAction: AnalyticsOptOutAction
     let remoteSessionBackends: [RemoteSessionBackendMetadata]
 
     @AppStorage(TerminalDefaults.fontSizeKey) var terminalFontSize = TerminalDefaults.defaultFontSize
@@ -50,7 +49,7 @@ struct SettingsView: View {
         case .navigationAndStats:
             NavigationStatsSettingsView(statsPreferencesStore: statsPreferencesStore)
         case .privacyAndAppLock:
-            PrivacyAppLockSettingsView(analyticsOptOutAction: analyticsOptOutAction)
+            PrivacyAppLockSettingsView()
         case .terminalAppearance:
             TerminalAppearanceSettingsView(fontSize: $terminalFontSize)
         case .keyboardAndInput:

@@ -21,15 +21,8 @@ protocol EngagementPersisting: AnyObject {
 }
 
 @MainActor
-protocol EngagementAnalytics: AnyObject {
-    func trackConnectionSucceeded(transport: String)
-    func trackReviewPromptRequested()
-}
-
-@MainActor
 struct EngagementTrackerDependencies {
     let persistence: any EngagementPersisting
-    let analytics: any EngagementAnalytics
     let now: () -> Date
     let startOfDay: (Date) -> Date
     let applicationIsActive: @MainActor @Sendable () -> Bool

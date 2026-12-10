@@ -20,7 +20,6 @@
 "Voice Input" = "음성 입력";
 "Sessions & SSH" = "세션 및 SSH";
 "Help & About" = "도움말 및 정보";
-"Analytics" = "분석";
 "App Lock" = "앱 잠금";
 "Help & Feedback" = "도움말 및 피드백";
 "Terminal Session" = "터미널 세션";
@@ -1265,8 +1264,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "무료 플랜에서는 %lld 활성 연결을 허용합니다. 다른 서버의 연결을 끊거나 업그레이드하세요.";
 "From" = "에서";
 "Group" = "그룹";
-"Help Improve VVTerm" = "VVTerm 개선에 도움을 주세요";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "개선에 도움 VVTerm은 어떤 기능이 사용되는지에 대한 익명 통계를 공유합니다. 사용자가 입력하는 내용, 서버 또는 사용자를 식별하는 어떤 것도 공유하지 않습니다.";
 "Hide Hidden Files" = "숨겨진 파일 숨기기";
 "Hide Sidebar" = "사이드바 숨기기";
 "Hide search" = "검색 숨기기";

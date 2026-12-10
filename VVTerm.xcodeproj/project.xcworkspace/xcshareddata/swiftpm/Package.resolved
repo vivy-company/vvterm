@@ -55,15 +55,6 @@
       }
     },
     {
-      "identity" : "swift-umami",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/wiedymi/swift-umami",
-      "state" : {
-        "branch" : "main",
-        "revision" : "8841251e863f1d0606be79e68d9bd0af6e5195a3"
-      }
-    },
-    {
       "identity" : "tweetnacl-swiftwrap",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/bitmark-inc/tweetnacl-swiftwrap.git",

@@ -248,7 +248,6 @@ struct TerminalTabManagerLiveCompositionTests {
         liveActivityController: LiveCompositionLiveActivityController,
         applicationIsActive: Bool
     ) -> TerminalTabManager {
-        let analyticsTracker = AnalyticsTracker.shared
         let applicationIsActiveQuery: @MainActor @Sendable () -> Bool = {
             applicationIsActive
         }
@@ -271,7 +270,6 @@ struct TerminalTabManagerLiveCompositionTests {
                 serverCloud: cloudKitSync.serverCloud,
                 credentialRepository: KeychainManager.shared,
                 knownHosts: KnownHostsManager.shared,
-                freePlanTracker: analyticsTracker,
                 actionAuthorizer: appLockManager,
                 syncRepository: cloudKitSync.coordinator,
                 didDeleteServerLocalData: { _ in },
@@ -291,13 +289,11 @@ struct TerminalTabManagerLiveCompositionTests {
             engagementTracker: EngagementTracker(
                 dependencies: .live(
                     defaults: defaults,
-                    analytics: analyticsTracker,
                     now: Date.init,
                     calendar: .current,
                     applicationIsActive: applicationIsActiveQuery
                 )
             ),
-            analyticsTracker: analyticsTracker,
             liveActivityManager: LiveActivityManager(
                 controller: liveActivityController
             ),

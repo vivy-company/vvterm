@@ -20,7 +20,6 @@
 "Voice Input" = "音声入力";
 "Sessions & SSH" = "セッションとSSH";
 "Help & About" = "ヘルプと情報";
-"Analytics" = "解析";
 "App Lock" = "アプリロック";
 "Help & Feedback" = "ヘルプとフィードバック";
 "Terminal Session" = "ターミナルセッション";
@@ -1266,8 +1265,6 @@
 "Free plan allows %lld active connection. Disconnect another server or upgrade." = "無料プランでは %lld アクティブ接続が可能です。別のサーバーを切断するか、アップグレードします。";
 "From" = "から";
 "Group" = "グループ";
-"Help Improve VVTerm" = "VVTerm の改善にご協力ください";
-"Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you." = "Help Improvement VVTerm は、使用されている機能に関する匿名の統計を共有します。入力内容、サーバー、またはユーザーを特定するものは一切公開されません。";
 "Hide Hidden Files" = "隠しファイルを隠す";
 "Hide Sidebar" = "サイドバーを隠す";
 "Hide search" = "検索を非表示にする";

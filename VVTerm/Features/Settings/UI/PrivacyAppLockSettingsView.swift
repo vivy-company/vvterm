@@ -1,10 +1,7 @@
 import SwiftUI
 
 struct PrivacyAppLockSettingsView: View {
-    let analyticsOptOutAction: AnalyticsOptOutAction
-
     @AppStorage(PrivacyModeSettings.enabledKey) private var privacyModeEnabled = false
-    @AppStorage(AnalyticsTracker.enabledKey) private var analyticsEnabled = true
     @EnvironmentObject private var appLockManager: AppLockManager
 
     private let authGraceOptions = [0, 15, 30, 60, 120, 300]
@@ -17,25 +14,6 @@ struct PrivacyAppLockSettingsView: View {
                 Text("Privacy")
             } footer: {
                 Text("Privacy mode hides server addresses and usernames in the app UI and when the app is inactive.")
-            }
-
-            Section {
-                Toggle(
-                    "Help Improve VVTerm",
-                    isOn: Binding(
-                        get: { analyticsEnabled },
-                        set: { newValue in
-                            analyticsOptOutAction.applyTransition(
-                                from: analyticsEnabled,
-                                to: newValue
-                            ) { analyticsEnabled = $0 }
-                        }
-                    )
-                )
-            } header: {
-                Text("Analytics")
-            } footer: {
-                Text("Help Improve VVTerm shares anonymous statistics about which features are used — never what you type, your servers, or anything that identifies you.")
             }
 
             Section {

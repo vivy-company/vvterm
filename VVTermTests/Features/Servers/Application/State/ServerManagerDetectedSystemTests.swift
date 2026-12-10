@@ -114,7 +114,6 @@ struct ServerManagerDetectedSystemTests {
             dependencies: ServerStateStoreDependencies(
                 localRepository: local,
                 preferences: ServerManagerPreferencesFake(),
-                freePlanTracker: FreePlanAssignmentTrackerFake(),
                 isSyncEnabled: isSyncEnabled,
                 now: now,
                 makeID: UUID.init,

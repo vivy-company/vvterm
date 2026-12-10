@@ -101,7 +101,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
                 "stats", "appearance and layout", "metrics", "dashboard",
             ]
         case .privacyAndAppLock:
-            ["privacy", "analytics", "biometric", "face id", "touch id", "lock", "background", "grace period"]
+            ["privacy", "biometric", "face id", "touch id", "lock", "background", "grace period"]
         case .terminalAppearance:
             [
                 "font", "font size", "padding", "spacing", "margin", "inset",
@@ -162,7 +162,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
                 "Stats", "Appearance and layout",
             ]
         case .privacyAndAppLock:
-            ["Privacy & App Lock", "Privacy Mode", "Help Improve VVTerm", "App Lock"]
+            ["Privacy & App Lock", "Privacy Mode", "App Lock"]
         case .terminalAppearance:
             [
                 "Appearance", "Font", "Family", "Size", "Content Padding", "Horizontal",

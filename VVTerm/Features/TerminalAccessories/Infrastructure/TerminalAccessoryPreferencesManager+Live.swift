@@ -17,8 +17,7 @@ extension TerminalAccessoryPreferencesDependencies {
         writerID: String,
         isSyncEnabled: @escaping () -> Bool,
         now: @escaping () -> Date,
-        makeID: @escaping () -> UUID,
-        trackCustomActionCreated: @escaping (TerminalAccessoryCustomActionKind) -> Void
+        makeID: @escaping () -> UUID
     ) -> Self {
         TerminalAccessoryPreferencesDependencies(
             profileStore: UserDefaultsTerminalAccessoryProfileStore(
@@ -33,7 +32,6 @@ extension TerminalAccessoryPreferencesDependencies {
             isSyncEnabled: isSyncEnabled,
             now: now,
             makeID: makeID,
-            trackCustomActionCreated: trackCustomActionCreated,
             waitForSyncDebounce: {
                 try await Task.sleep(nanoseconds: 650_000_000)
             },

@@ -45,7 +45,7 @@ private final class ProUpgradeWindowTestHandle: ProUpgradeWindowHandling {
 @MainActor
 private final class ProUpgradeWindowTestRecorder {
     var createdWindows: [ProUpgradeWindowTestHandle] = []
-    var reusedSources: [PaywallSource] = []
+    var reusedPresentationCount = 0
 }
 
 @Suite
@@ -68,7 +68,7 @@ struct ProUpgradeWindowPresenterTests {
         #expect(recorder.createdWindows[0].initialSource == .serverLimit)
         #expect(recorder.createdWindows[0].refreshedSources == [.workspaceLimit])
         #expect(recorder.createdWindows[0].presentationCount == 2)
-        #expect(recorder.reusedSources == [.workspaceLimit])
+        #expect(recorder.reusedPresentationCount == 1)
 
         recorder.createdWindows[0].dismissFromContent()
         #expect(closeEvents == ["second"])
@@ -85,7 +85,7 @@ struct ProUpgradeWindowPresenterTests {
 
         #expect(recorder.createdWindows.map(\.initialSource) == [.serverLimit, .tabLimit])
         #expect(recorder.createdWindows.map(\.presentationCount) == [1, 1])
-        #expect(recorder.reusedSources.isEmpty)
+        #expect(recorder.reusedPresentationCount == 0)
     }
 
     @Test
@@ -110,8 +110,8 @@ struct ProUpgradeWindowPresenterTests {
                 recorder.createdWindows.append(window)
                 return window
             },
-            noteReusedPresentation: { source in
-                recorder.reusedSources.append(source)
+            noteReusedPresentation: {
+                recorder.reusedPresentationCount += 1
             }
         )
     }

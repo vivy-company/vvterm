@@ -188,7 +188,7 @@ final class ProUpgradeWindowPresenter: ObservableObject {
     }
 
     private let makeWindow: MakeWindow
-    private let noteReusedPresentation: @MainActor (PaywallSource) -> Void
+    private let noteReusedPresentation: @MainActor () -> Void
     private var activeWindow: ActiveWindow?
     private var onClose: (() -> Void)?
 
@@ -205,14 +205,12 @@ final class ProUpgradeWindowPresenter: ObservableObject {
                 onWindowClosed: onWindowClosed
             )
         }
-        noteReusedPresentation = { source in
-            storeManager.notePaywallPresented(source: source)
-        }
+        noteReusedPresentation = storeManager.notePaywallPresented
     }
 
     init(
         makeWindow: @escaping MakeWindow,
-        noteReusedPresentation: @escaping @MainActor (PaywallSource) -> Void
+        noteReusedPresentation: @escaping @MainActor () -> Void
     ) {
         self.makeWindow = makeWindow
         self.noteReusedPresentation = noteReusedPresentation
@@ -225,7 +223,7 @@ final class ProUpgradeWindowPresenter: ObservableObject {
         if let activeWindow, activeWindow.handle.isVisible {
             self.onClose = onClose
             activeWindow.handle.refresh(source: source)
-            noteReusedPresentation(source)
+            noteReusedPresentation()
             activeWindow.handle.present()
             return
         }

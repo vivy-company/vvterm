@@ -55,15 +55,6 @@ protocol ServerKnownHostRepository: AnyObject {
 }
 
 @MainActor
-protocol FreePlanAssignmentTracking: AnyObject {
-    func trackFreePlanGenerationAssigned(
-        generation: String,
-        serverCount: Int,
-        reason: String
-    )
-}
-
-@MainActor
 struct ServerManagerDependencies {
     let stateStore: ServerStateStore
     let remoteSyncCoordinator: ServerRemoteSyncCoordinator

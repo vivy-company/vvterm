@@ -86,10 +86,7 @@ final class ServerRemoteSyncCoordinator {
         startupTask = nil
         invalidateActiveLoad()
         stateStore.createInitialWorkspaceForLocalUseIfNeeded()
-        stateStore.refreshFreePlanGeneration(
-            persistCurrentIfNeeded: true,
-            reason: "local_only"
-        )
+        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
     }
 
     func clearLocalDataAndResync() async throws {
@@ -130,10 +127,7 @@ final class ServerRemoteSyncCoordinator {
         cleanLocalData(for: serversRemovedFrom(previousServers))
         try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
         try clearAmbiguousCloudRecoveryIfNeeded()
-        stateStore.refreshFreePlanGeneration(
-            persistCurrentIfNeeded: true,
-            reason: "authoritative_resync"
-        )
+        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
 
         logger.info(
             "Authoritative re-sync complete: \(self.stateStore.workspaces.count) workspaces, \(self.stateStore.servers.count) servers"
@@ -195,10 +189,7 @@ final class ServerRemoteSyncCoordinator {
 
         try clearAmbiguousCloudRecoveryIfNeeded()
         stateStore.resetLoading()
-        stateStore.refreshFreePlanGeneration(
-            persistCurrentIfNeeded: true,
-            reason: "ambiguous_cloud_recovery"
-        )
+        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
         if choice == .uploadLocal {
             await drainPendingMutations()
         }
@@ -253,10 +244,7 @@ final class ServerRemoteSyncCoordinator {
         guard stateStore.isSyncEnabled else {
             logger.info("iCloud sync disabled; using local data only")
             stateStore.createInitialWorkspaceForLocalUseIfNeeded()
-            stateStore.refreshFreePlanGeneration(
-                persistCurrentIfNeeded: true,
-                reason: "local_only"
-            )
+            stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
             return nil
         }
 
@@ -380,10 +368,7 @@ final class ServerRemoteSyncCoordinator {
         mustRestorePersistedCollections = false
         cleanLocalData(for: deletedServers)
         guard !Task.isCancelled, acceptsLoad(generation) else { return }
-        stateStore.refreshFreePlanGeneration(
-            persistCurrentIfNeeded: true,
-            reason: "cloudkit_load"
-        )
+        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
         guard !Task.isCancelled, acceptsLoad(generation) else { return }
         do {
             try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
