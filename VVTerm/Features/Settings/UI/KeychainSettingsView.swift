@@ -247,7 +247,7 @@ struct SSHKeyRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: keyIcon)
+            SettingsNavigationIcon(systemImage: keyIcon, color: .brown)
                 .font(.title2)
                 .foregroundStyle(.secondary)
                 .frame(width: 32)

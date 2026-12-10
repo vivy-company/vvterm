@@ -185,7 +185,11 @@ struct AboutSettingsView: View {
                     isShowingOpenSourceLicenses = true
                 } label: {
                     HStack {
-                        Label("Open Source & Licenses", systemImage: "doc.text.magnifyingglass")
+                        Label {
+                            Text("Open Source & Licenses")
+                        } icon: {
+                            SettingsNavigationIcon(systemImage: "doc.text.magnifyingglass", color: .teal)
+                        }
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))

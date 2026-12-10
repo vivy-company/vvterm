@@ -23,7 +23,11 @@ struct TerminalKeyboardInputPlatformSettingsView: View {
                 NavigationLink {
                     TerminalInputModeSettingsView()
                 } label: {
-                    Label("Input Mode", systemImage: "keyboard")
+                    Label {
+                        Text("Input Mode")
+                    } icon: {
+                        SettingsRoute.keyboardAndInput.navigationIcon
+                    }
                 }
                 .accessibilityIdentifier("vvterm.settings.inputMode")
             }
@@ -76,7 +80,11 @@ struct TerminalKeyboardInputPlatformSettingsView: View {
                         voiceSettingsStore: voiceSettingsStore
                     )
                 } label: {
-                    Label("Floating Input Control", systemImage: "circle.grid.cross")
+                    Label {
+                        Text("Floating Input Control")
+                    } icon: {
+                        SettingsNavigationIcon(systemImage: "circle.grid.cross", color: .indigo)
+                    }
                 }
             } header: {
                 Text("Keyboard Hidden")

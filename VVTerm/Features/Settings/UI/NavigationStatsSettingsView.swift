@@ -60,7 +60,7 @@ struct NavigationStatsSettingsView: View {
                     isShowingStatsAppearance = true
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "chart.bar.xaxis")
+                        SettingsNavigationIcon(systemImage: "chart.bar.xaxis", color: .green)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Stats")

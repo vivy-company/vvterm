@@ -22,62 +22,46 @@ struct SyncSettingsDetailsSections: View {
 
     private var syncedDataSection: some View {
         Section {
-            SyncSettingsDetailsCountRow(
+            SettingsContentRow(
                 title: "Servers",
-                systemImage: "server.rack",
-                count: summary.serverCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.servers"
+                icon: .servers,
+                value: Text(summary.serverCount, format: .number)
             )
-            SyncSettingsDetailsCountRow(
+            .accessibilityIdentifier("vvterm.settings.sync.details.servers")
+            SettingsContentRow(
                 title: "Workspaces",
-                systemImage: "folder",
-                count: summary.workspaceCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.workspaces"
+                icon: .workspaces,
+                value: Text(summary.workspaceCount, format: .number)
             )
-            SyncSettingsDetailsCountRow(
+            .accessibilityIdentifier("vvterm.settings.sync.details.workspaces")
+            SettingsContentRow(
                 title: "Server Credentials",
-                systemImage: "key.fill",
-                count: summary.serverCredentialCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.serverCredentials"
+                icon: .credentials,
+                value: Text(summary.serverCredentialCount, format: .number)
             )
-            SyncSettingsDetailsCountRow(
+            .accessibilityIdentifier("vvterm.settings.sync.details.serverCredentials")
+            SettingsContentRow(
                 title: "Reusable SSH Keys",
-                systemImage: "key.horizontal.fill",
-                count: summary.reusableSSHKeyCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.reusableSSHKeys"
+                icon: .sshKeys,
+                value: Text(summary.reusableSSHKeyCount, format: .number)
             )
-            SyncSettingsDetailsCountRow(
+            .accessibilityIdentifier("vvterm.settings.sync.details.reusableSSHKeys")
+            SettingsContentRow(
                 title: "Custom Themes",
-                systemImage: "paintpalette",
-                count: summary.customThemeCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.customThemes"
+                icon: .themes,
+                value: Text(summary.customThemeCount, format: .number)
             )
-            SyncSettingsDetailsCountRow(
+            .accessibilityIdentifier("vvterm.settings.sync.details.customThemes")
+            SettingsContentRow(
                 title: "Custom Fonts",
-                systemImage: "textformat",
-                count: summary.customFontCount,
-                accessibilityIdentifier: "vvterm.settings.sync.details.customFonts"
+                icon: .fonts,
+                value: Text(summary.customFontCount, format: .number)
             )
-            SyncSettingsDetailsStatusRow(
-                title: "Terminal Appearance",
-                systemImage: "circle.lefthalf.filled",
-                status: storageStatus
-            )
-            SyncSettingsDetailsStatusRow(
-                title: "Keyboard Toolbar",
-                systemImage: "keyboard",
-                status: storageStatus
-            )
-            SyncSettingsDetailsStatusRow(
-                title: "Stats Layout",
-                systemImage: "chart.xyaxis.line",
-                status: storageStatus
-            )
-            SyncSettingsDetailsStatusRow(
-                title: "Cloudflare Tokens",
-                systemImage: "lock.shield",
-                status: storageStatus
-            )
+            .accessibilityIdentifier("vvterm.settings.sync.details.customFonts")
+            SettingsContentRow(title: "Terminal Appearance", icon: .terminalAppearance, value: storageStatus)
+            SettingsContentRow(title: "Keyboard Toolbar", icon: .keyboard, value: storageStatus)
+            SettingsContentRow(title: "Stats Layout", icon: .stats, value: storageStatus)
+            SettingsContentRow(title: "Cloudflare Tokens", icon: .cloudflareTokens, value: storageStatus)
         } header: {
             Text(contentSyncState.sectionTitle)
         } footer: {
@@ -151,39 +135,7 @@ struct SyncSettingsDetailsSections: View {
         }
     }
 
-    private var storageStatus: LocalizedStringResource {
-        contentSyncState.rowTitle
-    }
-}
-
-private struct SyncSettingsDetailsCountRow: View {
-    let title: LocalizedStringResource
-    let systemImage: String
-    let count: Int
-    let accessibilityIdentifier: String
-
-    var body: some View {
-        LabeledContent {
-            Text(count, format: .number)
-                .foregroundStyle(.secondary)
-        } label: {
-            Label(title, systemImage: systemImage)
-        }
-        .accessibilityIdentifier(accessibilityIdentifier)
-    }
-}
-
-private struct SyncSettingsDetailsStatusRow: View {
-    let title: LocalizedStringResource
-    let systemImage: String
-    let status: LocalizedStringResource
-
-    var body: some View {
-        LabeledContent {
-            Text(status)
-                .foregroundStyle(.secondary)
-        } label: {
-            Label(title, systemImage: systemImage)
-        }
+    private var storageStatus: Text {
+        Text(contentSyncState.rowTitle)
     }
 }

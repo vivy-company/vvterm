@@ -102,61 +102,17 @@ struct ProSettingsView: View {
 
     private var featuresSection: some View {
         Section {
-            ProSettingsFeatureRow(
-                title: "Servers",
-                systemImage: "server.rack",
-                value: "Unlimited"
-            )
-            ProSettingsFeatureRow(
-                title: "Workspaces",
-                systemImage: "folder",
-                value: "Unlimited"
-            )
-            ProSettingsFeatureRow(
-                title: "Connections",
-                systemImage: "rectangle.stack",
-                value: "Unlimited"
-            )
-            ProSettingsFeatureRow(
-                title: "File tabs",
-                systemImage: "doc.on.doc",
-                value: "Unlimited"
-            )
-            ProSettingsFeatureRow(
-                title: "Custom actions",
-                systemImage: "command",
-                value: "Unlimited"
-            )
-            ProSettingsFeatureRow(
-                title: "Radial Control",
-                systemImage: "circle.grid.2x2",
-                value: "Included"
-            )
-            ProSettingsFeatureRow(
-                title: "Custom Fonts",
-                systemImage: "textformat",
-                value: "Included"
-            )
-            ProSettingsFeatureRow(
-                title: "Split panes",
-                systemImage: "rectangle.split.2x1",
-                value: "Included"
-            )
-            ProSettingsFeatureRow(
-                title: "Docker monitoring",
-                systemImage: "shippingbox",
-                value: "Included"
-            )
-            ProSettingsFeatureRow(
-                title: "CJK Font",
-                systemImage: "character.book.closed",
-                value: "Custom"
-            )
-            ProSettingsFeatureRow(
-                title: "Environments",
-                systemImage: "paintbrush",
-                value: "Custom"
-            )
+            SettingsContentRow(title: "Servers", icon: .servers, value: Text("Unlimited"))
+            SettingsContentRow(title: "Workspaces", icon: .workspaces, value: Text("Unlimited"))
+            SettingsContentRow(title: "Connections", icon: .connections, value: Text("Unlimited"))
+            SettingsContentRow(title: "File tabs", icon: .fileTabs, value: Text("Unlimited"))
+            SettingsContentRow(title: "Custom actions", icon: .customActions, value: Text("Unlimited"))
+            SettingsContentRow(title: "Radial Control", icon: .radialControl, value: Text("Included"))
+            SettingsContentRow(title: "Custom Fonts", icon: .fonts, value: Text("Included"))
+            SettingsContentRow(title: "Split panes", icon: .splitPanes, value: Text("Included"))
+            SettingsContentRow(title: "Docker monitoring", icon: .docker, value: Text("Included"))
+            SettingsContentRow(title: "CJK Font", icon: .cjkFont, value: Text("Custom"))
+            SettingsContentRow(title: "Environments", icon: .environments, value: Text("Custom"))
         } header: {
             Text("Features")
         } footer: {
@@ -190,21 +146,6 @@ struct ProSettingsView: View {
             showingManageSubscription = true
         case .web(let url):
             openURL(url)
-        }
-    }
-}
-
-private struct ProSettingsFeatureRow: View {
-    let title: LocalizedStringResource
-    let systemImage: String
-    let value: LocalizedStringResource
-
-    var body: some View {
-        LabeledContent {
-            Text(value)
-                .foregroundStyle(.secondary)
-        } label: {
-            Label(title, systemImage: systemImage)
         }
     }
 }

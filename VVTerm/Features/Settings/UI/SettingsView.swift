@@ -78,10 +78,9 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder
     func routeLabel(for route: SettingsRoute) -> some View {
         HStack(spacing: 10) {
-            Label(route.title, systemImage: route.icon)
+            Label { Text(route.title) } icon: { route.navigationIcon }
             Spacer(minLength: 8)
             if route == .pro {
                 Text(storeStatusLabel)

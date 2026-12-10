@@ -89,37 +89,6 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
         }
     }
 
-    var icon: String {
-        switch self {
-        case .pro:
-            "sparkles"
-        case .appearanceAndLanguage:
-            "paintbrush"
-        case .navigationAndStats:
-            "sidebar.left"
-        case .privacyAndAppLock:
-            "lock.shield"
-        case .terminalAppearance:
-            "textformat"
-        case .keyboardAndInput:
-            "keyboard"
-        case .sessionsAndConnections:
-            "arrow.triangle.2.circlepath"
-        case .clipboardAndPaste:
-            "doc.on.clipboard"
-        case .sshKeys:
-            "key"
-        case .trustedHosts:
-            "checkmark.shield"
-        case .iCloudSync:
-            "icloud"
-        case .transcription:
-            "waveform"
-        case .aboutAndSupport:
-            "info.circle"
-        }
-    }
-
     var searchKeywords: [String] {
         switch self {
         case .pro:
