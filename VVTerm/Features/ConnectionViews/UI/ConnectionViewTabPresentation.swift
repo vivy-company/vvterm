@@ -1,7 +1,7 @@
 nonisolated extension ConnectionViewTabID {
     var localizedKey: String {
         switch self {
-        case .stats: "Stats"
+        case .stats: "Activity Monitor"
         case .terminal: "Terminal"
         case .files: "Files"
         }
