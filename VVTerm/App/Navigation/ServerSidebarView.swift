@@ -17,10 +17,13 @@ struct ServerSidebarView: View {
     @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
     private let fileTabs: RemoteFileTabManager
     private let fileBrowser: RemoteFileBrowserStore
+    private let statsTabs: StatsTabManager
+    private let statsRuntimeStore: ServerStatsRuntimeStore
     private let tabManager: TerminalTabManager
     @ObservedObject private var terminalNavigation: TerminalSessionNavigationProjection
     private let serverWakeCoordinator: ServerWakeCoordinator
     @EnvironmentObject private var commandBridge: MacShellCommandBridge
+    @EnvironmentObject private var windowChrome: MacWindowChromeState
 
     @State private var showingCreateWorkspace = false
     @State private var localDiscoveryPresentation: LocalDeviceDiscoveryPresentation?
@@ -32,7 +35,6 @@ struct ServerSidebarView: View {
     @State private var editingEnvironment: ServerEnvironment?
     @State private var environmentToDelete: ServerEnvironment?
     @State private var environmentDeletionError: String?
-    @AppStorage(ServerListLayout.defaultsKey) private var layout = ServerListLayout.defaultValue
     @State private var searchText = ""
     @State private var serverFormIntent: ServerFormIntent?
     @State private var serverToMove: Server?
@@ -44,6 +46,8 @@ struct ServerSidebarView: View {
         tabManager: TerminalTabManager,
         fileTabs: RemoteFileTabManager,
         fileBrowser: RemoteFileBrowserStore,
+        statsTabs: StatsTabManager,
+        statsRuntimeStore: ServerStatsRuntimeStore,
         terminalNavigation: TerminalSessionNavigationProjection,
         serverWakeCoordinator: ServerWakeCoordinator,
         serverFormDependencies: ServerFormDependencies,
@@ -61,6 +65,8 @@ struct ServerSidebarView: View {
         )
         self.fileTabs = fileTabs
         self.fileBrowser = fileBrowser
+        self.statsTabs = statsTabs
+        self.statsRuntimeStore = statsRuntimeStore
         self.tabManager = tabManager
         _terminalNavigation = ObservedObject(wrappedValue: terminalNavigation)
         self.serverWakeCoordinator = serverWakeCoordinator
@@ -138,6 +144,8 @@ struct ServerSidebarView: View {
     var body: some View {
         let servers = filteredServers
         VStack(spacing: 0) {
+            sidebarCompactHeader
+
             ServerLocalStorageNotice(serverManager: serverManager)
 
             // Server list
@@ -146,27 +154,25 @@ struct ServerSidebarView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        if layout == .grouped {
-                            SessionListSection(
-                                servers: servers, tabManager: tabManager,
-                                fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServer?.id,
-                                onConnect: { server in
-                                    if isServerLocked(server) {
-                                        lockedServerAlert = server
-                                    } else {
-                                        connectToServer(server)
-                                    }
-                                },
-                                unlockedServerIDs: storeManager.allowsProFeatures ? nil : stateStore.unlockedServerIDs(hasProAccess: false),
-                                serverMenu: { serverRow($0).managementActions(showsConnect: false) },
-                                onOpen: { selectedServer = $0 }
-                            )
-                        } else {
-                            ForEach(servers) { server in
-                                serverRow(server)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
+                        SessionListSection(
+                            servers: servers,
+                            tabManager: tabManager,
+                            fileTabs: fileTabs,
+                            fileBrowser: fileBrowser,
+                            statsTabs: statsTabs,
+                            statsRuntimeStore: statsRuntimeStore,
+                            selectedServerID: selectedServer?.id,
+                            onConnect: { server in
+                                if isServerLocked(server) {
+                                    lockedServerAlert = server
+                                } else {
+                                    connectToServer(server)
+                                }
+                            },
+                            unlockedServerIDs: storeManager.allowsProFeatures ? nil : stateStore.unlockedServerIDs(hasProAccess: false),
+                            serverMenu: { serverRow($0).managementActions(showsConnect: false) },
+                            onOpen: { selectedServer = $0 }
+                        )
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 4)
@@ -185,6 +191,7 @@ struct ServerSidebarView: View {
             .padding(.bottom, 10)
             .padding(.top, 4)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .sheet(isPresented: $showingCreateWorkspace, onDismiss: finishWorkspaceCreation) {
             WorkspaceFormSheet(serverManager: serverManager) { workspace in
                 selectedWorkspace = workspace
@@ -362,6 +369,18 @@ struct ServerSidebarView: View {
         presentAddServer(prefill: queued)
     }
 
+    // MARK: - Compact Top Bar
+
+    private var sidebarCompactHeader: some View {
+        HStack(spacing: 0) {
+            MacWindowDragArea()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(.leading, windowChrome.metrics.collapsedDetailLeadingInset)
+        .padding(.trailing, 8)
+        .frame(height: windowChrome.metrics.headerHeight)
+    }
+
     // MARK: - Sidebar Filter
 
     private var filterSymbol: String {
@@ -522,18 +541,37 @@ struct ServerSidebarView: View {
     private func connectToServer(_ server: Server) {
         Task {
             guard await appLockManager.ensureServerUnlocked(server) else { return }
-            do {
-                let tab = try await tabManager.openTab(for: server)
-                await MainActor.run {
-                    selectedServer = server
-                    tabManager.sessionState.selectView(
-                        viewTabConfig.effectiveDefaultTab(),
-                        for: server.id
-                    )
-                    tabManager.sessionState.selectTab(tab.id, for: server.id)
+            let defaultView = viewTabConfig.configuration.defaultTab
+            switch defaultView {
+            case .terminal:
+                do {
+                    let tab = try await tabManager.openTab(for: server)
+                    await MainActor.run {
+                        selectedServer = server
+                        tabManager.sessionState.selectView(.terminal, for: server.id)
+                        tabManager.sessionState.selectTab(tab.id, for: server.id)
+                    }
+                } catch {
+                    // No-op: user cancelled biometric auth or the tab limit blocked the open.
                 }
-            } catch {
-                // No-op: user cancelled biometric auth or the tab limit blocked the open.
+            case .files:
+                await MainActor.run {
+                    guard let fileTab = fileTabs.openTab(
+                        for: server,
+                        seedPath: nil,
+                        hasProAccess: storeManager.allowsProFeatures
+                    ) else { return }
+                    fileBrowser.prepareNewTab(fileTab, duplicating: nil)
+                    selectedServer = server
+                    tabManager.sessionState.selectView(.files, for: server.id)
+                    fileTabs.selectTab(fileTab)
+                }
+            case .stats:
+                await MainActor.run {
+                    _ = statsTabs.openTab(for: server.id)
+                    selectedServer = server
+                    tabManager.sessionState.selectView(.stats, for: server.id)
+                }
             }
         }
     }

@@ -27,7 +27,8 @@ struct SessionListEntry: Identifiable {
     }
 
     static func entries(server: Server, tabManager: TerminalTabManager,
-                        fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore) -> [Self] {
+                        fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore,
+                        statsTabs: StatsTabManager? = nil) -> [Self] {
         let backend = tabManager.remoteSessionCoordinator.backendMetadata.first {
             $0.identifier == server.remoteSessionBackendIdentifier
         }?.displayName ?? server.remoteSessionBackendIdentifier.rawValue
@@ -61,7 +62,22 @@ struct SessionListEntry: Identifiable {
                         title: path ?? String(localized: "Files"), createdAt: tab.createdAt,
                         panes: [], fileStatus: status, path: path)
         }
-        return ordered(terminals + files)
+        let stats: [Self]
+        if let statsTab = statsTabs?.tab(for: server.id) {
+            stats = [
+                Self(
+                    id: .stats(serverID: server.id, tabID: statsTab.id),
+                    title: String(localized: "Activity Monitor"),
+                    createdAt: statsTab.createdAt,
+                    panes: [],
+                    fileStatus: .ready,
+                    path: nil
+                )
+            ]
+        } else {
+            stats = []
+        }
+        return ordered(terminals + files + stats)
     }
 
     static func ordered(_ entries: [Self]) -> [Self] {

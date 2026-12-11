@@ -31,14 +31,14 @@ struct SessionListRow: View {
     var body: some View {
         HStack(spacing: Self.iconSpacing) {
             sessionIcon
+            #if os(macOS)
+            FadingSingleLineText(text: entry.title)
+            #else
             Text(entry.title)
-                #if os(iOS)
                 .foregroundStyle(.primary)
-                #endif
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
-            #if os(iOS)
             if isSelected { Image(systemName: "checkmark").font(.caption).foregroundStyle(.tint) }
             #endif
         }
@@ -48,7 +48,7 @@ struct SessionListRow: View {
     }
 
     private var sessionIcon: some View {
-        let files = entry.id.view == .files
+        let view = entry.id.view
         let rimWidth = iconHeight * 0.09
         let tile = RoundedRectangle(cornerRadius: iconHeight * 0.28, style: .continuous)
         let faceRadius = iconHeight * 0.28 - rimWidth
@@ -64,10 +64,14 @@ struct SessionListRow: View {
             #endif
             tile.strokeBorder(.black.opacity(colorScheme == .light ? 0.28 : 1), lineWidth: pixelLength)
             Group {
-                if files {
+                switch view {
+                case .files:
                     Image(systemName: "folder.fill")
                         .font(.system(size: iconHeight * 0.52, weight: .medium))
-                } else {
+                case .stats:
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: iconHeight * 0.50, weight: .semibold))
+                case .terminal:
                     Text(verbatim: ">_")
                         .font(.system(size: iconHeight * 0.52, weight: .semibold, design: .monospaced))
                 }
@@ -113,6 +117,61 @@ struct SessionListRow: View {
         return [entry.statusLabel, LocalizedFormat.string("%lld panes", entry.panes.count)].joined(separator: ", ")
     }
 }
+
+#if os(macOS)
+/// Single-line label that fades out smoothly at the trailing edge instead of
+/// truncating with an ellipsis when its text exceeds the available width.
+/// Uses ViewThatFits so it resolves synchronously in a single layout pass,
+/// including inside detached drag previews.
+private struct FadingSingleLineText: View {
+    let text: String
+    var fadeWidth: CGFloat = 20
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+
+            Text(text)
+                .lineLimit(1)
+                .opacity(0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in
+                        let availableWidth = proxy.size.width
+                        let effectiveFade = min(fadeWidth, max(availableWidth * 0.35, 0))
+                        let fadeStart = availableWidth > 0
+                            ? max(0, (availableWidth - effectiveFade) / availableWidth)
+                            : 1
+
+                        Text(text)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(width: availableWidth, height: proxy.size.height, alignment: .leading)
+                            .clipped()
+                            .mask {
+                                if effectiveFade > 1 {
+                                    LinearGradient(
+                                        stops: [
+                                            .init(color: .black, location: 0),
+                                            .init(color: .black, location: fadeStart),
+                                            .init(color: .clear, location: 1)
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                } else {
+                                    Color.black
+                                }
+                            }
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+#endif
 
 private extension SessionConnectionStatus.Indicator {
     var color: Color {

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TerminalKeyboardInputPlatformSettingsView: View {
     @AppStorage(TerminalDefaults.optionAsAltModeKey) private var optionAsAltModeRaw = TerminalOptionAsAltMode.none.rawValue
+    @AppStorage(TerminalDefaults.focusPaneOnHoverKey) private var focusPaneOnHover = TerminalDefaults.defaultFocusPaneOnHover
 
     private var optionAsAltModeBinding: Binding<TerminalOptionAsAltMode> {
         Binding(
@@ -23,6 +24,16 @@ struct TerminalKeyboardInputPlatformSettingsView: View {
                 Text("Hardware Keyboard")
             } footer: {
                 Text("Choose which Option key sends Alt. The other key still types layout characters.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Focus Pane on Hover", isOn: $focusPaneOnHover)
+            } header: {
+                Text("Split Panes")
+            } footer: {
+                Text("Automatically focus a split pane when moving the pointer over it, without clicking.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

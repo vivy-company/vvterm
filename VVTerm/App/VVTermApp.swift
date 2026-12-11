@@ -72,9 +72,6 @@ struct VVTermApp: App {
             appLockManager: composition.appLockManager,
             lifecycleDependencies: composition.appLifecycleDependencies
         )
-        #if os(macOS)
-        MacConnectionToolbarController.shared.configure(tabManager: composition.tabManager)
-        #endif
         composition.storeManager.start()
 
         #if os(iOS)
@@ -105,6 +102,9 @@ struct VVTermApp: App {
     @StateObject private var storeManager: StoreManager
     @StateObject private var remoteFileTabManager = RemoteFileTabManager()
     @StateObject private var remoteFileBrowserStore: RemoteFileBrowserStore
+    #if os(macOS)
+    @StateObject private var statsTabManager = StatsTabManager()
+    #endif
     @StateObject private var terminalFontStore: TerminalFontStore
     @StateObject private var terminalThemeManager: TerminalThemeManager
     @StateObject private var terminalAccessoryPreferencesManager: TerminalAccessoryPreferencesManager
@@ -291,6 +291,7 @@ struct VVTermApp: App {
             tabManager: tabManager,
             fileTabs: remoteFileTabManager,
             fileBrowser: remoteFileBrowserStore,
+            statsTabs: statsTabManager,
             statsDependencies: statsDependencies,
             terminalSecurityActions: terminalSecurityActions,
             serverFormDependencies: serverFormDependencies,
@@ -443,11 +444,11 @@ struct VVTermApp: App {
                         iOSRootContent
                             .environmentObject(screenAwakeCoordinator)
                             .environmentObject(terminalFloatingControlPreferencesStore)
+                            .adaptiveSoftScrollEdges()
                         #else
                         macOSRootContent
                         #endif
                     }
-                    .adaptiveSoftScrollEdges()
                     .environment(\.locale, appLocale)
                     .environment(\.privacyModeEnabled, privacyModeEnabled)
                     .onAppear {
@@ -476,7 +477,8 @@ struct VVTermApp: App {
             }
             NSApp.activate(ignoringOtherApps: true)
         }
-        .windowToolbarStyle(.unified)
+        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unifiedCompact)
         .defaultSize(width: 1100, height: 700)
         .commands {
             VVTermCommands(

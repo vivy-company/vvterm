@@ -11,7 +11,7 @@ final class MainWindowChromeBridgeTests: XCTestCase {
         settings.isReleasedWhenClosed = false
         terminal.isReleasedWhenClosed = false
         defer { settings.close(); terminal.close() }
-        terminal.contentView = MainWindowChromeBridge.WindowObserverView()
+        terminal.contentView = MainWindowChromeBridge.WindowObserverView(windowChrome: MacWindowChromeState())
         XCTAssertFalse(MainWindowChromeBridge.bringMainWindowForward(in: [settings]))
         XCTAssertTrue(MainWindowChromeBridge.bringMainWindowForward(in: [settings, terminal]))
         XCTAssertTrue(terminal.isVisible)
@@ -27,7 +27,7 @@ final class MainWindowChromeBridgeTests: XCTestCase {
         )
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let observer = MainWindowChromeBridge.WindowObserverView()
+        let observer = MainWindowChromeBridge.WindowObserverView(windowChrome: MacWindowChromeState())
         window.contentView = observer
         observer.wantsLayer = true
         let parent = try XCTUnwrap(observer.superview)

@@ -9,6 +9,8 @@ struct VVTermCommands: Commands {
     @FocusedValue(\.serverViewTabActions) private var serverViewTabActions
     @FocusedValue(\.openLocalSSHDiscovery) private var openLocalSSHDiscovery
     @FocusedValue(\.terminalSplitActions) private var terminalSplitActions
+    @FocusedValue(\.toggleSidebar) private var toggleSidebar
+    @FocusedValue(\.isSidebarVisible) private var isSidebarVisible
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -49,6 +51,14 @@ struct VVTermCommands: Commands {
                 settingsWindowPresenter.show()
             }
             .keyboardShortcut(",", modifiers: .command)
+        }
+
+        CommandGroup(after: .sidebar) {
+            Button(isSidebarVisible == false ? String(localized: "Show Sidebar") : String(localized: "Hide Sidebar")) {
+                toggleSidebar?()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .disabled(toggleSidebar == nil)
         }
 
         CommandGroup(after: .windowArrangement) {

@@ -2,18 +2,15 @@
 //  MacShellSplitHost.swift
 //  VVTerm
 //
-//  AppKit-owned macOS shell: hosts the SwiftUI sidebar and detail panes inside
-//  an NSSplitViewController so the window's toolbar can be owned by AppKit
-//  (NSToolbar) instead of SwiftUI's NavigationSplitView. NavigationSplitView
-//  owns the window toolbar and will not allow a custom NSToolbar to coexist;
-//  hosting the same SwiftUI panes under an NSSplitViewController removes that
-//  ownership so a native, fill-capable toolbar can be installed.
+//  AppKit-owned macOS split shell: hosts the SwiftUI sidebar and detail panes
+//  inside an NSSplitViewController wrapped in a container NSViewController so a
+//  single stationary sidebar toggle button stays pinned above the split view.
 //
 
 #if os(macOS)
+import AppKit
 import Combine
 import SwiftUI
-import AppKit
 
 nonisolated enum MacShellContentReplacementPolicy {
     static func shouldReplace(current: AnyHashable?, next: AnyHashable) -> Bool {
@@ -29,9 +26,9 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
     let isSidebarCollapsed: Bool
     let sidebarContentIdentity: AnyHashable
     let detailContentIdentity: AnyHashable
+    var windowChrome: MacWindowChromeState? = nil
     var onToggleSidebar: () -> Void = {}
-    /// Hides the window toolbar (zen mode) and restores it on exit.
-    var isToolbarHidden: Bool = false
+    var onSidebarCollapsedDidChange: (Bool) -> Void = { _ in }
     var sidebarMinWidth: CGFloat = 200
     var sidebarIdealWidth: CGFloat = 250
     var sidebarMaxWidth: CGFloat = 300
@@ -44,7 +41,7 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
 
     func sizeThatFits(
         _ proposal: ProposedViewSize,
-        nsViewController: NSSplitViewController,
+        nsViewController: NSViewController,
         context: Context
     ) -> CGSize? {
         guard let width = proposal.width, width.isFinite,
@@ -52,7 +49,7 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
         return CGSize(width: width, height: height)
     }
 
-    func makeNSViewController(context: Context) -> NSSplitViewController {
+    func makeNSViewController(context: Context) -> NSViewController {
         let coordinator = context.coordinator
 
         let sidebarHC = NSHostingController(rootView: AnyView(sidebar()))
@@ -60,6 +57,10 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
         // The split view sizes its panes. Their contents must not enlarge the window.
         sidebarHC.sizingOptions = []
         detailHC.sizingOptions = []
+        // Compact custom headers sit directly at the top of each pane; opt out of
+        // system titlebar safe-area insets and scroll-edge pockets.
+        sidebarHC.safeAreaRegions = []
+        detailHC.safeAreaRegions = []
         coordinator.sidebarHostingController = sidebarHC
         coordinator.detailHostingController = detailHC
         coordinator.sidebarContentIdentity = sidebarContentIdentity
@@ -70,18 +71,20 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
         sidebarItem.maximumThickness = sidebarMaxWidth
         sidebarItem.canCollapse = true
         sidebarItem.holdingPriority = NSLayoutConstraint.Priority(260)
+        sidebarItem.titlebarSeparatorStyle = .none
         coordinator.sidebarItem = sidebarItem
 
         let detailItem = NSSplitViewItem(viewController: detailHC)
         detailItem.minimumThickness = 400
         detailItem.canCollapse = false
+        detailItem.titlebarSeparatorStyle = .none
 
         let splitVC = ShellSplitViewController()
         splitVC.splitView.dividerStyle = .thin
         splitVC.splitView.autosaveName = "vvterm.mac.sidebar"
         splitVC.initialSidebarWidth = sidebarIdealWidth
         splitVC.onToggleSidebar = onToggleSidebar
-        splitVC.isToolbarHidden = isToolbarHidden
+        splitVC.onSidebarCollapsedDidChange = onSidebarCollapsedDidChange
         splitVC.addSplitViewItem(sidebarItem)
         splitVC.addSplitViewItem(detailItem)
         coordinator.splitViewController = splitVC
@@ -89,10 +92,14 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
         // Apply initial collapse state.
         sidebarItem.isCollapsed = isSidebarCollapsed
 
-        return splitVC
+        let containerVC = MacShellContainerViewController(splitViewController: splitVC)
+        if let windowChrome {
+            containerVC.configurePinnedSidebarToggle(windowChrome: windowChrome)
+        }
+        return containerVC
     }
 
-    func updateNSViewController(_ nsViewController: NSSplitViewController, context: Context) {
+    func updateNSViewController(_ nsViewController: NSViewController, context: Context) {
         let coordinator = context.coordinator
         if MacShellContentReplacementPolicy.shouldReplace(
             current: coordinator.sidebarContentIdentity,
@@ -108,17 +115,22 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
             coordinator.detailContentIdentity = detailContentIdentity
             coordinator.detailHostingController?.rootView = AnyView(detail())
         }
-        (nsViewController as? ShellSplitViewController)?.onToggleSidebar = onToggleSidebar
-        (nsViewController as? ShellSplitViewController)?.updateToolbarHidden(isToolbarHidden)
-
-        if let item = coordinator.sidebarItem, item.isCollapsed != isSidebarCollapsed {
+        if let containerVC = nsViewController as? MacShellContainerViewController {
+            let splitVC = containerVC.splitViewController
+            splitVC.onToggleSidebar = onToggleSidebar
+            splitVC.onSidebarCollapsedDidChange = onSidebarCollapsedDidChange
+            if let windowChrome {
+                containerVC.configurePinnedSidebarToggle(windowChrome: windowChrome)
+            }
+            splitVC.applySidebarCollapsed(isSidebarCollapsed)
+        } else if let item = coordinator.sidebarItem, item.isCollapsed != isSidebarCollapsed {
             item.animator().isCollapsed = isSidebarCollapsed
         }
     }
 }
 
 final class MacShellSplitHostCoordinator {
-    var splitViewController: NSSplitViewController?
+    var splitViewController: ShellSplitViewController?
     var sidebarHostingController: NSHostingController<AnyView>?
     var detailHostingController: NSHostingController<AnyView>?
     var sidebarItem: NSSplitViewItem?
@@ -126,25 +138,159 @@ final class MacShellSplitHostCoordinator {
     var detailContentIdentity: AnyHashable?
 }
 
+/// Stationary sidebar toggle button pinned above the split view so it stays
+/// anchored next to the traffic lights while the sidebar slides in/out behind it.
+private struct MacPinnedSidebarToggleView: View {
+    @ObservedObject var windowChrome: MacWindowChromeState
+    let onToggle: () -> Void
+
+    var body: some View {
+        MacCompactHeaderButton(
+            systemImage: "sidebar.left",
+            help: windowChrome.isSidebarCollapsed
+                ? String(localized: "Show Sidebar")
+                : String(localized: "Hide Sidebar"),
+            accessibilityIdentifier: "vvterm.sidebar.toggle",
+            action: onToggle
+        )
+    }
+}
+
+/// Hosts `ShellSplitViewController` alongside a stationary top-leading sidebar
+/// toggle button without adding extra arranged subviews to `NSSplitView`.
+final class MacShellContainerViewController: NSViewController {
+    let splitViewController: ShellSplitViewController
+
+    private weak var configuredWindowChrome: MacWindowChromeState?
+    private var pinnedToggleHost: NSHostingView<MacPinnedSidebarToggleView>?
+    private var pinnedLeadingConstraint: NSLayoutConstraint?
+    private var pinnedTopConstraint: NSLayoutConstraint?
+    private var chromeMetricsCancellable: AnyCancellable?
+
+    init(splitViewController: ShellSplitViewController) {
+        self.splitViewController = splitViewController
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func loadView() {
+        let container = NSView(frame: .zero)
+        addChild(splitViewController)
+        let splitRoot = splitViewController.view
+        splitRoot.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(splitRoot)
+        NSLayoutConstraint.activate([
+            splitRoot.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            splitRoot.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            splitRoot.topAnchor.constraint(equalTo: container.topAnchor),
+            splitRoot.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+        view = container
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        if let window = view.window {
+            MainWindowChromeBridge.configure(window)
+            configuredWindowChrome?.update(from: window)
+        }
+    }
+
+    func configurePinnedSidebarToggle(windowChrome: MacWindowChromeState) {
+        _ = view
+        if configuredWindowChrome === windowChrome, pinnedToggleHost != nil {
+            updatePinnedToggleConstraints(metrics: windowChrome.metrics)
+            return
+        }
+        configuredWindowChrome = windowChrome
+        pinnedToggleHost?.removeFromSuperview()
+
+        let toggleView = MacPinnedSidebarToggleView(windowChrome: windowChrome) { [weak self] in
+            self?.splitViewController.toggleSidebar(nil)
+        }
+        let host = NSHostingView(rootView: toggleView)
+        // Opt out of titlebar safe-area insets so the pinned toggle stays aligned
+        // on the exact same vertical centerline as the window traffic lights.
+        host.safeAreaRegions = []
+        host.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host, positioned: .above, relativeTo: splitViewController.view)
+
+        let size = MacWindowChromeMetrics.sidebarToggleSize
+        let leading = host.leadingAnchor.constraint(
+            equalTo: view.leadingAnchor,
+            constant: windowChrome.metrics.leadingTrafficLightInset
+        )
+        let top = host.topAnchor.constraint(
+            equalTo: view.topAnchor,
+            constant: (windowChrome.metrics.headerHeight - size) / 2
+        )
+        NSLayoutConstraint.activate([
+            leading,
+            top,
+            host.widthAnchor.constraint(equalToConstant: size),
+            host.heightAnchor.constraint(equalToConstant: size)
+        ])
+
+        pinnedToggleHost = host
+        pinnedLeadingConstraint = leading
+        pinnedTopConstraint = top
+        chromeMetricsCancellable = windowChrome.$metrics
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] metrics in
+                self?.updatePinnedToggleConstraints(metrics: metrics)
+            }
+    }
+
+    private func updatePinnedToggleConstraints(metrics: MacWindowChromeMetrics) {
+        let size = MacWindowChromeMetrics.sidebarToggleSize
+        pinnedLeadingConstraint?.constant = metrics.leadingTrafficLightInset
+        pinnedTopConstraint?.constant = (metrics.headerHeight - size) / 2
+    }
+}
+
 /// NSSplitViewController that applies an initial sidebar width once, since
 /// NSSplitViewItem has no "ideal" thickness.
 final class ShellSplitViewController: NSSplitViewController {
     var initialSidebarWidth: CGFloat = 250
     var onToggleSidebar: (() -> Void)?
-    var isToolbarHidden = false
+    var onSidebarCollapsedDidChange: ((Bool) -> Void)?
     private var didApplyInitialWidth = false
-    private var bridgeObserver: AnyCancellable?
+    private var isUpdatingCollapseProgrammatically = false
 
-    /// Hide/show the window toolbar for zen mode.
-    func updateToolbarHidden(_ hidden: Bool) {
-        isToolbarHidden = hidden
-        view.window?.toolbar?.isVisible = !hidden
+    func applySidebarCollapsed(_ collapsed: Bool, completion: (@MainActor () -> Void)? = nil) {
+        guard let item = splitViewItems.first, item.isCollapsed != collapsed else {
+            completion?()
+            return
+        }
+        isUpdatingCollapseProgrammatically = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            item.animator().isCollapsed = collapsed
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.isUpdatingCollapseProgrammatically = false
+                completion?()
+            }
+        })
     }
 
-    /// The system `.toggleSidebar` toolbar item targets this. Route it through
-    /// the SwiftUI columnVisibility (single source of truth) instead of letting
-    /// NSSplitViewController collapse the item directly, which would fight the
-    /// SwiftUI-driven collapse state.
+    override func splitViewDidResizeSubviews(_ notification: Notification) {
+        super.splitViewDidResizeSubviews(notification)
+        guard !isUpdatingCollapseProgrammatically,
+              let sidebarItem = splitViewItems.first else { return }
+        let collapsed = sidebarItem.isCollapsed
+        DispatchQueue.main.async { [weak self] in
+            self?.onSidebarCollapsedDidChange?(collapsed)
+        }
+    }
+
+    /// Route sidebar toggle through SwiftUI's visibility state (single source of
+    /// truth) instead of letting NSSplitViewController collapse the item directly.
     override func toggleSidebar(_ sender: Any?) {
         if let onToggleSidebar {
             onToggleSidebar()
@@ -153,33 +299,11 @@ final class ShellSplitViewController: NSSplitViewController {
         }
     }
 
-    private func updateZenWindowTitle() {
-        guard let window = view.window else { return }
-        let snapshot = MacToolbarBridge.shared.snapshot
-        let shouldShowTitle = snapshot.isActive
-            && snapshot.isZenMode
-            && !snapshot.zenTitle.isEmpty
-
-        if shouldShowTitle {
-            window.title = snapshot.zenTitle
-            window.subtitle = snapshot.zenSubtitle
-            window.titleVisibility = .visible
-        } else {
-            window.subtitle = ""
-            window.titleVisibility = .hidden
-        }
-    }
-
     override func viewDidAppear() {
         super.viewDidAppear()
-        installToolbarIfNeeded()
-        if bridgeObserver == nil {
-            bridgeObserver = MacToolbarBridge.shared.$snapshot
-                .removeDuplicates()
-                .receive(on: RunLoop.main)
-                .sink { [weak self] _ in self?.updateZenWindowTitle() }
+        if let window = view.window {
+            MainWindowChromeBridge.configure(window)
         }
-        updateZenWindowTitle()
         guard !didApplyInitialWidth else { return }
         didApplyInitialWidth = true
         // Only set the initial position when autosave did not already restore one.
@@ -188,18 +312,6 @@ final class ShellSplitViewController: NSSplitViewController {
         if current < 1 || current.isNaN {
             splitView.setPosition(initialSidebarWidth, ofDividerAt: 0)
         }
-    }
-
-    private func installToolbarIfNeeded() {
-        guard let window = view.window else { return }
-        let controller = MacConnectionToolbarController.shared
-        controller.configureSidebar(splitViewController: self)
-        let toolbar = controller.toolbar
-        if window.toolbar !== toolbar {
-            window.toolbar = toolbar
-            window.toolbarStyle = .unified
-        }
-        window.toolbar?.isVisible = !isToolbarHidden
     }
 }
 #endif

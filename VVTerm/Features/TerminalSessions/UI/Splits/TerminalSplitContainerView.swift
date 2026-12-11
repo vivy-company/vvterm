@@ -52,11 +52,11 @@ struct OpenLocalSSHDiscoveryActionKey: FocusedValueKey {
     typealias Value = () -> Void
 }
 
-struct ToggleZenModeActionKey: FocusedValueKey {
+struct ToggleSidebarActionKey: FocusedValueKey {
     typealias Value = () -> Void
 }
 
-struct ZenModeEnabledKey: FocusedValueKey {
+struct SidebarVisibleKey: FocusedValueKey {
     typealias Value = Bool
 }
 
@@ -91,14 +91,14 @@ extension FocusedValues {
         set { self[OpenLocalSSHDiscoveryActionKey.self] = newValue }
     }
 
-    var toggleZenMode: (() -> Void)? {
-        get { self[ToggleZenModeActionKey.self] }
-        set { self[ToggleZenModeActionKey.self] = newValue }
+    var toggleSidebar: (() -> Void)? {
+        get { self[ToggleSidebarActionKey.self] }
+        set { self[ToggleSidebarActionKey.self] = newValue }
     }
 
-    var isZenModeEnabled: Bool? {
-        get { self[ZenModeEnabledKey.self] }
-        set { self[ZenModeEnabledKey.self] = newValue }
+    var isSidebarVisible: Bool? {
+        get { self[SidebarVisibleKey.self] }
+        set { self[SidebarVisibleKey.self] = newValue }
     }
 }
 
@@ -109,19 +109,9 @@ import AppKit
 
 struct SplitCommands: Commands {
     @FocusedValue(\.terminalSplitActions) var splitActions
-    @FocusedValue(\.toggleZenMode) var toggleZenMode
-    @FocusedValue(\.isZenModeEnabled) var isZenModeEnabled
 
     var body: some Commands {
         CommandMenu("Terminal") {
-            Button(isZenModeEnabled == true ? String(localized: "Exit Zen Mode") : String(localized: "Enter Zen Mode")) {
-                toggleZenMode?()
-            }
-            .keyboardShortcut("z", modifiers: [.command, .control])
-            .disabled(toggleZenMode == nil)
-
-            Divider()
-
             Group {
                 Button("Split Right") {
                     perform(.splitRight)

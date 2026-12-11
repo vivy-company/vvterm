@@ -36,6 +36,9 @@ struct ConnectionTerminalContainer: View {
     @ObservedObject var terminalContent: TerminalServerContentProjection
     @ObservedObject private var remoteSessionCoordinator: TerminalRemoteSessionCoordinator
     @ObservedObject var fileTabManager: RemoteFileTabManager
+    #if os(macOS)
+    @ObservedObject var statsTabManager: StatsTabManager
+    #endif
     let serverManager: ServerManager
     let fileBrowser: RemoteFileBrowserStore
     let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
@@ -44,9 +47,11 @@ struct ConnectionTerminalContainer: View {
     let serverFormDependencies: ServerFormDependencies
     let voiceInputRuntimeStore: VoiceInputRuntimeStore
     let server: Server
+    #if os(iOS)
     @Binding var isZenModeEnabled: Bool
     let isSidebarVisible: Bool
     let onToggleSidebar: () -> Void
+    #endif
     let onOpenSettings: (() -> Void)?
     let onLeaveRoute: (() -> Void)?
     let onDisconnectRoute: (() -> Void)?
@@ -74,11 +79,57 @@ struct ConnectionTerminalContainer: View {
     @State private var showingTabLimitAlert = false
     @State var showingFileTabLimitAlert = false
     @State var showingSplitPaneUpgradeAlert = false
-    @State var showingZenPanel = false
+    #if os(macOS)
+    @AppStorage(SessionTabOrder.defaultsKey) private var sessionTabOrder = SessionTabOrder()
+    @StateObject var macPaneCloseAnimator = MacTerminalPaneCloseAnimator()
+    @Environment(\.accessibilityReduceMotion) var accessibilityReduceMotion
+    #endif
     #if os(iOS)
+    @State var showingZenPanel = false
     @State var isFloatingControlShownInZen = true
     #endif
 
+    #if os(macOS)
+    init(
+        tabManager: TerminalTabManager,
+        terminalToolbarProjection: TerminalServerToolbarProjection,
+        fileTabManager: RemoteFileTabManager,
+        statsTabManager: StatsTabManager,
+        serverManager: ServerManager,
+        fileBrowser: RemoteFileBrowserStore,
+        makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory,
+        statsDependencies: ServerStatsScreenDependencies,
+        terminalSecurityActions: TerminalSecurityActions,
+        serverFormDependencies: ServerFormDependencies,
+        voiceInputRuntimeStore: VoiceInputRuntimeStore,
+        server: Server,
+        onOpenSettings: (() -> Void)?,
+        onLeaveRoute: (() -> Void)?,
+        onDisconnectRoute: (() -> Void)?,
+        canOpenSessions: Bool = false,
+        onSessionCommand: ((TerminalSessionCommand) -> Void)? = nil
+    ) {
+        self.tabManager = tabManager
+        self.terminalToolbarProjection = terminalToolbarProjection
+        _terminalContent = ObservedObject(wrappedValue: terminalToolbarProjection.content)
+        _remoteSessionCoordinator = ObservedObject(wrappedValue: tabManager.remoteSessionCoordinator)
+        self.fileTabManager = fileTabManager
+        self.statsTabManager = statsTabManager
+        self.serverManager = serverManager
+        self.fileBrowser = fileBrowser
+        self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
+        self.statsDependencies = statsDependencies
+        self.terminalSecurityActions = terminalSecurityActions
+        self.serverFormDependencies = serverFormDependencies
+        self.voiceInputRuntimeStore = voiceInputRuntimeStore
+        self.server = server
+        self.onOpenSettings = onOpenSettings
+        self.onLeaveRoute = onLeaveRoute
+        self.onDisconnectRoute = onDisconnectRoute
+        self.canOpenSessions = canOpenSessions
+        self.onSessionCommand = onSessionCommand
+    }
+    #else
     init(
         tabManager: TerminalTabManager,
         terminalToolbarProjection: TerminalServerToolbarProjection,
@@ -122,13 +173,37 @@ struct ConnectionTerminalContainer: View {
         self.canOpenSessions = canOpenSessions
         self.onSessionCommand = onSessionCommand
     }
+    #endif
 
     /// Selected view type - persisted per server
     var selectedView: ConnectionViewTabID {
+        #if os(macOS)
+        if let stored = terminalContent.state.selectedView, hasOpenTab(for: stored) {
+            return stored
+        }
+        if !serverTabs.isEmpty { return .terminal }
+        if !serverFileTabs.isEmpty { return .files }
+        if statsTabManager.hasOpenTab(for: server.id) { return .stats }
+        return terminalContent.state.selectedView ?? viewTabConfig.configuration.defaultTab
+        #else
         viewTabConfig.effectiveView(
             for: terminalContent.state.selectedView
         )
+        #endif
     }
+
+    #if os(macOS)
+    private func hasOpenTab(for view: ConnectionViewTabID) -> Bool {
+        switch view {
+        case .terminal:
+            return !serverTabs.isEmpty
+        case .files:
+            return !serverFileTabs.isEmpty
+        case .stats:
+            return statsTabManager.hasOpenTab(for: server.id)
+        }
+    }
+    #endif
 
     var visibleViewTabs: [ConnectionViewTabID] {
         viewTabConfig.currentVisibleTabs
@@ -276,16 +351,16 @@ struct ConnectionTerminalContainer: View {
                 )
                 repairSelectedTabSelectionIfNeeded()
             }
+            #if os(iOS)
             .onChange(of: isZenModeEnabled) { newValue in
                 if !newValue {
                     showingZenPanel = false
                 }
-                #if os(iOS)
                 if newValue {
                     isFloatingControlShownInZen = true
                 }
-                #endif
             }
+            #endif
             .onDisappear {
                 statsDependencies.runtimeStore.releaseCollector(for: server.id)
             }
@@ -352,6 +427,7 @@ struct ConnectionTerminalContainer: View {
     }
 
     private func ensureInitialFileTabIfNeeded() {
+        #if os(iOS)
         guard selectedView == .files else { return }
 
         let seedPath = selectedTab.flatMap {
@@ -366,6 +442,7 @@ struct ConnectionTerminalContainer: View {
             ) else { return }
             fileBrowser.prepareNewTab(fileTab, duplicating: nil)
         }
+        #endif
     }
 
     private func repairSelectedTabSelectionIfNeeded() {
@@ -386,10 +463,14 @@ struct ConnectionTerminalContainer: View {
                 let tab = try await tabManager.openTab(for: server)
                 await MainActor.run {
                     if selectTerminalViewOnSuccess {
+                        #if os(macOS)
+                        tabManager.sessionState.selectView(.terminal, for: server.id)
+                        #else
                         tabManager.sessionState.selectView(
                             viewTabConfig.effectiveView(for: .terminal),
                             for: server.id
                         )
+                        #endif
                     }
                     selectedTabIdBinding.wrappedValue = tab.id
                 }
@@ -446,10 +527,14 @@ struct ConnectionTerminalContainer: View {
         fileBrowser.prepareNewTab(newTab, duplicating: sourceTab)
 
         if selectFilesViewOnSuccess {
+            #if os(macOS)
+            tabManager.sessionState.selectView(.files, for: server.id)
+            #else
             tabManager.sessionState.selectView(
                 viewTabConfig.effectiveView(for: .files),
                 for: server.id
             )
+            #endif
         }
     }
 
@@ -523,7 +608,59 @@ struct ConnectionTerminalContainer: View {
     }
 
     func serverViewTabActions() -> ServerViewTabActions {
-        ServerViewTabActions(
+        #if os(macOS)
+        let actions = SessionListActions(
+            tabManager: tabManager,
+            fileTabs: fileTabManager,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabManager,
+            statsRuntimeStore: statsDependencies.runtimeStore
+        )
+        return ServerViewTabActions(
+            openNew: handleNewTabCommand,
+            closeSelected: {
+                switch selectedView {
+                case .files:
+                    if let selectedFileTab {
+                        actions.close(.files(serverID: server.id, tabID: selectedFileTab.id))
+                    }
+                case .stats:
+                    if let statsTab = statsTabManager.tab(for: server.id) {
+                        actions.close(.stats(serverID: server.id, tabID: statsTab.id))
+                    }
+                case .terminal:
+                    if let selectedTab {
+                        // Close the focused split pane first (with confirmation,
+                        // since it terminates an SSH connection); only close the
+                        // whole tab once it's the last remaining pane.
+                        if selectedTab.paneCount > 1 {
+                            requestCloseFocusedPane()
+                        } else {
+                            actions.close(.terminal(serverID: server.id, tabID: selectedTab.id))
+                        }
+                    }
+                }
+            },
+            selectPrevious: {
+                let entries = orderedMacSidebarEntries()
+                guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
+                      currentIndex > 0 else { return }
+                actions.select(entries[currentIndex - 1].id)
+            },
+            selectNext: {
+                let entries = orderedMacSidebarEntries()
+                guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
+                      currentIndex < entries.count - 1 else { return }
+                actions.select(entries[currentIndex + 1].id)
+            },
+            selectIndex: { index in
+                let entries = orderedMacSidebarEntries()
+                guard entries.indices.contains(index) else { return }
+                actions.select(entries[index].id)
+            }
+        )
+        #else
+        return ServerViewTabActions(
             openNew: handleNewTabCommand,
             closeSelected: {
                 if selectedView == .files {
@@ -561,7 +698,34 @@ struct ConnectionTerminalContainer: View {
                 }
             }
         )
+        #endif
     }
+
+    #if os(macOS)
+    private func orderedMacSidebarEntries() -> [SessionListEntry] {
+        let entries = SessionListEntry.entries(
+            server: server,
+            tabManager: tabManager,
+            fileTabs: fileTabManager,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabManager
+        )
+        return sessionTabOrder.ordered(entries, for: server.id)
+    }
+
+    private func currentMacSidebarEntryIndex(in entries: [SessionListEntry]) -> Int? {
+        entries.firstIndex { entry in
+            switch entry.id {
+            case .terminal(_, let tabID):
+                return selectedView == .terminal && selectedTabId == tabID
+            case .files(_, let tabID):
+                return selectedView == .files && selectedFileTabId == tabID
+            case .stats(_, let tabID):
+                return selectedView == .stats && statsTabManager.tab(for: server.id)?.id == tabID
+            }
+        }
+    }
+    #endif
 
     private func selectTab(at index: Int) {
         guard serverTabs.indices.contains(index) else { return }

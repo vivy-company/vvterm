@@ -8,9 +8,32 @@ struct ServerGroupDragPreviewTests {
     @Test(arguments: [ColorScheme.light, .dark])
     func groupTitlesRenderOnATransparentBackground(_ scheme: ColorScheme) throws {
         let server = Server(workspaceId: UUID(), name: "Preview Server", host: "example.invalid", username: "user")
+        let entry = SessionListEntry(
+            id: .terminal(serverID: server.id, tabID: UUID()),
+            title: "Terminal tab",
+            createdAt: .now,
+            panes: [],
+            fileStatus: nil,
+            path: nil
+        )
         let group = VStack(alignment: .leading, spacing: 0) {
-            ServerGroupHeading(server: server, expanded: .constant(true), addTab: nil) { EmptyView() }
-            SidebarSessionRow(selected: false, close: {}) {
+            ServerGroupHeading(
+                server: server,
+                expanded: .constant(true),
+                showsTabButtons: false,
+                hasStatsTab: false,
+                onOpenStats: {},
+                onNewFiles: {},
+                onNewTerminal: {},
+                options: { EmptyView() }
+            )
+            SidebarSessionRow(
+                entry: entry,
+                serverName: server.name,
+                selected: false,
+                isDragging: false,
+                close: {}
+            ) {
                 Button("Terminal tab") {}
                     .buttonStyle(.plain)
             }
@@ -32,6 +55,78 @@ struct ServerGroupDragPreviewTests {
         }
         #expect(containsText(in: 0..<28))
         #expect(containsText(in: 28..<pixels.pixelsHigh))
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func draggedSessionRowRendersCapsuleAndInk(_ scheme: ColorScheme) throws {
+        let entry = SessionListEntry(
+            id: .terminal(serverID: UUID(), tabID: UUID()),
+            title: "Long Terminal Title For Drag",
+            createdAt: .now,
+            panes: [],
+            fileStatus: nil,
+            path: nil
+        )
+        let row = SidebarSessionRow(
+            entry: entry,
+            serverName: "Server",
+            selected: false,
+            isDragging: true,
+            close: {}
+        ) {
+            SessionListRow(entry: entry, isSelected: false)
+                .padding(.leading, 8)
+                .frame(height: SessionTabLiveReorderPolicy.rowHeight)
+        }
+        .frame(width: 220, height: SessionTabLiveReorderPolicy.rowHeight)
+        .environment(\.colorScheme, scheme)
+        .foregroundStyle(Color.clear)
+
+        let renderer = ImageRenderer(content: row)
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 220)
+        #expect(image.height == 32)
+        let pixels = NSBitmapImageRep(cgImage: image)
+        let hasTextInk = (0..<pixels.pixelsHigh).contains { y in
+            (40..<140).contains { x in (pixels.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.2 }
+        }
+        #expect(hasTextInk)
+    }
+
+    @Test
+    func liveReorderPolicySwapsAtHalfStrideWithContinuousVisualPosition() {
+        let stride = SessionTabLiveReorderPolicy.rowStride
+        let grabOffset: CGFloat = 16
+
+        // Before crossing midpoint into slot 1: stays in slot 0.
+        let beforeSwap = SessionTabLiveReorderPolicy.resolve(
+            pointerY: 16 + 15,
+            grabOffsetInRow: grabOffset,
+            currentIndex: 0,
+            count: 3
+        )
+        #expect(beforeSwap.targetIndex == 0)
+        #expect(beforeSwap.visualOffsetY == 15)
+
+        // Crossing midpoint into slot 1: swaps to slot 1 while keeping visual Y continuous.
+        let afterSwap = SessionTabLiveReorderPolicy.resolve(
+            pointerY: 16 + 18,
+            grabOffsetInRow: grabOffset,
+            currentIndex: 0,
+            count: 3
+        )
+        #expect(afterSwap.targetIndex == 1)
+        #expect(CGFloat(afterSwap.targetIndex) * stride + afterSwap.visualOffsetY == 18)
+
+        // Dragging past end clamps to final slot.
+        let pastEnd = SessionTabLiveReorderPolicy.resolve(
+            pointerY: 500,
+            grabOffsetInRow: grabOffset,
+            currentIndex: 1,
+            count: 3
+        )
+        #expect(pastEnd.targetIndex == 2)
     }
 }
 #endif

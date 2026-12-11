@@ -9,8 +9,9 @@ import AppKit
 import StoreKit
 
 struct ContentView: View {
-    let fileTabs: RemoteFileTabManager
+    @ObservedObject var fileTabs: RemoteFileTabManager
     let fileBrowser: RemoteFileBrowserStore
+    @ObservedObject var statsTabs: StatsTabManager
     let statsDependencies: ServerStatsScreenDependencies
     let terminalSecurityActions: TerminalSecurityActions
     let serverFormDependencies: ServerFormDependencies
@@ -39,12 +40,10 @@ struct ContentView: View {
     // Republishes the hosted detail pane's command actions as scene focus
     // values so the menu commands (Cmd+T/W, tab nav, splits) can reach them.
     @StateObject private var commandBridge = MacShellCommandBridge()
+    @StateObject private var windowChrome = MacWindowChromeState()
 
     @State private var selectedWorkspace: Workspace?
     @State private var selectedServer: Server?
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    @State private var restoredColumnVisibility: NavigationSplitViewVisibility = .all
-    @SceneStorage("vvterm.zenMode.macos") private var isZenModeEnabled = false
 
     init(
         serverManager: ServerManager,
@@ -53,6 +52,7 @@ struct ContentView: View {
         tabManager: TerminalTabManager,
         fileTabs: RemoteFileTabManager,
         fileBrowser: RemoteFileBrowserStore,
+        statsTabs: StatsTabManager,
         statsDependencies: ServerStatsScreenDependencies,
         terminalSecurityActions: TerminalSecurityActions,
         serverFormDependencies: ServerFormDependencies,
@@ -70,8 +70,9 @@ struct ContentView: View {
                 sessionState: tabManager.sessionState
             )
         )
-        self.fileTabs = fileTabs
+        _fileTabs = ObservedObject(wrappedValue: fileTabs)
         self.fileBrowser = fileBrowser
+        _statsTabs = ObservedObject(wrappedValue: statsTabs)
         self.statsDependencies = statsDependencies
         self.terminalSecurityActions = terminalSecurityActions
         self.serverFormDependencies = serverFormDependencies
@@ -81,31 +82,18 @@ struct ContentView: View {
         self.onOpenSettings = onOpenSettings
     }
 
-    /// Whether the selected server has an open terminal/file surface.
+    /// Whether the selected server has an open terminal, file, or stats tab.
     private var selectedServerHasOpenConnectionSurface: Bool {
         guard let selected = selectedServer else { return false }
         return hasOpenConnectionSurface(for: selected.id)
     }
 
-    /// Whether any server has an open terminal/file surface.
+    /// Whether any server has an open terminal, file, or stats tab.
     private var hasOpenConnectionSurfaces: Bool {
         !terminalNavigation.state.serverIdsWithTabs.isEmpty
             || fileTabs.tabsByServer.values.contains { !$0.isEmpty }
+            || !statsTabs.serverIdsWithOpenTabs.isEmpty
             || !terminalNavigation.state.connectedServerIds.isEmpty
-    }
-
-    private var canUseZenMode: Bool {
-        guard let selected = selectedServer else { return false }
-        return terminalNavigation.state.connectedServerIds.contains(selected.id)
-    }
-
-    private var effectiveZenModeEnabled: Bool {
-        canUseZenMode && isZenModeEnabled
-    }
-
-    private var zenWindowTitle: String {
-        guard effectiveZenModeEnabled, let selectedServer else { return "" }
-        return selectedServer.name
     }
 
     private var macSidebarContentIdentity: String {
@@ -125,15 +113,13 @@ struct ContentView: View {
     }
 
     private var isSidebarVisible: Bool {
-        columnVisibility != .detailOnly
+        !windowChrome.isSidebarCollapsed
     }
 
     @ViewBuilder
     private var detailContent: some View {
         if let server = selectedServer {
-            // A server is selected
             if selectedServerHasOpenConnectionSurface {
-                // Server has an open connection surface - show its container
                 TerminalServerToolbarProjectionHost(
                     serverId: server.id,
                     tabManager: tabManager
@@ -142,6 +128,7 @@ struct ContentView: View {
                         tabManager: tabManager,
                         terminalToolbarProjection: toolbarProjection,
                         fileTabManager: fileTabs,
+                        statsTabManager: statsTabs,
                         serverManager: serverManager,
                         fileBrowser: fileBrowser,
                         makeLocalDiscoveryManager: makeLocalDiscoveryManager,
@@ -150,105 +137,78 @@ struct ContentView: View {
                         serverFormDependencies: serverFormDependencies,
                         voiceInputRuntimeStore: voiceInputRuntimeStore,
                         server: server,
-                        isZenModeEnabled: $isZenModeEnabled,
-                        isSidebarVisible: isSidebarVisible,
-                        onToggleSidebar: toggleSidebarInZenMode,
                         onOpenSettings: onOpenSettings,
                         onLeaveRoute: nil,
                         onDisconnectRoute: nil
                     )
                 }
-                .id(server.id) // Ensure isolation per server
-            } else if !hasOpenConnectionSurfaces {
-                // No open connection surfaces - can connect freely
-                ServerConnectEmptyState(server: server) {
-                    connectToServer(server)
-                }
-            } else if storeManager.allowsProFeatures {
-                // Pro user already has other open connection surfaces - can connect to more
-                ServerConnectEmptyState(server: server) {
-                    connectToServer(server)
+                .id(server.id)
+            } else if !hasOpenConnectionSurfaces || storeManager.allowsProFeatures {
+                MacEmptyDetailShell(title: server.name) {
+                    ServerConnectEmptyState(server: server) {
+                        connectToServer(server)
+                    }
                 }
             } else {
-                // Free user already has another open connection surface - show upgrade
-                MultiConnectionUpgradeEmptyState(server: server)
+                MacEmptyDetailShell(title: server.name) {
+                    MultiConnectionUpgradeEmptyState(server: server)
+                }
             }
         } else {
-            // Nothing selected
-            NoServerSelectedEmptyState()
+            MacEmptyDetailShell(title: nil) {
+                NoServerSelectedEmptyState()
+            }
         }
     }
 
     private func hasOpenConnectionSurface(for serverId: UUID) -> Bool {
         terminalNavigation.state.tabCountsByServer[serverId, default: 0] > 0
             || !fileTabs.tabs(for: serverId).isEmpty
+            || statsTabs.hasOpenTab(for: serverId)
             || terminalNavigation.state.connectedServerIds.contains(serverId)
     }
 
     private func connectToServer(_ server: Server) {
         Task {
             guard await appLockManager.ensureServerUnlocked(server) else { return }
-            do {
-                let tab = try await tabManager.openTab(for: server)
-                await MainActor.run {
-                    tabManager.sessionState.selectView(
-                        viewTabConfigurationManager.effectiveDefaultTab(),
-                        for: server.id
-                    )
-                    tabManager.sessionState.selectTab(tab.id, for: server.id)
+            switch viewTabConfigurationManager.configuration.defaultTab {
+            case .terminal:
+                do {
+                    let tab = try await tabManager.openTab(for: server)
+                    await MainActor.run {
+                        tabManager.sessionState.selectView(.terminal, for: server.id)
+                        tabManager.sessionState.selectTab(tab.id, for: server.id)
+                    }
+                } catch {
+                    // No-op: user cancelled biometric auth or the tab limit blocked the open.
                 }
-            } catch {
-                // No-op: user cancelled biometric auth or the tab limit blocked the open.
+            case .files:
+                await MainActor.run {
+                    guard let fileTab = fileTabs.openTab(
+                        for: server,
+                        seedPath: nil,
+                        hasProAccess: storeManager.allowsProFeatures
+                    ) else { return }
+                    fileBrowser.prepareNewTab(fileTab, duplicating: nil)
+                    tabManager.sessionState.selectView(.files, for: server.id)
+                    fileTabs.selectTab(fileTab)
+                }
+            case .stats:
+                await MainActor.run {
+                    _ = statsTabs.openTab(for: server.id)
+                    tabManager.sessionState.selectView(.stats, for: server.id)
+                }
             }
         }
     }
 
-    private func applyZenPresentation(_ enabled: Bool) {
-        if enabled {
-            if columnVisibility != .detailOnly {
-                restoredColumnVisibility = columnVisibility
-            }
-            columnVisibility = .detailOnly
-        } else if columnVisibility == .detailOnly {
-            columnVisibility = restoredColumnVisibility == .detailOnly ? .all : restoredColumnVisibility
-        }
-    }
-
-    private func setZenMode(_ enabled: Bool) {
-        guard enabled != isZenModeEnabled else { return }
-        isZenModeEnabled = enabled
-    }
-
-    private func toggleZenMode() {
-        guard canUseZenMode || isZenModeEnabled else { return }
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-            setZenMode(!isZenModeEnabled)
-        }
-    }
-
-    private func setSidebarVisible(_ isVisible: Bool) {
-        if isVisible {
-            columnVisibility = restoredColumnVisibility == .detailOnly ? .all : restoredColumnVisibility
-        } else {
-            if columnVisibility != .detailOnly {
-                restoredColumnVisibility = columnVisibility
-            }
-            columnVisibility = .detailOnly
-        }
-    }
-
-    private func toggleSidebarInZenMode() {
+    private func toggleSidebar() {
         withAnimation(.easeInOut(duration: 0.2)) {
-            setSidebarVisible(!isSidebarVisible)
+            windowChrome.toggleSidebar()
         }
     }
 
-    private var zenToggleAction: (() -> Void)? {
-        guard canUseZenMode else { return nil }
-        return { toggleZenMode() }
-    }
-
-    /// Keeps workspace selection and zen presentation in sync with the shell.
+    /// Keeps workspace selection in sync with the shell.
     private func withSplitLifecycle<Content: View>(_ content: Content) -> some View {
         content
             .modifier(TerminalNotificationNavigationModifier { server in
@@ -261,11 +221,6 @@ struct ContentView: View {
                     current: selectedWorkspace,
                     available: serverManager.workspaces
                 )
-                if !canUseZenMode {
-                    setZenMode(false)
-                } else if isZenModeEnabled {
-                    applyZenPresentation(true)
-                }
             }
             .onChange(of: serverManager.workspaces) { workspaces in
                 selectedWorkspace = WorkspaceSelectionPolicy.workspace(
@@ -273,33 +228,20 @@ struct ContentView: View {
                     available: workspaces
                 )
             }
-            .onChange(of: columnVisibility) { newValue in
-                if !isZenModeEnabled && newValue != .detailOnly {
-                    restoredColumnVisibility = newValue
-                }
-            }
-            .onChange(of: isZenModeEnabled) { enabled in
-                applyZenPresentation(enabled && canUseZenMode)
-            }
-            .onChange(of: canUseZenMode) { available in
-                if !available && isZenModeEnabled {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        setZenMode(false)
-                    }
-                }
-            }
     }
 
-    /// AppKit hosts both panes and owns the window toolbar.
+    /// AppKit hosts both panes inside an NSSplitViewController with no NSToolbar.
     private var macShellContent: some View {
         withSplitLifecycle(
             MacShellSplitHost(
-                isSidebarCollapsed: columnVisibility == .detailOnly,
+                isSidebarCollapsed: windowChrome.isSidebarCollapsed,
                 sidebarContentIdentity: macSidebarContentIdentity,
                 detailContentIdentity: macDetailContentIdentity,
-                onToggleSidebar: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        setSidebarVisible(!isSidebarVisible)
+                windowChrome: windowChrome,
+                onToggleSidebar: toggleSidebar,
+                onSidebarCollapsedDidChange: { collapsed in
+                    if windowChrome.isSidebarCollapsed != collapsed {
+                        windowChrome.isSidebarCollapsed = collapsed
                     }
                 },
                 sidebar: {
@@ -309,6 +251,8 @@ struct ContentView: View {
                             tabManager: tabManager,
                             fileTabs: fileTabs,
                             fileBrowser: fileBrowser,
+                            statsTabs: statsTabs,
+                            statsRuntimeStore: statsDependencies.runtimeStore,
                             terminalNavigation: terminalNavigation,
                             serverWakeCoordinator: serverWakeCoordinator,
                             serverFormDependencies: serverFormDependencies,
@@ -342,6 +286,7 @@ struct ContentView: View {
             .environmentObject(storeManager)
             .environmentObject(viewTabConfigurationManager)
             .environmentObject(commandBridge)
+            .environmentObject(windowChrome)
             .environment(\.locale, locale)
             .environment(\.privacyModeEnabled, privacyModeEnabled)
             .installLiveServerIconArtwork()
@@ -352,17 +297,15 @@ struct ContentView: View {
             .onChange(of: engagementTracker.reviewRequestToken) { _ in
                 requestReview()
             }
-            .focusedSceneValue(\.toggleZenMode, zenToggleAction)
-            .focusedSceneValue(\.isZenModeEnabled, canUseZenMode ? effectiveZenModeEnabled : nil)
+            .focusedSceneValue(\.toggleSidebar, toggleSidebar)
+            .focusedSceneValue(\.isSidebarVisible, isSidebarVisible)
             .focusedSceneValue(\.serverViewTabActions, commandBridge.serverViewTabActions)
             .focusedSceneValue(\.terminalSplitActions, commandBridge.splitActions)
             .focusedSceneValue(\.activeServerId, commandBridge.activeServerId)
             .focusedSceneValue(\.activePaneId, commandBridge.activePaneId)
             .focusedSceneValue(\.openLocalSSHDiscovery, commandBridge.openLocalDiscovery)
             .background(
-                MainWindowChromeBridge(
-                    windowTitle: zenWindowTitle
-                )
+                MainWindowChromeBridge(windowChrome: windowChrome)
                     .frame(width: 0, height: 0)
             )
             .frame(minWidth: 800, minHeight: 500)
@@ -376,17 +319,58 @@ struct ContentView: View {
     }
 }
 
+private struct MacEmptyDetailShell<Content: View>: View {
+    let title: String?
+    @ViewBuilder let content: () -> Content
+
+    @EnvironmentObject private var windowChrome: MacWindowChromeState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .leading) {
+                MacWindowDragArea()
+
+                if let title, !title.isEmpty {
+                    Text(title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                }
+            }
+            .padding(
+                .leading,
+                windowChrome.isSidebarCollapsed
+                    ? windowChrome.metrics.collapsedDetailLeadingInset
+                    : 12
+            )
+            .padding(.trailing, 10)
+            .frame(maxWidth: .infinity)
+            .frame(height: windowChrome.metrics.headerHeight)
+
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .top)
+    }
+}
+
 struct MainWindowChromeBridge: NSViewRepresentable {
-    let windowTitle: String
+    let windowChrome: MacWindowChromeState
 
     func makeNSView(context: Context) -> NSView {
-        WindowObserverView()
+        WindowObserverView(windowChrome: windowChrome)
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         guard let view = nsView as? WindowObserverView else { return }
-        view.windowTitle = windowTitle
+        view.windowChrome = windowChrome
         view.applyIfPossible()
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: ()) {
+        (nsView as? WindowObserverView)?.removeObservers()
     }
 
     static func bringMainWindowForward(in windows: [NSWindow]) -> Bool {
@@ -401,31 +385,52 @@ struct MainWindowChromeBridge: NSViewRepresentable {
         return view is WindowObserverView || view.subviews.contains { containsMarker($0) }
     }
 
-    private static func configure(_ window: NSWindow, title: String) {
-        if window.title != title {
-            window.title = title
+    private static let compactTitlebarToolbarIdentifier = NSToolbar.Identifier("vvterm.compact.titlebar")
+
+    static func configure(_ window: NSWindow) {
+        // An empty unifiedCompact toolbar gives AppKit's native compact titlebar
+        // height (~40pt) and permanently centered traffic lights that never snap
+        // back across sidebar toggles or window resizes, with zero toolbar items.
+        if window.toolbar?.identifier != compactTitlebarToolbarIdentifier {
+            let toolbar = NSToolbar(identifier: compactTitlebarToolbarIdentifier)
+            toolbar.displayMode = .iconOnly
+            toolbar.allowsUserCustomization = false
+            window.toolbar = toolbar
         }
+        window.toolbarStyle = .unifiedCompact
+        if !window.title.isEmpty {
+            window.title = ""
+        }
+        window.subtitle = ""
         window.backgroundColor = .windowBackgroundColor
-        window.titleVisibility = title.isEmpty ? .hidden : .visible
-        if title.isEmpty {
-            window.subtitle = ""
-        }
+        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         // Keep the content area interactive. Enabling background dragging here
         // causes terminal clicks and drag-to-select gestures to start moving the window.
         window.isMovableByWindowBackground = false
         window.styleMask.insert(.fullSizeContentView)
-        window.toolbarStyle = .unified
-        window.toolbar?.showsBaselineSeparator = false
     }
 
     final class WindowObserverView: NSView {
-        var windowTitle = ""
+        var windowChrome: MacWindowChromeState
+        private var observers: [NSObjectProtocol] = []
+
+        init(windowChrome: MacWindowChromeState) {
+            self.windowChrome = windowChrome
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
 
         override var intrinsicContentSize: NSSize { .zero }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            installObservers()
             applyIfPossible()
         }
 
@@ -436,10 +441,41 @@ struct MainWindowChromeBridge: NSViewRepresentable {
 
         func applyIfPossible() {
             guard let window else { return }
-            MainWindowChromeBridge.configure(
-                window,
-                title: windowTitle
-            )
+            MainWindowChromeBridge.configure(window)
+            Task { @MainActor [weak self, weak window] in
+                guard let self, let window else { return }
+                self.windowChrome.update(from: window)
+            }
+        }
+
+        func removeObservers() {
+            let center = NotificationCenter.default
+            observers.forEach(center.removeObserver)
+            observers.removeAll()
+        }
+
+        private func installObservers() {
+            removeObservers()
+            guard let window else { return }
+
+            let center = NotificationCenter.default
+            observers = [
+                NSWindow.didResizeNotification,
+                NSWindow.didEndLiveResizeNotification,
+                NSWindow.didEnterFullScreenNotification,
+                NSWindow.didExitFullScreenNotification,
+                NSWindow.didBecomeKeyNotification
+            ].map { name in
+                center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        self?.applyIfPossible()
+                    }
+                }
+            }
+        }
+
+        isolated deinit {
+            removeObservers()
         }
     }
 }

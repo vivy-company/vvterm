@@ -197,6 +197,7 @@ nonisolated enum TerminalDefaults {
     static let keepScreenAwakeKey = "terminalKeepScreenAwake"
     static let optionAsAltModeKey = "terminalOptionAsAltMode"
     static let preserveTerminalSizeForKeyboardKey = "terminalPreserveSizeForKeyboard"
+    static let focusPaneOnHoverKey = "terminalFocusPaneOnHover"
     nonisolated static let legacyDefaultFontName = "JetBrainsMono Nerd Font"
     nonisolated static let bundledFontFamilyNames = [
         legacyDefaultFontName,
@@ -220,6 +221,7 @@ nonisolated enum TerminalDefaults {
     nonisolated static let defaultCursorStyle: TerminalCursorStyle = .block
     nonisolated static let defaultCursorBlink = true
     nonisolated static let defaultKeepScreenAwake = true
+    nonisolated static let defaultFocusPaneOnHover = false
     #if os(macOS)
     nonisolated static let defaultPrimaryFontName = "Menlo"
     #endif

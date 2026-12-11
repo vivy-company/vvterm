@@ -29,6 +29,10 @@ struct TerminalTabView: View {
     @ObservedObject var voiceSettingsStore: VoiceSettingsStore
     @ObservedObject var audioService: AudioService
     @ObservedObject var voiceRecordingOperation: VoiceRecordingOperationCoordinator
+    #if os(macOS)
+    var macClosingPaneId: UUID? = nil
+    var macPaneChromeActions: MacTerminalPaneChromeActions? = nil
+    #endif
 
     @State private var layoutVersion: Int = 0
     @State private var showingCloseConfirmation = false
@@ -100,13 +104,31 @@ struct TerminalTabView: View {
         withTerminalKeyboardAvoidance(ZStack {
             // Refresh when terminals register/unregister so overlays can update immediately.
             let _ = tabManager.terminalSurfaceStore.latestChange
-            if isSplitZoomed, tab.hasSplits {
-                renderPane(tab.focusedPaneId)
-            } else if let layout = tab.layout {
-                renderNode(layout)
-            } else {
-                renderPane(tab.rootPaneId)
+            #if os(macOS)
+            MacTerminalSplitTileCanvas(
+                layout: tab.layout,
+                rootPaneId: tab.rootPaneId,
+                focusedPaneId: tab.focusedPaneId,
+                isSplitZoomed: isSplitZoomed,
+                closingPaneId: macClosingPaneId,
+                dividerColor: dividerColor,
+                onFocusPane: { focusPane($0) },
+                onUpdateRatio: { node, ratio in
+                    updateRatio(node: node, newRatio: ratio)
+                },
+                onEqualize: { equalizeLayout() }
+            ) { paneId, position in
+                macPaneView(paneId: paneId, position: position)
             }
+            #else
+            if isSplitZoomed, tab.hasSplits {
+                renderPane(tab.focusedPaneId, hasSplits: false, isTopLeft: true, isTopEdge: true)
+            } else if let layout = tab.layout {
+                renderNode(layout, isTopLeft: true, isTopEdge: true)
+            } else {
+                renderPane(tab.rootPaneId, hasSplits: false, isTopLeft: true, isTopEdge: true)
+            }
+            #endif
 
             if shouldShowVoiceOverlay {
                 platformVoiceOverlay
@@ -169,12 +191,65 @@ struct TerminalTabView: View {
         showingCloseConfirmation = true
     }
 
+    #if os(macOS)
+    private func macPaneView(
+        paneId: UUID,
+        position: MacTerminalPaneChromePosition
+    ) -> some View {
+        TerminalPaneView(
+            paneId: paneId,
+            server: server,
+            tabManager: tabManager,
+            securityActions: securityActions,
+            isFocused: tab.focusedPaneId == paneId,
+            isTabSelected: isSelected,
+            onFocus: { focusPane(paneId) },
+            onProcessExit: { handlePaneExit(paneId: paneId) },
+            terminalContextMenuActions: terminalContextMenuActions(for: paneId),
+            onPaneKeyboardShortcut: handleSplitCommand,
+            appearance: appearance,
+            showsVoiceButton: TerminalVoiceButtonVisibilityPolicy.isVisible(
+                settingEnabled: voiceSettingsStore.settings.terminalVoiceButtonEnabled,
+                tabSelected: isSelected,
+                paneFocused: tab.focusedPaneId == paneId,
+                recording: showingVoiceRecording
+            ),
+            onVoiceTrigger: { toggleVoiceRecording(style: $0) },
+            composerVoice: voiceSettingsStore.settings.terminalVoiceButtonEnabled ? TerminalComposerVoiceInput(
+                phase: tab.focusedPaneId == paneId ? voiceRecordingOperation.phase : .idle,
+                audioLevel: audioService.audioLevel,
+                duration: audioService.recordingDuration,
+                toggle: { toggleVoiceRecording(style: .panel) },
+                cancel: cancelVoiceRecording
+            ) : nil,
+            macChromePosition: position,
+            macFallbackTitle: tab.title,
+            macIsSplitZoomed: isSplitZoomed,
+            macCanSplitRight: tabManager.canPerformSplitCommand(.splitRight, in: tab),
+            macCanSplitDown: tabManager.canPerformSplitCommand(.splitDown, in: tab),
+            macCanToggleZoom: tabManager.canPerformSplitCommand(.toggleZoom, in: tab),
+            macCanClosePane: tabManager.canPerformSplitCommand(.closeFocusedPane, in: tab),
+            macChromeActions: macPaneChromeActions
+        )
+    }
+    #endif
+
+    #if os(iOS)
     // MARK: - Render Split Tree
 
-    private func renderNode(_ node: TerminalSplitNode) -> AnyView {
+    private func renderNode(
+        _ node: TerminalSplitNode,
+        isTopLeft: Bool = true,
+        isTopEdge: Bool = true
+    ) -> AnyView {
         switch node {
         case .leaf(let paneId):
-            return renderPane(paneId)
+            return renderPane(
+                paneId,
+                hasSplits: tab.hasSplits,
+                isTopLeft: isTopLeft,
+                isTopEdge: isTopEdge
+            )
 
         case .split(let split):
             let currentNode = node
@@ -184,22 +259,43 @@ struct TerminalTabView: View {
                     updateRatio(node: currentNode, newRatio: Double(newRatio))
                 }
             )
+            let firstTopLeft = isTopLeft
+            let firstTopEdge = isTopEdge
+            let secondTopLeft = false
+            let secondTopEdge = split.direction == .horizontal ? isTopEdge : false
 
             return AnyView(
                 SplitView(
                     split.direction == .horizontal ? .horizontal : .vertical,
                     ratioBinding,
                     dividerColor: dividerColor,
-                    left: { renderNode(split.left) },
-                    right: { renderNode(split.right) },
+                    left: {
+                        renderNode(
+                            split.left,
+                            isTopLeft: firstTopLeft,
+                            isTopEdge: firstTopEdge
+                        )
+                    },
+                    right: {
+                        renderNode(
+                            split.right,
+                            isTopLeft: secondTopLeft,
+                            isTopEdge: secondTopEdge
+                        )
+                    },
                     onEqualize: { equalizeLayout() }
                 )
             )
         }
     }
 
-    private func renderPane(_ paneId: UUID) -> AnyView {
-        AnyView(
+    private func renderPane(
+        _ paneId: UUID,
+        hasSplits: Bool = false,
+        isTopLeft: Bool = true,
+        isTopEdge: Bool = true
+    ) -> AnyView {
+        return AnyView(
             TerminalPaneView(
                 paneId: paneId,
                 server: server,
@@ -230,6 +326,7 @@ struct TerminalTabView: View {
             .id("\(paneId)-\(layoutVersion)")
         )
     }
+    #endif
 
     // MARK: - Actions
 
@@ -293,7 +390,9 @@ struct TerminalTabView: View {
             )
         }
         guard newPaneId != nil else { return }
+        #if os(iOS)
         layoutVersion += 1
+        #endif
     }
 
     private func terminalContextMenuActions(for paneId: UUID) -> TerminalContextMenuActions {
@@ -313,6 +412,12 @@ struct TerminalTabView: View {
     }
 
     func closeCurrentPane() {
+        #if os(macOS)
+        if let onAnimatedClose = macPaneChromeActions?.onAnimatedClosePane {
+            onAnimatedClose(tab, tab.focusedPaneId)
+            return
+        }
+        #endif
         tabManager.closePane(tab: tab, paneId: tab.focusedPaneId)
     }
 
@@ -323,9 +428,11 @@ struct TerminalTabView: View {
             hasProAccess: storeManager.allowsProFeatures
         ) {
         case .performed:
+            #if os(iOS)
             if command.createsPane {
                 layoutVersion += 1
             }
+            #endif
         case .requiresUpgrade:
             showingSplitPaneUpgradeAlert = true
         case .requiresCloseConfirmation:
@@ -570,6 +677,16 @@ struct TerminalPaneView: View {
     let showsVoiceButton: Bool
     let onVoiceTrigger: (TerminalVoicePresentationState.RecordingStyle) -> Void
     let composerVoice: TerminalComposerVoiceInput?
+    #if os(macOS)
+    let macChromePosition: MacTerminalPaneChromePosition
+    let macFallbackTitle: String
+    let macIsSplitZoomed: Bool
+    let macCanSplitRight: Bool
+    let macCanSplitDown: Bool
+    let macCanToggleZoom: Bool
+    let macCanClosePane: Bool
+    let macChromeActions: MacTerminalPaneChromeActions?
+    #endif
 
     @EnvironmentObject var ghosttyApp: GhosttyRuntime
     @EnvironmentObject private var appLockManager: AppLockManager
@@ -591,6 +708,69 @@ struct TerminalPaneView: View {
 
     @AppStorage(TerminalDefaults.sshAutoReconnectKey) private var autoReconnectEnabled = true
 
+    #if os(macOS)
+    init(
+        paneId: UUID,
+        server: Server,
+        tabManager: TerminalTabManager,
+        securityActions: TerminalSecurityActions,
+        isFocused: Bool,
+        isTabSelected: Bool,
+        onFocus: @escaping () -> Void,
+        onProcessExit: @escaping () -> Void,
+        terminalContextMenuActions: TerminalContextMenuActions,
+        onPaneKeyboardShortcut: @escaping (TerminalSplitCommand) -> Void,
+        appearance: TerminalAppearanceSnapshot,
+        showsVoiceButton: Bool,
+        onVoiceTrigger: @escaping (TerminalVoicePresentationState.RecordingStyle) -> Void,
+        composerVoice: TerminalComposerVoiceInput? = nil,
+        macChromePosition: MacTerminalPaneChromePosition = .root(hasSplits: false),
+        macFallbackTitle: String = "",
+        macIsSplitZoomed: Bool = false,
+        macCanSplitRight: Bool = false,
+        macCanSplitDown: Bool = false,
+        macCanToggleZoom: Bool = false,
+        macCanClosePane: Bool = false,
+        macChromeActions: MacTerminalPaneChromeActions? = nil
+    ) {
+        self.paneId = paneId
+        self.server = server
+        self.tabManager = tabManager
+        _panePresentation = StateObject(
+            wrappedValue: TerminalPanePresentationProjection(
+                paneId: paneId,
+                sessionState: tabManager.sessionState
+            )
+        )
+        _reconnectCoordinator = ObservedObject(wrappedValue: tabManager.reconnectCoordinator)
+        _remoteSessionCoordinator = ObservedObject(wrappedValue: tabManager.remoteSessionCoordinator)
+        self.securityActions = securityActions
+        self.isFocused = isFocused
+        self.isTabSelected = isTabSelected
+        self.onFocus = onFocus
+        self.onProcessExit = onProcessExit
+        self.terminalContextMenuActions = terminalContextMenuActions
+        self.onPaneKeyboardShortcut = onPaneKeyboardShortcut
+        self.appearance = appearance
+        self.showsVoiceButton = showsVoiceButton
+        self.onVoiceTrigger = onVoiceTrigger
+        self.composerVoice = composerVoice
+        self.macChromePosition = macChromePosition
+        self.macFallbackTitle = macFallbackTitle
+        self.macIsSplitZoomed = macIsSplitZoomed
+        self.macCanSplitRight = macCanSplitRight
+        self.macCanSplitDown = macCanSplitDown
+        self.macCanToggleZoom = macCanToggleZoom
+        self.macCanClosePane = macCanClosePane
+        self.macChromeActions = macChromeActions
+        _richPasteUI = ObservedObject(
+            wrappedValue: tabManager.richPasteRuntimeStore.runtime(
+                for: paneId,
+                tabManager: tabManager
+            ).uiModel
+        )
+    }
+    #else
     init(
         paneId: UUID,
         server: Server,
@@ -636,6 +816,7 @@ struct TerminalPaneView: View {
             ).uiModel
         )
     }
+    #endif
 
     private var paneState: TerminalPanePresentationState? {
         panePresentation.state
@@ -886,18 +1067,52 @@ struct TerminalPaneView: View {
     }
 
     var body: some View {
-        NoticeHost(
-            topBanner: topBannerNotice,
-            bottomOperation: bottomOperationNotice,
-            bannerSurfaceStyle: noticeSurfaceStyle,
-            operationSurfaceStyle: noticeSurfaceStyle
-        ) {
-            ZStack {
-                Color.fromHex(appearance.activeTheme.palette.backgroundHex)
+        let terminalBackground = Color.fromHex(appearance.activeTheme.palette.backgroundHex)
+        let terminalForeground = Color.fromHex(appearance.activeTheme.palette.foregroundHex)
+        #if os(macOS)
+        let isInactiveSplitPane = macChromePosition.hasSplits && !isFocused
+        #endif
 
-                if ghosttyApp.readiness == .ready, let credentials = credentials {
-                    terminalSurface(credentials: credentials)
+        VStack(spacing: 0) {
+            #if os(macOS)
+            MacTerminalPaneHeaderBar(
+                paneId: paneId,
+                server: server,
+                fallbackTitle: macFallbackTitle,
+                position: macChromePosition,
+                isFocused: isFocused,
+                isSplitZoomed: macIsSplitZoomed,
+                connectionState: connectionState,
+                backgroundColor: terminalBackground,
+                foregroundColor: terminalForeground,
+                titleStore: tabManager.titleStore,
+                canSplitRight: macCanSplitRight,
+                canSplitDown: macCanSplitDown,
+                canToggleZoom: macCanToggleZoom,
+                canClosePane: macCanClosePane,
+                chromeActions: macChromeActions,
+                onFocus: onFocus,
+                onSplitCommand: { command in
+                    if !isFocused {
+                        onFocus()
+                    }
+                    onPaneKeyboardShortcut(command)
                 }
+            )
+            #endif
+
+            NoticeHost(
+                topBanner: topBannerNotice,
+                bottomOperation: bottomOperationNotice,
+                bannerSurfaceStyle: noticeSurfaceStyle,
+                operationSurfaceStyle: noticeSurfaceStyle
+            ) {
+                ZStack {
+                    terminalBackground
+
+                    if ghosttyApp.readiness == .ready, let credentials = credentials {
+                        terminalSurface(credentials: credentials)
+                    }
 
                 TerminalConnectionStatusView(
                     presentation: connectionStatusPresentation,
@@ -914,12 +1129,23 @@ struct TerminalPaneView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .transition(.opacity)
                 }
+
+                #if os(macOS)
+                if isInactiveSplitPane {
+                    terminalBackground
+                        .opacity(0.38)
+                        .allowsHitTesting(false)
+                }
+                #endif
             }
         }
         .overlay(alignment: .top) {
             TerminalProgressOverlay(store: tabManager.presentationState.progress, paneId: paneId)
         }
+        #if os(iOS)
         .opacity(isFocused ? 1.0 : 0.7)
+        #endif
+        }
         .clipped()
         .task {
             ghosttyApp.startIfNeeded(appearance: appearance)

@@ -1,0 +1,151 @@
+#if os(macOS)
+import Foundation
+import Testing
+@testable import VVTerm
+
+@MainActor
+struct MacSessionListStatsTabTests {
+    @Test
+    func statsTabAppearsInSidebarEntriesSelectsClosesAndReconcilesView() throws {
+        let manager = TerminalTestComposition.makeManager()
+        let suite = "mac-sessions-stats-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let fileTabs = RemoteFileTabManager(defaults: defaults)
+        let fileBrowser = RemoteFileBrowserStore(defaults: defaults)
+        let statsTabs = StatsTabManager(defaults: defaults)
+        let actions = SessionListActions(
+            tabManager: manager,
+            fileTabs: fileTabs,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabs
+        )
+
+        let server = Server(workspaceId: UUID(), name: "Prod", host: "prod.example", username: "root")
+        let terminalTab = TerminalTab(serverId: server.id, title: server.name, createdAt: Date(timeIntervalSince1970: 10))
+        manager.sessionState.install(
+            terminalTab,
+            paneState: TerminalPaneState(paneId: terminalTab.rootPaneId, tabId: terminalTab.id, serverId: server.id),
+            select: true
+        )
+        let fileTab = try #require(fileTabs.openTab(for: server, seedPath: "/srv", hasProAccess: true))
+        let statsTab = statsTabs.openTab(for: server.id)
+
+        let entries = SessionListEntry.entries(
+            server: server,
+            tabManager: manager,
+            fileTabs: fileTabs,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabs
+        )
+        #expect(entries.map(\.id.view) == [.terminal, .files, .stats])
+        #expect(entries[2].id == .stats(serverID: server.id, tabID: statsTab.id))
+        #expect(entries[2].title == String(localized: "Activity Monitor"))
+
+        #expect(actions.select(.stats(serverID: server.id, tabID: statsTab.id)))
+        #expect(manager.connectionViewSelections.selection(for: server.id) == .stats)
+
+        // Closing the active Stats tab falls back to the open Terminal tab.
+        actions.close(.stats(serverID: server.id, tabID: statsTab.id))
+        #expect(!statsTabs.hasOpenTab(for: server.id))
+        #expect(manager.connectionViewSelections.selection(for: server.id) == .terminal)
+        #expect(!actions.select(.stats(serverID: server.id, tabID: statsTab.id)))
+
+        // Closing the last Terminal tab while selected falls back to the open Files tab.
+        actions.close(.terminal(serverID: server.id, tabID: terminalTab.id))
+        #expect(manager.sessionState.tabs(for: server.id).isEmpty)
+        #expect(manager.connectionViewSelections.selection(for: server.id) == .files)
+        #expect(fileTabs.tabs(for: server.id).map(\.id) == [fileTab.id])
+
+        // Re-opening Stats and disconnecting clears everything.
+        _ = statsTabs.openTab(for: server.id)
+        actions.disconnect(serverID: server.id)
+        #expect(fileTabs.tabs(for: server.id).isEmpty)
+        #expect(!statsTabs.hasOpenTab(for: server.id))
+        #expect(manager.sessionState.tabs(for: server.id).isEmpty)
+    }
+
+    @Test
+    func sessionTabOrderPersistsDragReorderPerServer() throws {
+        let serverA = UUID()
+        let serverB = UUID()
+        let tab1 = UUID()
+        let tab2 = UUID()
+        let tab3 = UUID()
+
+        let entriesA = [
+            SessionListEntry(
+                id: .terminal(serverID: serverA, tabID: tab1),
+                title: "Term 1",
+                createdAt: Date(timeIntervalSince1970: 1),
+                panes: [],
+                fileStatus: nil,
+                path: nil
+            ),
+            SessionListEntry(
+                id: .files(serverID: serverA, tabID: tab2),
+                title: "/srv",
+                createdAt: Date(timeIntervalSince1970: 2),
+                panes: [],
+                fileStatus: .ready,
+                path: "/srv"
+            ),
+            SessionListEntry(
+                id: .stats(serverID: serverA, tabID: tab3),
+                title: "Stats",
+                createdAt: Date(timeIntervalSince1970: 3),
+                panes: [],
+                fileStatus: .ready,
+                path: nil
+            )
+        ]
+
+        var order = SessionTabOrder()
+        #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab2, tab3])
+
+        let moved = order.move(tab3, to: tab1, in: entriesA, for: serverA)
+        #expect(moved)
+        #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab3, tab1, tab2])
+
+        // Moving via native reorderContainer(before: / end) works for Activity Monitor too.
+        let movedToEnd = order.move(
+            [.stats(serverID: serverA, tabID: tab3)],
+            before: nil,
+            in: entriesA,
+            for: serverA
+        )
+        #expect(movedToEnd)
+        #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab2, tab3])
+
+        let movedBeforeSecond = order.move(
+            [.stats(serverID: serverA, tabID: tab3)],
+            before: .files(serverID: serverA, tabID: tab2),
+            in: entriesA,
+            for: serverA
+        )
+        #expect(movedBeforeSecond)
+        #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab3, tab2])
+
+        // Moving onto itself is a no-op.
+        let movedSame = order.move(tab3, to: tab3, in: entriesA, for: serverA)
+        #expect(!movedSame)
+
+        // Round-trip through RawRepresentable (AppStorage persistence).
+        let restored = SessionTabOrder(rawValue: order.rawValue)
+        #expect(restored == order)
+        #expect(restored.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab3, tab2])
+
+        // Other servers stay unaffected.
+        let otherEntry = SessionListEntry(
+            id: .terminal(serverID: serverB, tabID: UUID()),
+            title: "Other",
+            createdAt: Date(timeIntervalSince1970: 1),
+            panes: [],
+            fileStatus: nil,
+            path: nil
+        )
+        #expect(restored.ordered([otherEntry], for: serverB).map(\.id.tabID) == [otherEntry.id.tabID])
+    }
+}
+#endif

@@ -52,6 +52,9 @@ class TerminalScrollView: NSView, NSUserInterfaceValidations {
         // Always use the overlay style. See mouseMoved for how we make
         // it usable without a scroll wheel or gestures.
         scrollView.scrollerStyle = .overlay
+        // Keep the terminal surface flush below the compact header bar with no
+        // automatic titlebar content inset or macOS scroll-edge blur pocket.
+        scrollView.automaticallyAdjustsContentInsets = false
         // hide default background to show blur effect properly
         scrollView.drawsBackground = false
         // don't let the content view clip its subviews

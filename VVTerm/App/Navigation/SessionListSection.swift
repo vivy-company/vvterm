@@ -5,6 +5,10 @@ struct SessionListSection<ServerMenu: View>: View {
     let tabManager: TerminalTabManager
     @ObservedObject var fileTabs: RemoteFileTabManager
     @ObservedObject var fileBrowser: RemoteFileBrowserStore
+    #if os(macOS)
+    @ObservedObject var statsTabs: StatsTabManager
+    let statsRuntimeStore: ServerStatsRuntimeStore
+    #endif
     let selectedServerID: UUID?
     let onOpen: (Server) -> Void
     let onConnect: ((Server) -> Void)?
@@ -18,11 +22,27 @@ struct SessionListSection<ServerMenu: View>: View {
     @State private var collapsed: Set<UUID> = []
     @EnvironmentObject private var serverManager: ServerManager
     @AppStorage("serverGroupOrder") private var groupOrder = ServerGroupOrder()
+    #if os(macOS)
+    @AppStorage(SessionTabOrder.defaultsKey) private var tabOrder = SessionTabOrder()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var activeTabDrag: ActiveTabDrag?
+
+    private struct ActiveTabDrag: Equatable {
+        let serverID: UUID
+        let tabID: UUID
+        let grabOffsetInRow: CGFloat
+        var visualOffsetY: CGFloat
+    }
+    #endif
     @State private var request: TabRequest?
 
     private enum TabRequest: Equatable {
         case select(SessionDestination)
-        case create(UUID)
+        case createTerminal(UUID)
+        #if os(macOS)
+        case createFiles(UUID)
+        case openStats(UUID)
+        #endif
     }
 
     @State private var presentation: Presentation?
@@ -35,6 +55,7 @@ struct SessionListSection<ServerMenu: View>: View {
         case details(SessionListEntry)
         case removal(Removal)
         case tabLimit
+        case fileTabLimit
 
         var details: SessionListEntry? {
             guard case .details(let entry) = self else { return nil }
@@ -52,6 +73,31 @@ struct SessionListSection<ServerMenu: View>: View {
         case server(UUID)
     }
 
+    #if os(macOS)
+    init(servers: [Server], tabManager: TerminalTabManager,
+         fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore,
+         statsTabs: StatsTabManager, statsRuntimeStore: ServerStatsRuntimeStore,
+         selectedServerID: UUID? = nil,
+         onConnect: ((Server) -> Void)? = nil,
+         unlockedServerIDs: Set<UUID>? = nil,
+         @ViewBuilder serverMenu: @escaping (Server) -> ServerMenu = { _ in EmptyView() },
+         onOpen: @escaping (Server) -> Void) {
+        self.servers = servers
+        self.tabManager = tabManager
+        self.fileTabs = fileTabs
+        self.fileBrowser = fileBrowser
+        self.statsTabs = statsTabs
+        self.statsRuntimeStore = statsRuntimeStore
+        self.selectedServerID = selectedServerID
+        self.onOpen = onOpen
+        self.onConnect = onConnect
+        self.unlockedServerIDs = unlockedServerIDs
+        self.serverMenu = serverMenu
+        _sessionState = ObservedObject(wrappedValue: tabManager.sessionState)
+        _titles = ObservedObject(wrappedValue: tabManager.titleStore)
+        _viewSelections = ObservedObject(wrappedValue: tabManager.connectionViewSelections)
+    }
+    #else
     init(servers: [Server], tabManager: TerminalTabManager,
          fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore,
          selectedServerID: UUID? = nil,
@@ -72,9 +118,20 @@ struct SessionListSection<ServerMenu: View>: View {
         _titles = ObservedObject(wrappedValue: tabManager.titleStore)
         _viewSelections = ObservedObject(wrappedValue: tabManager.connectionViewSelections)
     }
+    #endif
 
     private var actions: SessionListActions {
+        #if os(macOS)
+        SessionListActions(
+            tabManager: tabManager,
+            fileTabs: fileTabs,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabs,
+            statsRuntimeStore: statsRuntimeStore
+        )
+        #else
         SessionListActions(tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser)
+        #endif
     }
 
     private func isLocked(_ server: Server) -> Bool {
@@ -92,9 +149,21 @@ struct SessionListSection<ServerMenu: View>: View {
     }
 
     private func entries(for server: Server) -> [SessionListEntry] {
-        isLocked(server) ? [] : SessionListEntry.entries(
+        guard !isLocked(server) else { return [] }
+        #if os(macOS)
+        let raw = SessionListEntry.entries(
+            server: server,
+            tabManager: tabManager,
+            fileTabs: fileTabs,
+            fileBrowser: fileBrowser,
+            statsTabs: statsTabs
+        )
+        return tabOrder.ordered(raw, for: server.id)
+        #else
+        return SessionListEntry.entries(
             server: server, tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser
         )
+        #endif
     }
 
     private func expansion(for server: Server) -> Binding<Bool> {
@@ -193,7 +262,7 @@ struct SessionListSection<ServerMenu: View>: View {
                       !isLocked(server), await appLock.ensureServerUnlocked(server), !Task.isCancelled,
                       actions.select(destination) else { return }
                 onOpen(server)
-            case .create(let id):
+            case .createTerminal(let id):
                 guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
                 guard canConnect(to: server) else { presentation = .tabLimit; return }
                 // openTab checks the server lock before creating a tab.
@@ -203,11 +272,51 @@ struct SessionListSection<ServerMenu: View>: View {
                 collapsed.remove(id)
                 #endif
                 onOpen(server)
+            #if os(macOS)
+            case .createFiles(let id):
+                guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
+                guard canOpenAnotherSurface(on: server) else { presentation = .tabLimit; return }
+                guard fileTabs.canOpenNewTab(for: server.id, hasProAccess: storeManager.allowsProFeatures) else {
+                    presentation = .fileTabLimit
+                    return
+                }
+                guard await appLock.ensureServerUnlocked(server), !Task.isCancelled else { return }
+                let seedPath = sessionState.selectedTab(for: server.id).flatMap {
+                    sessionState.paneState(for: $0.focusedPaneId)?.workingDirectory
+                }
+                guard let fileTab = fileTabs.openTab(
+                    for: server,
+                    seedPath: seedPath,
+                    hasProAccess: storeManager.allowsProFeatures
+                ) else {
+                    presentation = .fileTabLimit
+                    return
+                }
+                fileBrowser.prepareNewTab(fileTab, duplicating: nil)
+                guard actions.select(.files(serverID: id, tabID: fileTab.id)) else { return }
+                collapsed.remove(id)
+                onOpen(server)
+            case .openStats(let id):
+                guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
+                guard statsTabs.hasOpenTab(for: id) || canOpenAnotherSurface(on: server) else {
+                    presentation = .tabLimit
+                    return
+                }
+                guard await appLock.ensureServerUnlocked(server), !Task.isCancelled else { return }
+                let statsTab = statsTabs.openTab(for: id)
+                guard actions.select(.stats(serverID: id, tabID: statsTab.id)) else { return }
+                collapsed.remove(id)
+                onOpen(server)
+            #endif
             }
         }
         .limitReachedAlert(.tabs, isPresented: Binding(
             get: { if case .tabLimit = presentation { true } else { false } },
             set: { if !$0, case .tabLimit = presentation { presentation = nil } }
+        ))
+        .limitReachedAlert(.fileTabs, isPresented: Binding(
+            get: { if case .fileTabLimit = presentation { true } else { false } },
+            set: { if !$0, case .fileTabLimit = presentation { presentation = nil } }
         ))
         .sheet(item: Binding(
             get: { presentation?.details },
@@ -225,7 +334,12 @@ struct SessionListSection<ServerMenu: View>: View {
         } message: { removal in
             switch removal {
             case .tab: Text("This closes only this tab. Other tabs remain open.")
-            case .server: Text("All terminal and file tabs for this server will be closed.")
+            case .server:
+                #if os(macOS)
+                Text("All open tabs for this server will be closed.")
+                #else
+                Text("All terminal and file tabs for this server will be closed.")
+                #endif
             }
         }
     }
@@ -267,11 +381,23 @@ struct SessionListSection<ServerMenu: View>: View {
         #else
         if onConnect != nil {
             VStack(alignment: .leading, spacing: 0) {
-                ServerGroupHeading(server: server, expanded: expanded,
-                                   addTab: entries.isEmpty ? nil : { request = .create(server.id) }) {
-                    serverMenu(server)
-                    if !entries.isEmpty { disconnectButton(server) }
-                }
+                ServerGroupHeading(
+                    server: server,
+                    expanded: expanded,
+                    showsTabButtons: !isLocked(server),
+                    hasStatsTab: statsTabs.hasOpenTab(for: server.id),
+                    onOpenStats: { request = .openStats(server.id) },
+                    onNewFiles: { request = .createFiles(server.id) },
+                    onNewTerminal: { request = .createTerminal(server.id) },
+                    options: {
+                        if !isLocked(server) {
+                            newTabMenuItems(for: server)
+                            Divider()
+                        }
+                        serverMenu(server)
+                        if !entries.isEmpty { disconnectButton(server) }
+                    }
+                )
                 ServerGroupDisclosureLayout(progress: expanded.wrappedValue ? 1 : 0) {
                     VStack(alignment: .leading, spacing: 2) {
                         groupRows(server: server, entries: entries)
@@ -286,14 +412,52 @@ struct SessionListSection<ServerMenu: View>: View {
             .padding(.vertical, 4)
             .contentShape(Rectangle())
             .contentShape(.dragPreview, Rectangle())
+            .contextMenu {
+                if !isLocked(server) {
+                    newTabMenuItems(for: server)
+                    Divider()
+                }
+                serverMenu(server)
+                if !entries.isEmpty { disconnectButton(server) }
+            }
         }
         #endif
     }
 
     @ViewBuilder
     private func groupRows(server: Server, entries: [SessionListEntry]) -> some View {
-        ForEach(entries) { sessionRow($0) }
+        #if os(macOS)
+        let coordinateSpace = "vvterm.tabGroup.\(server.id.uuidString)"
+        VStack(alignment: .leading, spacing: SessionTabLiveReorderPolicy.rowSpacing) {
+            ForEach(entries) { entry in
+                let isDragged = activeTabDrag?.serverID == server.id
+                    && activeTabDrag?.tabID == entry.id.tabID
+                let offsetY = isDragged ? (activeTabDrag?.visualOffsetY ?? 0) : 0
+                sessionRow(entry, server: server, isDragging: isDragged)
+                    .offset(y: offsetY)
+                    .zIndex(isDragged ? 10 : 0)
+                    .highPriorityGesture(
+                        tabReorderGesture(
+                            for: entry,
+                            server: server,
+                            coordinateSpace: coordinateSpace
+                        ),
+                        including: entries.count > 1 ? .all : .subviews
+                    )
+            }
+        }
+        .coordinateSpace(name: coordinateSpace)
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86),
+            value: entries.map(\.id)
+        )
         tabAction(server: server, entries: entries)
+        #else
+        ForEach(entries) { entry in
+            sessionRow(entry, server: server)
+        }
+        tabAction(server: server, entries: entries)
+        #endif
     }
 
     @ViewBuilder
@@ -329,7 +493,7 @@ struct SessionListSection<ServerMenu: View>: View {
                 }
                 #if os(iOS)
                 if !entries.isEmpty {
-                    Button { request = .create(server.id) } label: {
+                    Button { request = .createTerminal(server.id) } label: {
                         Text("New Tab")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.blue)
@@ -360,8 +524,46 @@ struct SessionListSection<ServerMenu: View>: View {
     private func canConnect(to server: Server) -> Bool {
         if storeManager.allowsProFeatures { return true }
         return sessionState.canOpenNewTab(hasProAccess: false)
-            && !fileTabs.tabsByServer.contains { $0.key != server.id && !$0.value.isEmpty }
+            && canOpenAnotherSurface(on: server)
     }
+
+    private func canOpenAnotherSurface(on server: Server) -> Bool {
+        if storeManager.allowsProFeatures { return true }
+        let otherTerminalOpen = sessionState.serverIdsWithTabs.contains { $0 != server.id }
+        let otherFilesOpen = fileTabs.tabsByServer.contains { $0.key != server.id && !$0.value.isEmpty }
+        #if os(macOS)
+        let otherStatsOpen = statsTabs.serverIdsWithOpenTabs.contains { $0 != server.id }
+        return !otherTerminalOpen && !otherFilesOpen && !otherStatsOpen
+        #else
+        return !otherTerminalOpen && !otherFilesOpen
+        #endif
+    }
+
+    #if os(macOS)
+    @ViewBuilder
+    private func newTabMenuItems(for server: Server) -> some View {
+        Button {
+            request = .createTerminal(server.id)
+        } label: {
+            Label("New Terminal", systemImage: "terminal")
+        }
+
+        Button {
+            request = .createFiles(server.id)
+        } label: {
+            Label("New Files", systemImage: "folder")
+        }
+
+        Button {
+            request = .openStats(server.id)
+        } label: {
+            Label(
+                statsTabs.hasOpenTab(for: server.id) ? "Show Activity Monitor" : "Open Activity Monitor",
+                systemImage: "chart.bar.xaxis"
+            )
+        }
+    }
+    #endif
 
     #if os(iOS)
     private func serverLabel(_ server: Server) -> some View {
@@ -437,6 +639,61 @@ struct SessionListSection<ServerMenu: View>: View {
         return true
     }
 
+    #if os(macOS)
+    private func tabReorderGesture(
+        for entry: SessionListEntry,
+        server: Server,
+        coordinateSpace: String
+    ) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .named(coordinateSpace))
+            .onChanged { gesture in
+                let liveEntries = entries(for: server)
+                guard liveEntries.count > 1,
+                      let currentIndex = liveEntries.firstIndex(where: { $0.id.tabID == entry.id.tabID }) else {
+                    return
+                }
+
+                let grabOffset: CGFloat
+                if let existing = activeTabDrag,
+                   existing.serverID == server.id,
+                   existing.tabID == entry.id.tabID {
+                    grabOffset = existing.grabOffsetInRow
+                } else {
+                    grabOffset = gesture.startLocation.y - CGFloat(currentIndex) * SessionTabLiveReorderPolicy.rowStride
+                }
+
+                let resolved = SessionTabLiveReorderPolicy.resolve(
+                    pointerY: gesture.location.y,
+                    grabOffsetInRow: grabOffset,
+                    currentIndex: currentIndex,
+                    count: liveEntries.count
+                )
+
+                if resolved.targetIndex != currentIndex {
+                    var order = tabOrder
+                    let targetTabID = liveEntries[resolved.targetIndex].id.tabID
+                    if order.move(entry.id.tabID, to: targetTabID, in: liveEntries, for: server.id) {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)) {
+                            tabOrder = order
+                        }
+                    }
+                }
+
+                activeTabDrag = ActiveTabDrag(
+                    serverID: server.id,
+                    tabID: entry.id.tabID,
+                    grabOffsetInRow: grabOffset,
+                    visualOffsetY: resolved.visualOffsetY
+                )
+            }
+            .onEnded { _ in
+                withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)) {
+                    activeTabDrag = nil
+                }
+            }
+    }
+    #endif
+
     private func disconnectButton(_ server: Server) -> some View {
         Button(role: .destructive) { presentation = .removal(.server(server.id)) } label: {
             Label("Disconnect Server", systemImage: "power")
@@ -444,7 +701,12 @@ struct SessionListSection<ServerMenu: View>: View {
     }
 
     @ViewBuilder
-    private func sessionRow(_ entry: SessionListEntry, inset: Bool = false) -> some View {
+    private func sessionRow(
+        _ entry: SessionListEntry,
+        server: Server? = nil,
+        inset: Bool = false,
+        isDragging: Bool = false
+    ) -> some View {
         let selected = isSelected(entry)
         let button = Button { request = .select(entry.id) } label: {
             SessionListRow(entry: entry, isSelected: selected)
@@ -453,7 +715,7 @@ struct SessionListSection<ServerMenu: View>: View {
                 .frame(minHeight: inset ? SessionListRow.groupedMinimumHeight : nil)
                 #if os(macOS)
                 .padding(.leading, 8)
-                .frame(minHeight: 32)
+                .frame(height: SessionTabLiveReorderPolicy.rowHeight)
                 #endif
                 .contentShape(Rectangle())
         }
@@ -462,7 +724,13 @@ struct SessionListSection<ServerMenu: View>: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
 
         #if os(macOS)
-        SidebarSessionRow(selected: selected, close: { presentation = .removal(.tab(entry.id)) }) {
+        SidebarSessionRow(
+            entry: entry,
+            serverName: server?.name ?? "",
+            selected: selected,
+            isDragging: isDragging,
+            close: { presentation = .removal(.tab(entry.id)) }
+        ) {
             button
         }
         .contextMenu { tabActions(for: entry) }
@@ -502,14 +770,44 @@ struct SessionListSection<ServerMenu: View>: View {
         switch entry.id {
         case .terminal(let serverID, let tabID): return sessionState.selectedTabId(for: serverID) == tabID
         case .files(let serverID, let tabID): return fileTabs.selectedTab(for: serverID)?.id == tabID
+        case .stats(let serverID, let tabID):
+            #if os(macOS)
+            return statsTabs.tab(for: serverID)?.id == tabID
+            #else
+            return false
+            #endif
         }
     }
 
     private func remove(_ removal: Removal) {
         switch removal {
-        case .tab(let destination): actions.close(destination)
+        case .tab(let destination):
+            actions.close(destination)
+            #if os(macOS)
+            pruneTabOrder(for: destination.serverID)
+            #endif
         case .server(let id):
             actions.disconnect(serverID: id)
+            #if os(macOS)
+            var order = tabOrder
+            order.prune(serverID: id, keeping: [])
+            tabOrder = order
+            #endif
         }
     }
+
+    #if os(macOS)
+    private func pruneTabOrder(for serverID: UUID) {
+        var liveIDs = Set(sessionState.tabs(for: serverID).map(\.id))
+        liveIDs.formUnion(fileTabs.tabs(for: serverID).map(\.id))
+        if let statsTab = statsTabs.tab(for: serverID) {
+            liveIDs.insert(statsTab.id)
+        }
+        var order = tabOrder
+        order.prune(serverID: serverID, keeping: liveIDs)
+        if order != tabOrder {
+            tabOrder = order
+        }
+    }
+    #endif
 }

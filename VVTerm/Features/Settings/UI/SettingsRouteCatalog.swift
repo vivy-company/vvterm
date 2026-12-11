@@ -111,7 +111,8 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
             [
                 "keyboard", "input", "option", "alt", "terminal size", "dismiss",
                 "accessory bar", "custom actions", "floating control", "radial",
-                "system actions", "position",
+                "system actions", "position", "focus", "hover", "cursor", "pointer",
+                "split", "pane",
             ]
         case .sessionsAndConnections:
             [
@@ -159,7 +160,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
         case .navigationAndStats:
             [
                 "Server Views", "Server List", "Layout", "Grouped by Server", "Views", "Open Servers In", "View Options",
-                "Stats", "Appearance and layout",
+                "Activity Monitor", "Stats", "Appearance and layout",
             ]
         case .privacyAndAppLock:
             ["Privacy & App Lock", "Privacy Mode", "App Lock"]
@@ -172,6 +173,7 @@ nonisolated enum SettingsRoute: String, CaseIterable, Hashable, Identifiable, Se
         case .keyboardAndInput:
             [
                 "Keyboard & Input",
+                "Split Panes", "Focus Pane on Hover",
                 "Input Mode", "Normal Mode", "Chat Mode",
                 "Hardware Keyboard",
                 "Option as Alt",
