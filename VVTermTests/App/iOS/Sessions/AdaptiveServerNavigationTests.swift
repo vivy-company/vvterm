@@ -41,6 +41,38 @@ final class AdaptiveServerNavigationTests: XCTestCase {
                        "Back must keep the outgoing terminal instead of showing the empty destination during the animation.")
     }
 
+    func testUnfoldInstallsEmptyDetailBeforeUIKitExpandsItsColumns() throws {
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Adaptive phone navigation") }
+        func root(compact: Bool) -> some View {
+            AdaptiveServerNavigation(hasSelection: false, prefersSingleColumn: compact) { _ in
+                Text("Servers")
+            } detail: { _ in
+                NavigationDetailLabel(text: "Choose a server")
+            }
+        }
+        let host = UIHostingController(rootView: root(compact: true))
+        host.traitOverrides.horizontalSizeClass = .compact
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        host.view.layoutIfNeeded()
+        let split = try XCTUnwrap(host.children.compactMap { $0 as? UISplitViewController }.first)
+        XCTAssertTrue(split.isCollapsed)
+
+        // Geometry arrives first. UIKit still lays out one column during this update.
+        host.rootView = root(compact: false)
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        XCTAssertTrue(split.isCollapsed)
+        host.traitOverrides.horizontalSizeClass = .regular
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        let detail = try XCTUnwrap(split.viewController(for: .secondary))
+        detail.view.layoutIfNeeded()
+        XCTAssertEqual((detail.view.viewWithTag(NavigationDetailLabel.tag) as? UILabel)?.text, "Choose a server")
+    }
+
     func testSelectionWaitsForTheDetailContentUpdateBeforeNavigation() {
         let coordinator = AdaptiveServerNavigation<EmptyView, EmptyView>.Coordinator()
         let split = RecordingSplitViewController(collapsed: true)
@@ -54,9 +86,10 @@ final class AdaptiveServerNavigationTests: XCTestCase {
 
     func testNarrowPhoneLayoutUsesOneColumnAndWideLayoutRestoresNativeTraits() throws {
         guard #available(iOS 27.1, *) else { throw XCTSkip("New phone layout policy") }
-        XCTAssertTrue(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 740, isPhone: true))
-        XCTAssertFalse(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 800, isPhone: true))
-        XCTAssertFalse(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 740, isPhone: false))
+        XCTAssertTrue(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 740, isPhone: true, hasRegularWidth: true))
+        XCTAssertFalse(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 800, isPhone: true, hasRegularWidth: false))
+        XCTAssertFalse(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 740, isPhone: false, hasRegularWidth: true))
+        XCTAssertTrue(ServerNavigationLayoutPolicy.prefersSingleColumn(availableWidth: 740, isPhone: false, hasRegularWidth: false))
         let coordinator = AdaptiveServerNavigation<EmptyView, EmptyView>.Coordinator()
         let split = UISplitViewController(style: .doubleColumn)
         coordinator.split = split
@@ -68,7 +101,7 @@ final class AdaptiveServerNavigationTests: XCTestCase {
                        "Wide layouts must return column adaptation to UIKit.")
     }
 
-    func testNewOSUsesNativeColumnSizing() throws {
+    func testSplitKeepsPhoneOverlayAndNativeTabletSizing() throws {
         guard #available(iOS 27.1, *) else {
             throw XCTSkip("Native fold adaptation requires iOS 27.1.")
         }
@@ -94,12 +127,27 @@ final class AdaptiveServerNavigationTests: XCTestCase {
         let actual = try XCTUnwrap(split)
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertEqual(actual.preferredSplitBehavior, .overlay)
+            return
         }
         let native = UISplitViewController(style: .doubleColumn)
         XCTAssertEqual(actual.minimumPrimaryColumnWidth, native.minimumPrimaryColumnWidth)
         XCTAssertEqual(actual.maximumPrimaryColumnWidth, native.maximumPrimaryColumnWidth)
         XCTAssertEqual(actual.preferredPrimaryColumnWidth, native.preferredPrimaryColumnWidth)
         XCTAssertEqual(actual.preferredPrimaryColumnWidthFraction, native.preferredPrimaryColumnWidthFraction)
+    }
+
+    func testOnlyTheFullyOpenHingeOverridesTheSidebarWidth() throws {
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Requires hinge updates.") }
+        let split = UISplitViewController(style: .doubleColumn)
+        let coordinator = AdaptiveServerNavigation<EmptyView, EmptyView>.Coordinator()
+        coordinator.split = split
+        for status: UIHinge.Status? in [.partiallyOpen, .closed, .unknown, nil] {
+            coordinator.updateSidebarWidth(for: .fullyOpen)
+            XCTAssertEqual(split.preferredPrimaryColumnWidthFraction, 0.42)
+            coordinator.updateSidebarWidth(for: status)
+            XCTAssertEqual(split.preferredPrimaryColumnWidthFraction, UISplitViewController.automaticDimension)
+            XCTAssertEqual(split.maximumPrimaryColumnWidth, UISplitViewController.automaticDimension)
+        }
     }
 
     func testBackReturnsToServersWhenColumnsAreCollapsed() {

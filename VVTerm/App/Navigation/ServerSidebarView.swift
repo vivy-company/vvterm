@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 // MARK: - Server Sidebar View (macOS)
@@ -6,7 +7,6 @@ struct ServerSidebarView: View {
     let serverManager: ServerManager
     let serverFormDependencies: ServerFormDependencies
     let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
-    let onOpenSettings: () -> Void
     @ObservedObject private var stateStore: ServerStateStore
     @ObservedObject private var workspaceSelectionStore: WorkspaceSelectionStore
     @Binding var selectedWorkspace: Workspace?
@@ -20,15 +20,12 @@ struct ServerSidebarView: View {
     private let tabManager: TerminalTabManager
     @ObservedObject private var terminalNavigation: TerminalSessionNavigationProjection
     private let serverWakeCoordinator: ServerWakeCoordinator
-    #if os(macOS)
     @EnvironmentObject private var commandBridge: MacShellCommandBridge
-    #endif
 
-    @State private var showingWorkspaceSwitcher = false
+    @State private var showingCreateWorkspace = false
     @State private var localDiscoveryPresentation: LocalDeviceDiscoveryPresentation?
-    @State private var showingSupport = false
     @State private var showingProUpgrade = false
-    @State private var showingServerSearch = false
+    @AppStorage("sidebarUpgradeBannerDismissed") private var upgradeBannerDismissed = false
     @State private var showingEnvironmentFilters = false
     @State private var showingCreateEnvironment = false
     @State private var showingCustomEnvironmentAlert = false
@@ -52,14 +49,12 @@ struct ServerSidebarView: View {
         serverFormDependencies: ServerFormDependencies,
         workspaceSelectionStore: WorkspaceSelectionStore,
         makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory,
-        onOpenSettings: @escaping () -> Void,
         selectedWorkspace: Binding<Workspace?>,
         selectedServer: Binding<Server?>
     ) {
         self.serverManager = serverManager
         self.serverFormDependencies = serverFormDependencies
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
-        self.onOpenSettings = onOpenSettings
         _stateStore = ObservedObject(wrappedValue: serverManager.stateStore)
         _workspaceSelectionStore = ObservedObject(
             wrappedValue: workspaceSelectionStore
@@ -91,14 +86,6 @@ struct ServerSidebarView: View {
         !selectedEnvironmentIds.isEmpty && selectedEnvironmentIds != allEnvironmentIds
     }
 
-    private var environmentFiltersVisible: Bool {
-        showingEnvironmentFilters
-    }
-
-    private var serverSearchVisible: Bool {
-        showingServerSearch || !searchText.isEmpty
-    }
-
     private func updateEnvironmentFilters(_ ids: Set<UUID>) {
         workspaceSelectionStore.updateEnvironmentFilterIDs(
             ids,
@@ -113,44 +100,28 @@ struct ServerSidebarView: View {
         )
     }
 
-    private func toggleEnvironmentFilter(_ env: ServerEnvironment) {
+    private func setEnvironment(_ env: ServerEnvironment, selected: Bool) {
         var ids = selectedEnvironmentIds
-        if ids.contains(env.id) {
-            ids.remove(env.id)
-        } else {
+        if selected {
             ids.insert(env.id)
+        } else {
+            ids.remove(env.id)
         }
         updateEnvironmentFilters(ids)
     }
 
-    // MARK: - Styling
-
-    private var workspaceRowFill: Color {
-        Color.primary.opacity(0.05)
-    }
-
-    private var inlineSearchStroke: Color {
-        Color.primary.opacity(0.08)
-    }
-
     // MARK: - Computed Properties
 
-    private var serverCount: Int {
-        guard let workspace = selectedWorkspace else { return 0 }
-        return stateStore.servers.filter { $0.workspaceId == workspace.id }.count
-    }
-
-    var filteredServers: [Server] {
+    private var filteredServers: [Server] {
         guard let workspace = selectedWorkspace else { return [] }
 
         var servers = stateStore.servers.filter { $0.workspaceId == workspace.id }
 
-        // Apply environment filter
         if isEnvironmentFiltering {
-            servers = servers.filter { selectedEnvironmentIds.contains($0.environment.id) }
+            let ids = selectedEnvironmentIds
+            servers = servers.filter { ids.contains($0.environment.id) }
         }
 
-        // Apply search
         if !searchText.isEmpty {
             let lowercased = searchText.lowercased()
             servers = servers.filter {
@@ -165,56 +136,19 @@ struct ServerSidebarView: View {
     // MARK: - Body
 
     var body: some View {
+        let servers = filteredServers
         VStack(spacing: 0) {
-            // Workspace section
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text("WORKSPACE")
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.secondary)
-                        .textCase(.uppercase)
-
-                    Spacer(minLength: 8)
-
-                    serverControls
-                }
-                .padding(.horizontal, 12)
-
-                // Current workspace button
-                workspacePicker
-                    .padding(.horizontal, 12)
-            }
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-
             ServerLocalStorageNotice(serverManager: serverManager)
 
-            if environmentFiltersVisible {
-                environmentFilterInline
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            if serverSearchVisible {
-                serverSearchInline
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
             // Server list
-            if filteredServers.isEmpty {
+            if servers.isEmpty {
                 emptyState
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
                         if layout == .grouped {
                             SessionListSection(
-                                servers: filteredServers, tabManager: tabManager,
+                                servers: servers, tabManager: tabManager,
                                 fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServer?.id,
                                 onConnect: { server in
                                     if isServerLocked(server) {
@@ -228,7 +162,7 @@ struct ServerSidebarView: View {
                                 onOpen: { selectedServer = $0 }
                             )
                         } else {
-                            ForEach(filteredServers) { server in
+                            ForEach(servers) { server in
                                 serverRow(server)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -240,19 +174,21 @@ struct ServerSidebarView: View {
                 }
             }
 
-            // Support VVTerm (only when not Pro)
-            if !storeManager.allowsProFeatures {
-                supportBanner
+            VStack(spacing: 8) {
+                if !storeManager.allowsProFeatures && !upgradeBannerDismissed {
+                    supportBanner
+                        .padding(.horizontal, 16)
+                }
+                footerButtons
+                    .padding(.horizontal, 12)
             }
-
-            // Footer buttons
-            footerButtons
+            .padding(.bottom, 10)
+            .padding(.top, 4)
         }
-        .sheet(isPresented: $showingWorkspaceSwitcher) {
-            WorkspaceSwitcherSheet(
-                serverManager: serverManager,
-                selectedWorkspace: $selectedWorkspace
-            )
+        .sheet(isPresented: $showingCreateWorkspace, onDismiss: finishWorkspaceCreation) {
+            WorkspaceFormSheet(serverManager: serverManager) { workspace in
+                selectedWorkspace = workspace
+            }
             .adaptiveSoftScrollEdges()
         }
         .sheet(item: $localDiscoveryPresentation, onDismiss: resumeDiscoveredServerCreation) { presentation in
@@ -280,7 +216,6 @@ struct ServerSidebarView: View {
                 }
             )
             .adaptiveSoftScrollEdges()
-            #if os(macOS)
             .frame(
                 minWidth: 640,
                 idealWidth: 700,
@@ -289,7 +224,6 @@ struct ServerSidebarView: View {
                 idealHeight: 620,
                 maxHeight: 680
             )
-            #endif
         }
         .sheet(item: $serverToMove) { server in
             MoveServerSheet(
@@ -301,7 +235,6 @@ struct ServerSidebarView: View {
                 }
             )
             .adaptiveSoftScrollEdges()
-            #if os(macOS)
             .frame(
                 minWidth: 520,
                 idealWidth: 560,
@@ -310,11 +243,6 @@ struct ServerSidebarView: View {
                 idealHeight: 420,
                 maxHeight: 520
             )
-            #endif
-        }
-        .sheet(isPresented: $showingSupport) {
-            SupportSheet()
-                .adaptiveSoftScrollEdges()
         }
         .proUpgradePresentation(isPresented: $showingProUpgrade, source: .sidebarBanner)
         .sheet(isPresented: $showingCreateEnvironment) {
@@ -393,8 +321,6 @@ struct ServerSidebarView: View {
         )
         .onChange(of: selectedWorkspace?.id) { _ in
             reconcileEnvironmentFilters()
-            guard showingWorkspaceSwitcher else { return }
-            dismissWorkspacePickerForPendingPrefilledAddServerIfNeeded()
         }
         .onChange(of: stateStore.workspaces) { _ in
             reconcileEnvironmentFilters()
@@ -402,11 +328,6 @@ struct ServerSidebarView: View {
         .onAppear {
             reconcileEnvironmentFilters()
         }
-        .onChange(of: showingWorkspaceSwitcher) { isPresented in
-            guard !isPresented else { return }
-            resumePendingPrefilledAddServerIfNeeded()
-        }
-        #if os(macOS)
         .focusedValue(\.openLocalSSHDiscovery, {
             presentLocalDiscovery()
         })
@@ -419,7 +340,6 @@ struct ServerSidebarView: View {
         .onDisappear {
             commandBridge.setLocalDiscovery(nil)
         }
-        #endif
         .lockedItemAlert(
             .server,
             itemName: lockedServerAlert?.name ?? "",
@@ -442,272 +362,131 @@ struct ServerSidebarView: View {
         presentAddServer(prefill: queued)
     }
 
-    // MARK: - Server Controls (Filter + Search)
+    // MARK: - Sidebar Filter
 
-    @ViewBuilder
-    private var serverControls: some View {
-        HStack(spacing: 8) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    showingEnvironmentFilters.toggle()
-                }
-            } label: {
-                Image(systemName: (environmentFiltersVisible || isEnvironmentFiltering)
-                      ? "line.3.horizontal.decrease.circle.fill"
-                      : "line.3.horizontal.decrease.circle")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle((environmentFiltersVisible || isEnvironmentFiltering) ? .primary : .secondary)
-            }
-            .buttonStyle(.plain)
-            .help("Filter servers")
-
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    if serverSearchVisible {
-                        showingServerSearch = false
-                        searchText = ""
-                    } else {
-                        showingServerSearch = true
-                    }
-                }
-            } label: {
-                Image(systemName: serverSearchVisible ? "xmark.circle.fill" : "magnifyingglass")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .help(serverSearchVisible ? String(localized: "Hide search") : String(localized: "Search servers"))
-        }
+    private var filterSymbol: String {
+        isEnvironmentFiltering || !searchText.isEmpty ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
     }
 
-    // MARK: - Workspace Picker
-
-    @ViewBuilder
-    private var workspacePicker: some View {
-        Button {
-            showingWorkspaceSwitcher = true
-        } label: {
-            HStack(spacing: 12) {
-                if let workspace = selectedWorkspace {
-                    Circle()
-                        .fill(Color.fromHex(workspace.colorHex))
-                        .frame(width: 10, height: 10)
-
-                    Text(workspace.name)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 8)
-
-                    PillBadge(text: "\(serverCount)", color: .secondary)
-
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .imageScale(.small)
-                } else {
-                    Text("Select Workspace")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
-                }
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 9)
-            .background(workspaceRowFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    private var filterControl: some View {
+        Button { showingEnvironmentFilters.toggle() } label: {
+            Label("Filter", systemImage: filterSymbol)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+                .modifier(SidebarControlHover(isPresented: showingEnvironmentFilters))
         }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Inline Environment Filter
-
-    @ViewBuilder
-    private var environmentFilterInline: some View {
-        let environments = selectedWorkspace?.environments ?? ServerEnvironment.builtInEnvironments
-
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Button {
-                    updateEnvironmentFilters(Set(environments.map(\.id)))
-                } label: {
-                    Label("Select All", systemImage: "checkmark.circle")
-                        .font(.caption)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    updateEnvironmentFilters([])
-                } label: {
-                    Label("Clear", systemImage: "xmark.circle")
-                        .font(.caption)
-                }
-                .buttonStyle(.plain)
-            }
-            .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 4) {
-                // "All Environments" option (no filter)
-                Button {
-                    updateEnvironmentFilters([])
-                } label: {
-                    HStack(spacing: 7) {
-                        if !isEnvironmentFiltering {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 9, height: 9)
-                        } else {
-                            Circle()
-                                .fill(Color.secondary)
-                                .frame(width: 9, height: 9)
+        .help("Filter")
+        .accessibilityIdentifier("vvterm.sidebar.environments")
+        .popover(isPresented: $showingEnvironmentFilters, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search servers", text: $searchText)
+                        .textFieldStyle(.plain)
+                        .onSubmit { showingEnvironmentFilters = false }
+                        .onExitCommand {
+                            searchText = ""
+                            showingEnvironmentFilters = false
                         }
-                        Text("All Environments")
-                            .font(.caption)
-                            .lineLimit(1)
+                        .accessibilityIdentifier("vvterm.sidebar.filterField")
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Label("Clear", systemImage: "xmark.circle.fill")
+                                .labelStyle(.iconOnly)
+                        }
+                        .help("Clear")
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.primary)
-
-                // Individual environments
-                ForEach(environments) { env in
-                    let isChecked = selectedEnvironmentIds.contains(env.id)
-                    HStack(spacing: 0) {
-                        Button {
-                            toggleEnvironmentFilter(env)
-                        } label: {
-                            HStack(spacing: 7) {
-                                if isChecked {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(env.color)
-                                        .frame(width: 9, height: 9)
-                                } else {
-                                    Circle()
-                                        .fill(env.color)
-                                        .frame(width: 9, height: 9)
-                                }
-                                Text(env.displayName)
-                                    .font(.caption)
-                                    .lineLimit(1)
-                                Spacer(minLength: 8)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.primary)
-
-                        // Edit/Delete icon for custom environments
-                        if !env.isBuiltIn {
-                            Menu {
-                                Button {
-                                    if storeManager.allowsProFeatures {
-                                        editingEnvironment = env
-                                    } else {
-                                        showingCustomEnvironmentAlert = true
-                                    }
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
-                                }
-                                Button(role: .destructive) {
-                                    if storeManager.allowsProFeatures {
-                                        environmentToDelete = env
-                                    } else {
-                                        showingCustomEnvironmentAlert = true
-                                    }
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 20, height: 20)
-                            }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                // Divider before custom actions
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 Divider()
-                    .padding(.vertical, 2)
-
-                // Create custom environment
-                Button {
-                    if storeManager.allowsProFeatures {
-                        showingCreateEnvironment = true
-                    } else {
-                        showingCustomEnvironmentAlert = true
-                    }
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .semibold))
-                            .frame(width: 9, height: 9)
-                        Text("Custom...")
-                            .font(.caption)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        if !storeManager.allowsProFeatures {
-                            Image(systemName: "star.fill")
-                                .foregroundStyle(.orange)
-                                .font(.system(size: 10))
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ViewThatFits(in: .vertical) {
+                    environmentChoices
+                    ScrollView { environmentChoices }.frame(height: 300)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .frame(maxHeight: 300)
+                .padding(.horizontal, 8)
+                Divider()
+                addEnvironmentButton
+                    .labelStyle(.titleAndIcon)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.primary)
             }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(inlineSearchStroke, lineWidth: 0.8)
-                .allowsHitTesting(false)
+            .frame(width: 224)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    // MARK: - Inline Search
+    private var environments: [ServerEnvironment] {
+        selectedWorkspace?.environments ?? ServerEnvironment.builtInEnvironments
+    }
 
-    @ViewBuilder
-    private var serverSearchInline: some View {
-        SearchField(
-            placeholder: "Search servers...",
-            text: $searchText,
-            spacing: 8,
-            iconSize: 15,
-            iconWeight: .regular,
-            iconColor: .secondary,
-            textFont: .system(size: 14, weight: .medium),
-            clearButtonSize: 13,
-            clearButtonWeight: .semibold,
-            trailing: {
-                EmptyView()
+    private var environmentChoices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                updateEnvironmentFilters([])
+            } label: {
+                HStack {
+                    Label("All Environments", systemImage: "square.3.layers.3d")
+                    Spacer()
+                    if !isEnvironmentFiltering { Image(systemName: "checkmark") }
+                }
+                .contentShape(Rectangle())
             }
-        )
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(inlineSearchStroke, lineWidth: 0.8)
-                .allowsHitTesting(false)
+            .labelStyle(.titleAndIcon)
+            .accessibilityAddTraits(isEnvironmentFiltering ? [] : .isSelected)
+            .padding(8)
+            SidebarPopoverDivider()
+            ForEach(environments) { environment in
+                let selected = selectedEnvironmentIds.contains(environment.id)
+                Button {
+                    setEnvironment(environment, selected: !selected)
+                } label: {
+                    HStack {
+                        Circle().fill(environment.color).frame(width: 9, height: 9)
+                        Text(environment.displayName).lineLimit(1)
+                        Spacer()
+                        Image(systemName: selected ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .padding(8)
+                .contextMenu {
+                    if !environment.isBuiltIn {
+                        Button("Edit Environment") {
+                            showingEnvironmentFilters = false
+                            if storeManager.allowsProFeatures { editingEnvironment = environment }
+                            else { showingCustomEnvironmentAlert = true }
+                        }
+                        Button("Delete Environment", role: .destructive) {
+                            showingEnvironmentFilters = false
+                            if storeManager.allowsProFeatures { environmentToDelete = environment }
+                            else { showingCustomEnvironmentAlert = true }
+                        }
+                    }
+                }
+            }
         }
+        .padding(.vertical, 5)
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+    }
+
+    private var addEnvironmentButton: some View {
+        Button {
+            showingEnvironmentFilters = false
+            if storeManager.allowsProFeatures { showingCreateEnvironment = true }
+            else { showingCustomEnvironmentAlert = true }
+        } label: {
+            Label("New Environment", systemImage: "plus")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .disabled(selectedWorkspace == nil)
     }
 
     // MARK: - Empty States
@@ -817,7 +596,7 @@ struct ServerSidebarView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Button {
-                    showingWorkspaceSwitcher = true
+                    showingCreateWorkspace = true
                 } label: {
                     Text("Create Workspace")
                 }
@@ -844,76 +623,72 @@ struct ServerSidebarView: View {
     // MARK: - Support Banner
 
     private var supportBanner: some View {
-        Button {
-            showingProUpgrade = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
-                Text("Upgrade to Pro")
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                Text(verbatim: "\u{2022}")
-                    .font(.subheadline)
-                    .foregroundStyle(.tertiary)
-                Text("Support VVTerm")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 0) {
+            Button { showingProUpgrade = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.body)
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Support VVTerm")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text("Upgrade to Pro")
+                            .font(.subheadline)
+                            .foregroundStyle(.primary.opacity(0.82))
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            SidebarCloseButton(title: "Dismiss", size: 28) {
+                upgradeBannerDismissed = true
+            }
+            .accessibilityIdentifier("vvterm.sidebar.dismissUpgrade")
         }
         .buttonStyle(.plain)
-        .background(Color.primary.opacity(0.08))
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .background(
+            LinearGradient(colors: [.orange.opacity(0.32), .yellow.opacity(0.18)],
+                           startPoint: .leading, endPoint: .trailing),
+            in: Capsule()
+        )
     }
 
     // MARK: - Footer Buttons
 
     private var footerButtons: some View {
-        HStack(spacing: 0) {
-            Button {
-                presentAddServer()
-            } label: {
-                Label("Add Server", systemImage: "plus")
+        HStack(spacing: 4) {
+            WorkspacePicker(
+                serverManager: serverManager,
+                selectedWorkspace: $selectedWorkspace,
+                onCreate: { showingCreateWorkspace = true }
+            )
+            Spacer(minLength: 0)
+            filterControl
+
+            Button { presentAddServer() } label: {
+                Label("Add Server", systemImage: "externaldrive.badge.plus")
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+                    .modifier(SidebarControlHover())
             }
-            .buttonStyle(.plain)
             .disabled(!canAddServer)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-
-            Spacer()
-
-            Button {
-                showingSupport = true
-            } label: {
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .padding(.vertical, 8)
-            .help("Support & Feedback")
-
-            Button {
-                #if os(macOS)
-                onOpenSettings()
-                #endif
-            } label: {
-                Image(systemName: "gear")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .help("Settings")
+            .help("Add Server")
+            .accessibilityIdentifier("vvterm.sidebar.addServer")
         }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary.opacity(0.82))
     }
 
     private func presentAddServer(prefill: ServerFormPrefill? = nil) {
         switch ServerCreationPresentationPolicy.initialStep(canAddServer: canAddServer) {
         case .createWorkspace:
             queuedDiscoveryPrefill = prefill
-            showingWorkspaceSwitcher = true
+            showingCreateWorkspace = true
         case .createServer:
             queuedDiscoveryPrefill = nil
             serverFormIntent = .create(prefill: prefill)
@@ -925,12 +700,8 @@ struct ServerSidebarView: View {
         return stateStore.workspace(withID: sourceServer.workspaceId)
     }
 
-    private func dismissWorkspacePickerForPendingPrefilledAddServerIfNeeded() {
-        guard queuedDiscoveryPrefill != nil, canAddServer else { return }
-        showingWorkspaceSwitcher = false
-    }
-
-    private func resumePendingPrefilledAddServerIfNeeded() {
+    private func finishWorkspaceCreation() {
+        defer { queuedDiscoveryPrefill = nil }
         guard ServerCreationPresentationPolicy.shouldResumePrefilledServer(
             hasPrefill: queuedDiscoveryPrefill != nil,
             canAddServer: canAddServer,
@@ -939,3 +710,4 @@ struct ServerSidebarView: View {
         presentAddServer(prefill: queuedDiscoveryPrefill)
     }
 }
+#endif

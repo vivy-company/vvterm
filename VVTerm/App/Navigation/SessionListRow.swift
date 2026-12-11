@@ -17,20 +17,30 @@ struct SessionListRow: View {
     let entry: SessionListEntry
     let isSelected: Bool
 
+    #if os(macOS)
+    @ScaledMetric(relativeTo: .body) private var iconHeight = 18
+    private static let iconSpacing: CGFloat = 6
+    #else
     @ScaledMetric(relativeTo: .body) private var iconHeight = 27
+    private static let iconSpacing: CGFloat = 10
+    #endif
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pixelLength) private var pixelLength
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Self.iconSpacing) {
             sessionIcon
             Text(entry.title)
+                #if os(iOS)
                 .foregroundStyle(.primary)
+                #endif
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
+            #if os(iOS)
             if isSelected { Image(systemName: "checkmark").font(.caption).foregroundStyle(.tint) }
+            #endif
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -47,7 +57,11 @@ struct SessionListRow: View {
                 .fill(tabTint.opacity(0.45))
                 .adaptiveGlassTintRect(tabTint.opacity(0.7), cornerRadius: faceRadius)
                 .padding(rimWidth)
+            #if os(macOS)
+            tile.strokeBorder(.primary.opacity(0.22), lineWidth: rimWidth)
+            #else
             tile.strokeBorder(.white, lineWidth: rimWidth)
+            #endif
             tile.strokeBorder(.black.opacity(colorScheme == .light ? 0.28 : 1), lineWidth: pixelLength)
             Group {
                 if files {

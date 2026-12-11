@@ -20,12 +20,14 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
         if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone {
             split.preferredSplitBehavior = .overlay
             split.preferredDisplayMode = hasSelection ? .secondaryOnly : .oneOverSecondary
+            split.view.addInteraction(UIHingeInteraction { [weak coordinator] _, update in
+                coordinator?.updateSidebarWidth(for: update.hinge?.status)
+            })
         }
         // The detail toolbar provides the toggle in both expanded and collapsed layouts.
         split.displayModeButtonVisibility = .never
         coordinator.sidebar.view.backgroundColor = .clear
         split.primaryBackgroundStyle = .sidebar
-        // Native column sizing lets UIKit align the columns with the fold.
         if #unavailable(iOS 27.1) {
             split.minimumPrimaryColumnWidth = 260
             split.maximumPrimaryColumnWidth = 380
@@ -43,14 +45,14 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
 
     func updateUIViewController(_ split: UISplitViewController, context: Context) {
         let coordinator = context.coordinator
-        coordinator.updateLayout(prefersSingleColumn: prefersSingleColumn)
+        coordinator.updateLayout(prefersSingleColumn: prefersSingleColumn && UIDevice.current.userInterfaceIdiom == .phone)
         coordinator.sidebar.rootView = AnyView(
             sidebar { [weak coordinator] in coordinator?.showDetail() }
                 .modifier(ColumnEnvironment(inherited: context.environment))
         )
-        // A collapsed Back transition still displays its outgoing detail.
-        // Keep that content until the native pop finishes.
-        if hasSelection || (!prefersSingleColumn && !split.isCollapsed) {
+        // UIKit can still report the previous collapsed state while the phone unfolds.
+        // Install the wide detail immediately, but preserve an outgoing compact detail during Back.
+        if hasSelection || !prefersSingleColumn {
             coordinator.detail.rootView = AnyView(
                 NavigationStack { detail { [weak coordinator] in coordinator?.toggleSidebar() } }
                     // This root also participates in UIKit's collapsed navigation stack.
@@ -66,6 +68,16 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
         let sidebar = UIHostingController(rootView: AnyView(EmptyView()))
         let detail = UIHostingController(rootView: AnyView(EmptyView().navigationBarBackButtonHidden(true)))
         var hasSelection = false
+
+        @available(iOS 27.1, *)
+        func updateSidebarWidth(for hinge: UIHinge.Status?) {
+            guard let split else { return }
+            // Automatic sizing lets UIKit place the divider at the fold.
+            let fraction = hinge == .fullyOpen ? 0.42 : UISplitViewController.automaticDimension
+            if split.preferredPrimaryColumnWidthFraction != fraction {
+                split.preferredPrimaryColumnWidthFraction = fraction
+            }
+        }
 
         func updateLayout(prefersSingleColumn: Bool) {
             guard #available(iOS 27.1, *), let split else { return }

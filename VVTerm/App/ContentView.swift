@@ -4,12 +4,9 @@
 //
 
 import SwiftUI
-import StoreKit
 #if os(macOS)
 import AppKit
-#elseif os(iOS)
-import UIKit
-#endif
+import StoreKit
 
 struct ContentView: View {
     let fileTabs: RemoteFileTabManager
@@ -33,7 +30,6 @@ struct ContentView: View {
     @EnvironmentObject private var terminalThemeManager: TerminalThemeManager
     @EnvironmentObject private var viewTabConfigurationManager: ViewTabConfigurationManager
 
-    #if os(macOS)
     // Re-injected into the AppKit-hosted sidebar/detail panes, since environment
     // values do not cross an NSHostingController boundary automatically.
     @EnvironmentObject private var ghosttyApp: GhosttyRuntime
@@ -43,7 +39,6 @@ struct ContentView: View {
     // Republishes the hosted detail pane's command actions as scene focus
     // values so the menu commands (Cmd+T/W, tab nav, splits) can reach them.
     @StateObject private var commandBridge = MacShellCommandBridge()
-    #endif
 
     @State private var selectedWorkspace: Workspace?
     @State private var selectedServer: Server?
@@ -108,23 +103,7 @@ struct ContentView: View {
         canUseZenMode && isZenModeEnabled
     }
 
-    private var terminalAppearanceSnapshot: TerminalAppearanceSnapshot {
-        terminalThemeManager.appearanceSnapshot(
-            for: colorScheme == .dark ? .dark : .light
-        )
-    }
-
-    private var macOSWindowBackgroundColor: Color {
-        Color.fromHex(terminalAppearanceSnapshot.activeTheme.palette.backgroundHex)
-    }
-
-    #if os(macOS)
     private var zenWindowTitle: String {
-        guard effectiveZenModeEnabled, let selectedServer else { return "" }
-        return selectedServer.name
-    }
-
-    private var zenNavigationTitle: String {
         guard effectiveZenModeEnabled, let selectedServer else { return "" }
         return selectedServer.name
     }
@@ -144,7 +123,6 @@ struct ContentView: View {
             String(privacyModeEnabled)
         ].joined(separator: "|")
     }
-    #endif
 
     private var isSidebarVisible: Bool {
         columnVisibility != .detailOnly
@@ -270,8 +248,7 @@ struct ContentView: View {
         return { toggleZenMode() }
     }
 
-    /// Shared workspace-seeding and zen-presentation lifecycle, applied to both
-    /// the iOS NavigationSplitView and the macOS AppKit shell host.
+    /// Keeps workspace selection and zen presentation in sync with the shell.
     private func withSplitLifecycle<Content: View>(_ content: Content) -> some View {
         content
             .modifier(TerminalNotificationNavigationModifier { server in
@@ -313,41 +290,7 @@ struct ContentView: View {
             }
     }
 
-    private var splitViewContent: some View {
-        withSplitLifecycle(
-            NavigationSplitView(columnVisibility: $columnVisibility) {
-                // LEFT: Sidebar with workspace + servers
-                ServerSidebarView(
-                    serverManager: serverManager,
-                    tabManager: tabManager,
-                    fileTabs: fileTabs,
-                    fileBrowser: fileBrowser,
-                    terminalNavigation: terminalNavigation,
-                    serverWakeCoordinator: serverWakeCoordinator,
-                    serverFormDependencies: serverFormDependencies,
-                    workspaceSelectionStore: workspaceSelectionStore,
-                    makeLocalDiscoveryManager: makeLocalDiscoveryManager,
-                    onOpenSettings: onOpenSettings,
-                    selectedWorkspace: $selectedWorkspace,
-                    selectedServer: $selectedServer
-                )
-                .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 300)
-            } detail: {
-                // RIGHT: Detail view based on selection state
-                detailContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(macOSWindowBackgroundColor)
-                    #if os(macOS)
-                    .navigationTitle(zenNavigationTitle)
-                    #endif
-            }
-        )
-    }
-
-    #if os(macOS)
-    /// macOS shell: the sidebar + detail hosted inside an AppKit
-    /// NSSplitViewController so the window toolbar can be owned by a custom
-    /// NSToolbar (added in a later stage).
+    /// AppKit hosts both panes and owns the window toolbar.
     private var macShellContent: some View {
         withSplitLifecycle(
             MacShellSplitHost(
@@ -371,7 +314,6 @@ struct ContentView: View {
                             serverFormDependencies: serverFormDependencies,
                             workspaceSelectionStore: workspaceSelectionStore,
                             makeLocalDiscoveryManager: makeLocalDiscoveryManager,
-                            onOpenSettings: onOpenSettings,
                             selectedWorkspace: $selectedWorkspace,
                             selectedServer: $selectedServer
                         )
@@ -404,10 +346,8 @@ struct ContentView: View {
             .environment(\.privacyModeEnabled, privacyModeEnabled)
             .installLiveServerIconArtwork()
     }
-    #endif
 
     private var platformContent: some View {
-        #if os(macOS)
         macShellContent
             .onChange(of: engagementTracker.reviewRequestToken) { _ in
                 requestReview()
@@ -426,10 +366,6 @@ struct ContentView: View {
                     .frame(width: 0, height: 0)
             )
             .frame(minWidth: 800, minHeight: 500)
-        #endif
-        #if !os(macOS)
-        splitViewContent
-        #endif
     }
 
     var body: some View {
@@ -440,13 +376,6 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Preview
-
-#Preview("App Shell") {
-    AppPreviewComposition().rootView
-}
-
-#if os(macOS)
 struct MainWindowChromeBridge: NSViewRepresentable {
     let windowTitle: String
 
@@ -515,3 +444,7 @@ struct MainWindowChromeBridge: NSViewRepresentable {
     }
 }
 #endif
+
+#Preview("App Shell") {
+    AppPreviewComposition().rootView
+}

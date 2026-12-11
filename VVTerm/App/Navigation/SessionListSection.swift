@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SessionListSection<ServerMenu: View>: View {
     let servers: [Server]
@@ -27,7 +26,10 @@ struct SessionListSection<ServerMenu: View>: View {
     }
 
     @State private var presentation: Presentation?
+    #if os(iOS)
     @ScaledMetric(relativeTo: .subheadline) private var sectionIconSize = 16
+    private static var headingHeight: CGFloat { 36 }
+    #endif
 
     private enum Presentation {
         case details(SessionListEntry)
@@ -104,9 +106,21 @@ struct SessionListSection<ServerMenu: View>: View {
 
     @ViewBuilder
     private var sectionList: some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27, macOS 27, *), onConnect != nil {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27, *), onConnect != nil {
             reorderableGroups
+        } else {
+            standardSections
+        }
+        #elseif os(macOS) && compiler(>=6.4)
+        if #available(macOS 27, *), onConnect != nil {
+            LazyVStack(spacing: 4) { sections.reorderable() }
+                .reorderContainer(for: Server.self) { change in
+                    switch change.destination.position {
+                    case .before(let target): saveOrder(moving: change.sources, before: target)
+                    case .end: saveOrder(moving: change.sources, before: nil)
+                    }
+                }
         } else {
             standardSections
         }
@@ -124,14 +138,22 @@ struct SessionListSection<ServerMenu: View>: View {
             sections
         }
         #else
-        sections
+        if onConnect != nil {
+            ForEach(groupOrder.ordered(servers)) { server in
+                serverSection(server: server, entries: entries(for: server))
+                    .draggable(ServerGroupDrag(serverID: server.id))
+                    .dropDestination(for: ServerGroupDrag.self) { items, _ in
+                        guard let source = items.first?.serverID else { return false }
+                        return moveServer(source, to: server.id)
+                    }
+            }
+        }
         #endif
     }
 
-    #if compiler(>=6.4)
-    @available(iOS 27, macOS 27, *)
+    #if os(iOS) && compiler(>=6.4)
+    @available(iOS 27, *)
     private var reorderableGroups: some View {
-        #if os(iOS)
         let ordered = groupOrder.ordered(servers)
         return ServerGroupList(servers: ordered) { source, before in
             saveOrder(moving: [source], before: before)
@@ -148,20 +170,17 @@ struct SessionListSection<ServerMenu: View>: View {
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
-        .background(Color(uiColor: .systemGroupedBackground))
-        #else
-        LazyVStack(spacing: 4) { sections.reorderable() }
-            .reorderContainer(for: Server.self, move: reorder)
-        #endif
     }
     #endif
 
+    #if os(iOS)
     private var usesNativeReordering: Bool {
         #if compiler(>=6.4)
         if #available(iOS 27, macOS 27, *) { return true }
         #endif
         return false
     }
+    #endif
 
     var body: some View {
         sectionList
@@ -180,6 +199,9 @@ struct SessionListSection<ServerMenu: View>: View {
                 // openTab checks the server lock before creating a tab.
                 guard let tab = try? await tabManager.openTab(for: server), !Task.isCancelled,
                       actions.select(.terminal(serverID: id, tabID: tab.id)) else { return }
+                #if os(macOS)
+                collapsed.remove(id)
+                #endif
                 onOpen(server)
             }
         }
@@ -244,20 +266,26 @@ struct SessionListSection<ServerMenu: View>: View {
         }
         #else
         if onConnect != nil {
-            let card = VStack(alignment: .leading, spacing: 4) {
-                manualGroupHeading(server, expanded: expanded, hasTabs: !entries.isEmpty)
-                if expanded.wrappedValue { groupRows(server: server, entries: entries) }
+            VStack(alignment: .leading, spacing: 0) {
+                ServerGroupHeading(server: server, expanded: expanded,
+                                   addTab: entries.isEmpty ? nil : { request = .create(server.id) }) {
+                    serverMenu(server)
+                    if !entries.isEmpty { disconnectButton(server) }
+                }
+                ServerGroupDisclosureLayout(progress: expanded.wrappedValue ? 1 : 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        groupRows(server: server, entries: entries)
+                    }
+                    .padding(.top, 2)
+                }
+                .clipped()
+                .disabled(!expanded.wrappedValue)
+                .allowsHitTesting(expanded.wrappedValue)
+                .accessibilityHidden(!expanded.wrappedValue)
             }
             .padding(.vertical, 4)
-            if usesNativeReordering {
-                card
-            } else {
-                card.draggable(ServerGroupDrag(serverID: server.id))
-                    .dropDestination(for: ServerGroupDrag.self) { items, _ in
-                        guard let source = items.first?.serverID else { return false }
-                        return moveServer(source, to: server.id)
-                    }
-            }
+            .contentShape(Rectangle())
+            .contentShape(.dragPreview, Rectangle())
         }
         #endif
     }
@@ -272,49 +300,53 @@ struct SessionListSection<ServerMenu: View>: View {
     private func tabAction(server: Server, entries: [SessionListEntry]) -> some View {
         if let onConnect {
             let locked = isLocked(server)
-            Button {
-                if !entries.isEmpty {
-                    request = .create(server.id)
-                } else if locked || canConnect(to: server) {
-                    onConnect(server)
-                } else {
-                    presentation = .tabLimit
-                }
-            } label: {
+            Group {
                 if entries.isEmpty {
-                    Group {
-                        if locked {
-                            Label("Unlock with Pro", systemImage: "lock")
-                        } else {
-                            Text("Connect")
+                    Button {
+                        if locked || canConnect(to: server) { onConnect(server) }
+                        else { presentation = .tabLimit }
+                    } label: {
+                        Group {
+                            if locked {
+                                Label("Unlock with Pro", systemImage: "lock")
+                            } else {
+                                Text("Connect")
+                            }
                         }
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    #if os(iOS)
-                    .frame(minHeight: 44)
-                    #endif
-                    .overlay {
-                        Capsule().strokeBorder(.secondary.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    }
-                    .contentShape(Capsule())
-                } else {
-                    Text("New Tab")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.blue)
-                        .padding(.horizontal, 12)
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                         #if os(iOS)
                         .frame(minHeight: 44)
-                        #else
-                        .padding(.vertical, 4)
                         #endif
-                        .contentShape(Rectangle())
+                        .overlay {
+                            Capsule().strokeBorder(.secondary.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        }
+                        .contentShape(Capsule())
+                    }
+                    .accessibilityIdentifier("vvterm.serverList.connect.\(server.id)")
                 }
+                #if os(iOS)
+                if !entries.isEmpty {
+                    Button { request = .create(server.id) } label: {
+                        Text("New Tab")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.blue)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("vvterm.sessions.addTab.\(server.id)")
+                }
+                #endif
             }
             .buttonStyle(.plain)
+            #if os(macOS)
+            .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+            #else
             .foregroundStyle(.secondary)
+            #endif
             .frame(maxWidth: .infinity)
             #if os(iOS)
             .listRowBackground(Color.clear)
@@ -322,7 +354,6 @@ struct SessionListSection<ServerMenu: View>: View {
             .listRowSeparator(.hidden)
             #endif
             .accessibilityValue(Text(verbatim: server.name))
-            .accessibilityIdentifier(entries.isEmpty ? "vvterm.serverList.connect.\(server.id)" : "vvterm.sessions.addTab.\(server.id)")
         }
     }
 
@@ -332,9 +363,12 @@ struct SessionListSection<ServerMenu: View>: View {
             && !fileTabs.tabsByServer.contains { $0.key != server.id && !$0.value.isEmpty }
     }
 
+    #if os(iOS)
     private func serverLabel(_ server: Server) -> some View {
         Label {
             Text(server.name)
+                .lineLimit(1)
+                .truncationMode(.tail)
         } icon: {
             ServerIconView(server: server, size: sectionIconSize)
         }
@@ -345,10 +379,9 @@ struct SessionListSection<ServerMenu: View>: View {
     private func groupHeading(_ server: Server, expanded: Binding<Bool>, hasTabs: Bool) -> some View {
         HStack(spacing: 2) {
             let title = serverLabel(server)
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Self.headingHeight, alignment: .leading)
                 .contentShape(Rectangle())
             let toggle = { withAnimation { expanded.wrappedValue.toggle() } }
-            #if os(iOS)
             title.accessibilityHidden(true).overlay {
                 if usesNativeReordering {
                     ServerGroupMoveHandle(server: server, toggle: toggle)
@@ -356,26 +389,14 @@ struct SessionListSection<ServerMenu: View>: View {
                     ServerGroupDragHandle(server: server, toggle: toggle) { moveServer($0, to: server.id) }
                 }
             }
-            #else
-            Button(action: toggle) { title }
-                .accessibilityIdentifier("vvterm.sessions.server.\(server.id)")
-            #endif
             Menu {
                 serverMenu(server)
                 if hasTabs { disconnectButton(server) }
             } label: {
                 Image(systemName: "slider.horizontal.3")
-                    #if os(iOS)
                     .frame(width: 44, height: 44, alignment: .trailing)
-                    #else
-                    .frame(minWidth: 30, minHeight: 36, alignment: .trailing)
-                    #endif
                     .contentShape(Rectangle())
             }
-            #if os(macOS)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            #endif
             .fixedSize()
             .accessibilityLabel(Text("Server Options"))
             .accessibilityValue(Text(verbatim: server.name))
@@ -392,24 +413,15 @@ struct SessionListSection<ServerMenu: View>: View {
                 withAnimation { expanded.wrappedValue.toggle() }
             } label: {
                 Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.forward")
-                    .frame(minWidth: 32, minHeight: 36)
+                    .frame(minWidth: 32, minHeight: Self.headingHeight)
             }
             .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
     }
+    #endif
 
     #if compiler(>=6.4)
-    @available(iOS 27, macOS 27, *)
-    private func reorder(_ difference: ReorderDifference<UUID, ReorderableSingleCollectionIdentifier>) {
-        let before: UUID?
-        switch difference.destination.position {
-        case .before(let id): before = id
-        case .end: before = nil
-        }
-        saveOrder(moving: difference.sources, before: before)
-    }
-
     private func saveOrder(moving sources: [UUID], before: UUID?) {
         var order = groupOrder
         if order.move(sources, before: before, visible: servers, all: serverManager.servers) {
@@ -431,32 +443,49 @@ struct SessionListSection<ServerMenu: View>: View {
         }
     }
 
+    @ViewBuilder
     private func sessionRow(_ entry: SessionListEntry, inset: Bool = false) -> some View {
         let selected = isSelected(entry)
-        return Button { request = .select(entry.id) } label: {
+        let button = Button { request = .select(entry.id) } label: {
             SessionListRow(entry: entry, isSelected: selected)
                 .padding(.horizontal, inset ? 16 : 0)
                 .padding(.vertical, inset ? 10 : 0)
                 .frame(minHeight: inset ? SessionListRow.groupedMinimumHeight : nil)
+                #if os(macOS)
+                .padding(.leading, 8)
+                .frame(minHeight: 32)
+                #endif
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("vvterm.sessions.tab.\(entry.id.tabID)")
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .contextMenu {
-            Button { presentation = .details(entry) } label: { Label("Details", systemImage: "info.circle") }
-            Button(role: .destructive) { presentation = .removal(.tab(entry.id)) } label: {
-                Label("Close Tab", systemImage: "xmark")
-            }
+
+        #if os(macOS)
+        SidebarSessionRow(selected: selected, close: { presentation = .removal(.tab(entry.id)) }) {
+            button
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // Only the confirmation deletes the tab. A destructive swipe action
-            // makes List remove and restore the row while confirmation is pending.
-            Button { presentation = .removal(.tab(entry.id)) } label: {
-                Label("Close Tab", systemImage: "xmark")
-                    .labelStyle(.iconOnly)
+        .contextMenu { tabActions(for: entry) }
+        #else
+        button
+            .contextMenu { tabActions(for: entry) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Only the confirmation deletes the tab. A destructive swipe action
+                // makes List remove and restore the row while confirmation is pending.
+                Button { presentation = .removal(.tab(entry.id)) } label: {
+                    Label("Close Tab", systemImage: "xmark")
+                        .labelStyle(.iconOnly)
+                }
+                .tint(.red)
             }
-            .tint(.red)
+        #endif
+    }
+
+    @ViewBuilder
+    private func tabActions(for entry: SessionListEntry) -> some View {
+        Button { presentation = .details(entry) } label: { Label("Details", systemImage: "info.circle") }
+        Button(role: .destructive) { presentation = .removal(.tab(entry.id)) } label: {
+            Label("Close Tab", systemImage: "xmark")
         }
     }
 
@@ -484,13 +513,3 @@ struct SessionListSection<ServerMenu: View>: View {
         }
     }
 }
-
-#if os(macOS)
-private nonisolated struct ServerGroupDrag: Codable, Transferable {
-    let serverID: UUID
-
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .data).visibility(.ownProcess)
-    }
-}
-#endif

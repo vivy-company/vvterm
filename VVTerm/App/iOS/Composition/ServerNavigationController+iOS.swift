@@ -16,24 +16,35 @@ final class ServerNavigationController: UINavigationController, UINavigationCont
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        updateNavigationBar()
+        updateBars()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        updateNavigationBar()
+        updateBars()
     }
 
     func navigationController(_ navigationController: UINavigationController,
                               willShow viewController: UIViewController, animated: Bool) {
-        let hidden = column != .primary || viewController !== viewControllers.first
-        setNavigationBarHidden(hidden, animated: animated)
+        updateBars(for: viewController, animated: animated)
     }
 
-    private func updateNavigationBar() {
-        let hidden = column != .primary || topViewController !== viewControllers.first
-        guard isNavigationBarHidden != hidden else { return }
-        setNavigationBarHidden(hidden, animated: false)
+    private func updateBars() {
+        updateBars(for: topViewController, animated: false)
+    }
+
+    private func updateBars(for viewController: UIViewController?, animated: Bool) {
+        let hidden = column != .primary || viewController !== viewControllers.first
+        if isNavigationBarHidden != hidden {
+            setNavigationBarHidden(hidden, animated: animated)
+        }
+        if #available(iOS 27.1, *), column == .primary {
+            let hasToolbarItems = viewController?.toolbarItems?.isEmpty == false
+            let hideToolbar = hidden || !hasToolbarItems || traitCollection.verticalBarEdge == .unspecified
+            if isToolbarHidden != hideToolbar {
+                setToolbarHidden(hideToolbar, animated: false)
+            }
+        }
     }
 }
 #endif

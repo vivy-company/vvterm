@@ -42,11 +42,24 @@ struct MacShellSplitHost<Sidebar: View, Detail: View>: NSViewControllerRepresent
         MacShellSplitHostCoordinator()
     }
 
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsViewController: NSSplitViewController,
+        context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, width.isFinite,
+              let height = proposal.height, height.isFinite else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
     func makeNSViewController(context: Context) -> NSSplitViewController {
         let coordinator = context.coordinator
 
         let sidebarHC = NSHostingController(rootView: AnyView(sidebar()))
         let detailHC = NSHostingController(rootView: AnyView(detail()))
+        // The split view sizes its panes. Their contents must not enlarge the window.
+        sidebarHC.sizingOptions = []
+        detailHC.sizingOptions = []
         coordinator.sidebarHostingController = sidebarHC
         coordinator.detailHostingController = detailHC
         coordinator.sidebarContentIdentity = sidebarContentIdentity

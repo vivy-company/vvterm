@@ -117,21 +117,6 @@ struct ZenWindowChromeBridge: NSViewRepresentable {
     }
 }
 
-struct ToolbarBackdrop: View {
-    let color: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            let height = proxy.safeAreaInsets.top > 0 ? proxy.safeAreaInsets.top : 52
-            color
-                .frame(height: height)
-                .frame(maxWidth: .infinity, alignment: .top)
-                .ignoresSafeArea(.container, edges: .top)
-        }
-        .allowsHitTesting(false)
-    }
-}
-
 private struct TerminalCommandBridgeHost<Content: View>: View {
     @EnvironmentObject private var commandBridge: MacShellCommandBridge
     private let content: (MacShellCommandBridge) -> Content
@@ -168,12 +153,7 @@ private struct TerminalZenChromeHost<Content: View>: View {
     var body: some View {
         content(appliesTerminalInsets ? safeAreaInsets : EdgeInsets())
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(backgroundColor)
-            .overlay(alignment: .top) {
-                if !isZenModeEnabled {
-                    ToolbarBackdrop(color: backgroundColor)
-                }
-            }
+            .background(backgroundColor, ignoresSafeAreaEdges: .top)
             .background {
                 if isZenModeEnabled {
                     ZenWindowChromeBridge(contentInsets: $safeAreaInsets)

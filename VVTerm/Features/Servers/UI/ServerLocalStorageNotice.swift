@@ -27,7 +27,8 @@ struct ServerLocalStorageNotice: View {
                                 title: String(localized: "Review"),
                                 handler: { isShowingCloudRecovery = true }
                             )
-                        )
+                        ),
+                        layout: cloudReviewLayout
                     )
                 } else {
                     NoticeBannerView(
@@ -51,5 +52,13 @@ struct ServerLocalStorageNotice: View {
                 resolve: serverManager.resolveAmbiguousCloudRecovery
             ))
         }
+    }
+
+    private var cloudReviewLayout: NoticeBannerView.Layout {
+        #if os(macOS)
+        .stacked
+        #else
+        .inline
+        #endif
     }
 }

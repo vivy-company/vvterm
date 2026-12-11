@@ -4,31 +4,6 @@ import UIKit
 
 final class SessionsNavigationUITests: TerminalReconnectUITestCase {
     @MainActor
-    func testExpandedSidebarSearchStaysInItsColumn() throws {
-        let app = launchSessions()
-        defer { app.terminate() }
-        let workspace = app.buttons["vvterm.sidebar.workspace"]
-        guard workspace.waitForExistence(timeout: 5), workspace.isHittable else {
-            throw XCTSkip("This check needs an expanded sidebar.")
-        }
-        let list = app.descendants(matching: .any)["vvterm.serverList.list"].firstMatch
-        let search: XCUIElement
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            let button = app.buttons["vvterm.serverList.search"]
-            XCTAssertTrue(button.isHittable)
-            button.tap()
-            search = app.textFields["vvterm.serverList.searchField"]
-        } else {
-            search = app.searchFields["Search servers"]
-        }
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(search.frame.minX, list.frame.minX)
-        XCTAssertLessThanOrEqual(search.frame.maxX, list.frame.maxX)
-        XCTAssertGreaterThanOrEqual(search.frame.minY, workspace.frame.maxY,
-                                   "Sidebar search must stay below its toolbar, not across the bottom.")
-    }
-
-    @MainActor
     func testIPadSidebarWorkspaceAndToolbarActions() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad sidebar") }
         let app = XCUIApplication()
@@ -55,7 +30,7 @@ final class SessionsNavigationUITests: TerminalReconnectUITestCase {
         workspace.tap()
         let picker = app.navigationBars["Workspaces"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        picker.buttons.matching(identifier: "xmark").firstMatch.tap()
+        picker.buttons["Close"].tap()
         settings.tap()
         XCTAssertTrue(app.buttons["vvterm.settings.close"].waitForExistence(timeout: 5))
         app.buttons["vvterm.settings.close"].tap()

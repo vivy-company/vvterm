@@ -82,27 +82,13 @@ struct EnvironmentFilterMenu: View {
                 }
             }
         } label: {
-            Label {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(selected?.color ?? Color.primary)
-                        .frame(width: 10, height: 10)
-                    Text(selected?.displayShortName ?? String(localized: "All"))
-                    EnvironmentDisclosureIcon()
-                }
-                .font(.subheadline)
-                .padding(.vertical, 4)
-                .foregroundStyle(.primary)
-                .textCase(nil)
-            } icon: {
-                Image(systemName: selected == nil
-                    ? "line.3.horizontal.decrease.circle"
-                    : "line.3.horizontal.decrease.circle.fill")
-                    .frame(width: ServerListScreen.floatingButtonSize, height: ServerListScreen.floatingButtonSize)
-                    .contentShape(Rectangle())
-            }
+            Label("Environment", systemImage: selected == nil
+                ? "line.3.horizontal.decrease.circle"
+                : "line.3.horizontal.decrease.circle.fill")
+                .labelStyle(.iconOnly)
+                .frame(width: ServerListScreen.floatingButtonSize, height: ServerListScreen.floatingButtonSize)
+                .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text("Environment"))
         .accessibilityValue(Text(selected?.displayName ?? String(localized: "All")))
         .accessibilityIdentifier("vvterm.serverList.environmentFilter")
     }
@@ -127,16 +113,4 @@ struct EnvironmentFilterMenu: View {
     }
 }
 
-private struct EnvironmentDisclosureIcon: View {
-    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 12
-
-    var body: some View {
-        Image(systemName: "chevron.down")
-            .resizable()
-            .scaledToFit()
-            .frame(width: width)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.primary)
-    }
-}
 #endif

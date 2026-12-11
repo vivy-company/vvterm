@@ -1,5 +1,35 @@
 import SwiftUI
 
+extension Color {
+    static let sidebarHoverFill = Color.primary.opacity(0.08)
+}
+
+struct SidebarControlHover<Highlight: Shape>: ViewModifier {
+    let shape: Highlight
+    let isPresented: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    init(in shape: Highlight = Capsule(), isPresented: Bool = false) {
+        self.shape = shape
+        self.isPresented = isPresented
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(isEnabled && (isHovered || isPresented) ? Color.sidebarHoverFill : .clear, in: shape)
+            .onHover { isHovered = $0 }
+    }
+}
+
+struct SidebarPopoverDivider: View {
+    var body: some View {
+        Divider()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+    }
+}
+
 // MARK: - Pill Badge
 
 struct PillBadge: View {

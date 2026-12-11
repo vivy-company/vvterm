@@ -156,15 +156,15 @@ struct iOSContentView: View {
                 GeometryReader { geometry in
                     let singleColumn = ServerNavigationLayoutPolicy.prefersSingleColumn(
                         availableWidth: geometry.size.width,
-                        isPhone: UIDevice.current.userInterfaceIdiom == .phone
+                        isPhone: UIDevice.current.userInterfaceIdiom == .phone,
+                        hasRegularWidth: horizontalSizeClass == .regular
                     )
-                    let showsSidebar = !singleColumn && horizontalSizeClass == .regular
                     AdaptiveServerNavigation(
                         hasSelection: terminalRoute != nil, prefersSingleColumn: singleColumn
                     ) { showDetail in
-                        serverList(isSidebar: showsSidebar, onSelection: showDetail)
+                        serverList(isSidebar: !singleColumn, onSelection: showDetail)
                     } detail: { toggleSidebar in
-                        terminalDestination(onToggleSidebar: showsSidebar ? toggleSidebar : nil)
+                        terminalDestination(onToggleSidebar: singleColumn ? nil : toggleSidebar)
                     }
                 }
                 // Each hosted column owns its keyboard layout. Keep the native

@@ -26,7 +26,7 @@ struct ServerListScreen: View {
     let onServerSelected: (Server) -> Void
     let onActiveConnectionSelected: (Server) -> Void
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.hasVerticalServerToolbar) private var hasVerticalToolbar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var storeManager: StoreManager
     @EnvironmentObject private var appLockManager: AppLockManager
@@ -39,8 +39,8 @@ struct ServerListScreen: View {
     @State private var environmentDeletionError: String?
     @AppStorage(ServerListLayout.defaultsKey) private var layout = ServerListLayout.defaultValue
     @State private var searchText = ""
-    @State private var showingPhoneSearch = false
-    @FocusState private var phoneSearchFocused: Bool
+    @State private var showingSearch = false
+    @FocusState private var searchFocused: Bool
     @State private var serverFormIntent: ServerFormIntent?
     @State private var serverToMove: Server?
     @State private var lockedServerAlert: Server?
@@ -84,14 +84,6 @@ struct ServerListScreen: View {
         !serverManager.workspaces.isEmpty
     }
 
-    private var compactSidebar: Bool {
-        isSidebar && horizontalSizeClass == .compact
-    }
-
-    private var compactRowBackground: Color? {
-        compactSidebar ? Color(uiColor: .secondarySystemGroupedBackground) : nil
-    }
-
     private var serverList: some View {
         let servers = filteredServers
         return Group {
@@ -108,11 +100,9 @@ struct ServerListScreen: View {
                 List {
                     if !isSidebar || !servers.isEmpty {
                         serversSection(servers)
-                            .listRowBackground(compactRowBackground)
                         SessionListSection(servers: servers, tabManager: tabManager,
                                            fileTabs: fileTabs, fileBrowser: fileBrowser, selectedServerID: selectedServerID,
                                            onOpen: onActiveConnectionSelected)
-                            .listRowBackground(compactRowBackground)
                     }
                 }
             }
@@ -131,41 +121,46 @@ struct ServerListScreen: View {
 
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    @ViewBuilder
-    private var searchableServerList: some View {
-        if isPhone {
-            serverList
-        } else if isSidebar {
-            if #available(iOS 26.0, *) {
-                serverList
-                    .contentMargins(.top, 8, for: .scrollContent)
-                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search servers")
-            } else {
-                serverList.searchable(text: $searchText, placement: .navigationBarDrawer, prompt: "Search servers")
-            }
-        } else {
-            serverList.searchable(text: $searchText, prompt: "Search servers")
-        }
+    private var isWidePhoneSidebar: Bool { isPhone && isSidebar }
+
+    private var usesSideToolbar: Bool { isPhone && !isSidebar && hasVerticalToolbar }
+
+    private var floatingControlInsets: EdgeInsets {
+        // Align the trailing control with the native Add button.
+        let side: CGFloat = isSidebar ? (isPhone ? 22 : 10) : 20
+        let bottom: CGFloat = isSidebar ? (isPhone ? 26 : 12) : Self.floatingButtonBottomPadding
+        return EdgeInsets(top: 0, leading: side, bottom: bottom, trailing: side)
     }
 
     private var navigationContent: some View {
         Group {
             if isSidebar {
-                searchableServerList
+                serverList
                     .scrollContentBackground(.hidden)
-                    .background {
-                        if compactSidebar {
-                            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-                        }
-                    }
             } else {
-                searchableServerList
+                serverList
                     .navigationTitle("Servers")
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
         .listStyle(.sidebar)
+        .background {
+            if !isSidebar && layout == .grouped {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            }
+        }
         .toolbar {
+            if usesSideToolbar {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button { showingSearch = true } label: {
+                        Label("Search servers", systemImage: "magnifyingglass")
+                    }
+                    .accessibilityIdentifier("vvterm.serverList.search")
+                    if selectedWorkspace != nil {
+                        environmentFilterMenu
+                    }
+                }
+            }
             ToolbarItem(placement: .principal) {
                 workspaceToolbarButton.accessibilityIdentifier("vvterm.sidebar.workspace")
             }
@@ -180,32 +175,32 @@ struct ServerListScreen: View {
         }
     }
 
-    private var phoneSearchControl: some View {
+    private var searchControl: some View {
         HStack(spacing: 0) {
             Image(systemName: "magnifyingglass")
                 .frame(width: Self.floatingButtonSize, height: Self.floatingButtonSize)
                 .accessibilityHidden(true)
                 .overlay {
-                    if !showingPhoneSearch {
-                        Button { showingPhoneSearch = true } label: {
+                    if !showingSearch {
+                        Button { showingSearch = true } label: {
                             Color.clear.contentShape(Rectangle())
                         }
                         .accessibilityLabel(Text("Search servers"))
                         .accessibilityIdentifier("vvterm.serverList.search")
                     }
                 }
-            if showingPhoneSearch {
+            if showingSearch {
                 TextField("Search servers", text: $searchText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
-                    .focused($phoneSearchFocused)
-                    .onAppear { phoneSearchFocused = true }
+                    .focused($searchFocused)
+                    .onAppear { searchFocused = true }
                     .accessibilityIdentifier("vvterm.serverList.searchField")
                 Button {
-                    phoneSearchFocused = false
+                    searchFocused = false
                     searchText = ""
-                    showingPhoneSearch = false
+                    showingSearch = false
                 } label: {
                     Label("Close", systemImage: "xmark.circle.fill")
                         .frame(minWidth: Self.floatingButtonSize, minHeight: Self.floatingButtonSize)
@@ -220,10 +215,12 @@ struct ServerListScreen: View {
     var body: some View {
         navigationContent
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            if isPhone || (layout == .grouped && selectedWorkspace != nil) {
+            let floatsSearch = !usesSideToolbar || showingSearch
+            let floatsFilter = selectedWorkspace != nil && !usesSideToolbar
+            if floatsSearch || floatsFilter {
                 HStack(spacing: 8) {
-                    if isPhone { phoneSearchControl }
-                    if selectedWorkspace != nil {
+                    if floatsSearch { searchControl }
+                    if floatsFilter {
                         environmentFilterMenu
                             .adaptiveGlassCircle()
                     }
@@ -231,11 +228,11 @@ struct ServerListScreen: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .animation(showingPhoneSearch && !reduceMotion ? .easeInOut(duration: 0.25) : nil, value: showingPhoneSearch)
-                .padding(.horizontal, 16)
-                .padding(.bottom, Self.floatingButtonBottomPadding)
+                .animation(showingSearch && !reduceMotion ? .easeInOut(duration: 0.25) : nil, value: showingSearch)
+                .padding(floatingControlInsets)
             }
         }
+        .ignoresSafeArea(.container, edges: isWidePhoneSidebar ? .bottom : [])
         .sheet(isPresented: $showingAddWorkspace) {
             NavigationStack {
                 WorkspaceFormSheet(
@@ -467,7 +464,7 @@ struct ServerListScreen: View {
                 }
             }
         } header: {
-            serversHeader
+            Text("Servers")
         }
     }
 
@@ -495,27 +492,6 @@ struct ServerListScreen: View {
             onWake: { startWake(for: server) },
             onLockedTap: { lockedServerAlert = server }
         )
-    }
-
-    private var serversHeader: some View {
-        HStack {
-            Text("Servers")
-
-            Spacer()
-
-            if !isPhone, selectedWorkspace != nil {
-                environmentFilterMenu
-                    .labelStyle(.titleOnly)
-                    .buttonStyle(.plain)
-                    .padding(.trailing, disclosureHeaderAdjustment)
-            }
-        }
-    }
-
-    // Match the trailing inset of the native disclosure button.
-    private var disclosureHeaderAdjustment: CGFloat {
-        if #available(iOS 17, *) { return -8 }
-        return 0
     }
 
     private var environmentFilterMenu: some View {
@@ -598,6 +574,13 @@ struct ServerListScreen: View {
 
     private func server(for serverId: UUID) -> Server? {
         serverManager.servers.first { $0.id == serverId }
+    }
+}
+
+private extension EnvironmentValues {
+    var hasVerticalServerToolbar: Bool {
+        if #available(iOS 27.1, *) { return toolbarVerticalEdge != nil }
+        return false
     }
 }
 #endif
