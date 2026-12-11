@@ -12,16 +12,8 @@ struct TerminalConnectionStatusView: View {
     @ViewBuilder
     var body: some View {
         switch presentation {
-        case .hidden:
+        case .hidden, .connecting:
             EmptyView()
-        case .connecting(let serverName):
-            progressCard(
-                message: String(
-                    format: String(localized: "Connecting to %@..."),
-                    serverName
-                ),
-                tint: .secondary
-            )
         case .disconnected(let message):
             BlockingStatusView(surfaceStyle: surfaceStyle) {
                 VStack(spacing: 16) {
@@ -61,19 +53,6 @@ struct TerminalConnectionStatusView: View {
                 }
                 .multilineTextAlignment(.center)
             }
-        }
-    }
-
-    private func progressCard(message: String, tint: Color) -> some View {
-        BlockingStatusView(showsScrim: false, surfaceStyle: surfaceStyle) {
-            VStack(spacing: 12) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                Text(message)
-                    .foregroundStyle(tint)
-            }
-            .padding(.vertical, 6)
-            .multilineTextAlignment(.center)
         }
     }
 }

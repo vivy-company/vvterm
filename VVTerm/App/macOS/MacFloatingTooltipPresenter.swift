@@ -9,7 +9,7 @@ final class MacFloatingTooltipPresenter {
     weak var anchorView: NSView?
     private var panel: NSPanel?
 
-    private static let cornerRadius: CGFloat = 14
+    private static let shadowPadding: CGFloat = 16
 
     func show<Content: View>(
         relativeTo anchorView: NSView,
@@ -17,37 +17,38 @@ final class MacFloatingTooltipPresenter {
     ) {
         guard let parentWindow = anchorView.window else { return }
 
-        let usesSystemGlass = Self.supportsNativeGlass
-        let hostingView = NSHostingView(rootView: AnyView(content()))
+        let paddedContent = content()
+            .padding(Self.shadowPadding)
+        let hostingView = NSHostingView(rootView: AnyView(paddedContent))
+        hostingView.safeAreaRegions = []
         hostingView.wantsLayer = true
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
-        let fittingSize = hostingView.fittingSize
-        guard fittingSize.width > 0, fittingSize.height > 0 else { return }
+        let paddedSize = hostingView.fittingSize
+        let cardSize = NSSize(
+            width: max(paddedSize.width - Self.shadowPadding * 2, 0),
+            height: max(paddedSize.height - Self.shadowPadding * 2, 0)
+        )
+        guard cardSize.width > 0, cardSize.height > 0 else { return }
 
         let anchorRectInWindow = anchorView.convert(anchorView.bounds, to: nil)
         let anchorRectOnScreen = parentWindow.convertToScreen(anchorRectInWindow)
         let screenFrame = (parentWindow.screen ?? NSScreen.main)?.visibleFrame
 
-        let origin = Self.resolveOrigin(
+        let cardOrigin = Self.resolveOrigin(
             anchorRect: anchorRectOnScreen,
-            panelSize: fittingSize,
+            panelSize: cardSize,
             visibleScreenFrame: screenFrame
         )
-        let panelFrame = NSRect(origin: origin, size: fittingSize)
+        let panelFrame = NSRect(
+            x: cardOrigin.x - Self.shadowPadding,
+            y: cardOrigin.y - Self.shadowPadding,
+            width: paddedSize.width,
+            height: paddedSize.height
+        )
 
         let panel = self.panel ?? makePanel()
-        if usesSystemGlass, #available(macOS 26.0, *) {
-            let glassView = NSGlassEffectView(frame: NSRect(origin: .zero, size: fittingSize))
-            glassView.style = .regular
-            glassView.cornerRadius = Self.cornerRadius
-            hostingView.frame = glassView.bounds
-            hostingView.autoresizingMask = [.width, .height]
-            glassView.contentView = hostingView
-            panel.contentView = glassView
-        } else {
-            panel.contentView = hostingView
-        }
-
+        panel.appearance = parentWindow.effectiveAppearance
+        panel.contentView = hostingView
         panel.setFrame(panelFrame, display: true)
         if panel.parent !== parentWindow {
             panel.parent?.removeChildWindow(panel)
@@ -64,13 +65,6 @@ final class MacFloatingTooltipPresenter {
         panel.contentView = nil
     }
 
-    static var supportsNativeGlass: Bool {
-        if #available(macOS 26.0, *) {
-            return !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        }
-        return false
-    }
-
     isolated deinit {
         dismiss()
     }
@@ -84,7 +78,9 @@ final class MacFloatingTooltipPresenter {
         )
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        // Native Liquid Glass renders its own elevation shadow & specular bezel;
+        // disabling the borderless window-server shadow prevents a dark backing halo.
+        panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = true
         panel.level = .floating
@@ -163,11 +159,15 @@ struct SidebarTabTooltipCard: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var usesFallbackChrome: Bool {
-        reduceTransparency || !MacFloatingTooltipPresenter.supportsNativeGlass
-    }
+    private static let cornerRadius: CGFloat = 14
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        cardBody
+            .modifier(TooltipGlassSurfaceModifier(shape: shape, reduceTransparency: reduceTransparency))
+    }
+
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(headerTitle)
                 .font(.system(size: 13, weight: .semibold))
@@ -180,18 +180,6 @@ struct SidebarTabTooltipCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .frame(minWidth: 210, maxWidth: 300, alignment: .leading)
-        .background {
-            if usesFallbackChrome {
-                fallbackBackground
-            }
-        }
-        .overlay {
-            if usesFallbackChrome {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var headerTitle: String {
@@ -281,15 +269,37 @@ struct SidebarTabTooltipCard: View {
             }
         }
     }
+}
+
+private struct TooltipGlassSurfaceModifier: ViewModifier {
+    let shape: RoundedRectangle
+    let reduceTransparency: Bool
 
     @ViewBuilder
-    private var fallbackBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    func body(content: Content) -> some View {
         if reduceTransparency {
-            shape.fill(Color(nsColor: .windowBackgroundColor))
+            content
+                .background(Color(nsColor: .windowBackgroundColor), in: shape)
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 1))
+                .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+        } else if #available(macOS 26.0, *) {
+            #if swift(>=6.1)
+            content
+                .glassEffect(.clear, in: shape)
+                .shadow(color: .black.opacity(0.24), radius: 12, y: 5)
+            #else
+            fallbackSurface(content)
+            #endif
         } else {
-            shape.fill(.regularMaterial)
+            fallbackSurface(content)
         }
+    }
+
+    private func fallbackSurface(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
+            .shadow(color: .black.opacity(0.24), radius: 12, y: 5)
     }
 }
 #endif

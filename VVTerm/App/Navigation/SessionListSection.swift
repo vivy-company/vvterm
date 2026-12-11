@@ -26,12 +26,25 @@ struct SessionListSection<ServerMenu: View>: View {
     @AppStorage(SessionTabOrder.defaultsKey) private var tabOrder = SessionTabOrder()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var activeTabDrag: ActiveTabDrag?
+    @State private var activeServerDrag: ActiveServerDrag?
+    @State private var measuredSectionHeights: [UUID: CGFloat] = [:]
 
     private struct ActiveTabDrag: Equatable {
         let serverID: UUID
         let tabID: UUID
         let grabOffsetInRow: CGFloat
         var visualOffsetY: CGFloat
+    }
+
+    private struct ActiveServerDrag: Equatable {
+        let serverID: UUID
+        let grabOffsetInSection: CGFloat
+        var visualOffsetY: CGFloat
+    }
+
+    private static var serverGroupsCoordinateSpace: String { "vvterm.serverGroups" }
+    private var liveReorderAnimation: Animation? {
+        reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)
     }
     #endif
     @State private var request: TabRequest?
@@ -138,6 +151,7 @@ struct SessionListSection<ServerMenu: View>: View {
         unlockedServerIDs?.contains(server.id) == false
     }
 
+    #if os(iOS)
     private var sections: some DynamicViewContent {
         let order = onConnect == nil ? ServerGroupOrder() : groupOrder
         return ForEach(order.ordered(servers)) { server in
@@ -147,6 +161,7 @@ struct SessionListSection<ServerMenu: View>: View {
             }
         }
     }
+    #endif
 
     private func entries(for server: Server) -> [SessionListEntry] {
         guard !isLocked(server) else { return [] }
@@ -181,18 +196,6 @@ struct SessionListSection<ServerMenu: View>: View {
         } else {
             standardSections
         }
-        #elseif os(macOS) && compiler(>=6.4)
-        if #available(macOS 27, *), onConnect != nil {
-            LazyVStack(spacing: 4) { sections.reorderable() }
-                .reorderContainer(for: Server.self) { change in
-                    switch change.destination.position {
-                    case .before(let target): saveOrder(moving: change.sources, before: target)
-                    case .end: saveOrder(moving: change.sources, before: nil)
-                    }
-                }
-        } else {
-            standardSections
-        }
         #else
         standardSections
         #endif
@@ -208,13 +211,37 @@ struct SessionListSection<ServerMenu: View>: View {
         }
         #else
         if onConnect != nil {
-            ForEach(groupOrder.ordered(servers)) { server in
-                serverSection(server: server, entries: entries(for: server))
-                    .draggable(ServerGroupDrag(serverID: server.id))
-                    .dropDestination(for: ServerGroupDrag.self) { items, _ in
-                        guard let source = items.first?.serverID else { return false }
-                        return moveServer(source, to: server.id)
+            let orderedServers = groupOrder.ordered(servers)
+            VStack(alignment: .leading, spacing: ServerGroupLiveReorderPolicy.sectionSpacing) {
+                ForEach(orderedServers) { server in
+                    let isDragged = activeServerDrag?.serverID == server.id
+                    let offsetY = isDragged ? (activeServerDrag?.visualOffsetY ?? 0) : 0
+                    serverSection(
+                        server: server,
+                        entries: entries(for: server),
+                        canReorderServer: orderedServers.count > 1,
+                        isDraggingServer: isDragged
+                    )
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear
+                                .onAppear {
+                                    recordSectionHeight(proxy.size.height, for: server.id)
+                                }
+                                .onChange(of: proxy.size.height) { newHeight in
+                                    recordSectionHeight(newHeight, for: server.id)
+                                }
+                        }
                     }
+                    .offset(y: offsetY)
+                    .zIndex(isDragged ? 20 : (activeTabDrag?.serverID == server.id ? 5 : 0))
+                }
+            }
+            .coordinateSpace(name: Self.serverGroupsCoordinateSpace)
+            .animation(liveReorderAnimation, value: orderedServers.map(\.id))
+            .onDisappear {
+                activeServerDrag = nil
+                activeTabDrag = nil
             }
         }
         #endif
@@ -230,7 +257,12 @@ struct SessionListSection<ServerMenu: View>: View {
             let tabs = entries(for: server)
             let expanded = expansion(for: server)
             ReorderableServerGroup(entries: tabs, expanded: expanded) {
-                groupHeading(server, expanded: expanded, hasTabs: !tabs.isEmpty)
+                groupHeading(
+                    server,
+                    expanded: expanded,
+                    hasTabs: !tabs.isEmpty,
+                    statusIndicator: SessionListEntry.serverStatusIndicator(for: tabs)
+                )
                     .foregroundStyle(.secondary)
             } row: { entry in
                 sessionRow(entry, inset: true)
@@ -345,17 +377,29 @@ struct SessionListSection<ServerMenu: View>: View {
     }
 
     @ViewBuilder
-    private func serverSection(server: Server, entries: [SessionListEntry]) -> some View {
+    private func serverSection(
+        server: Server,
+        entries: [SessionListEntry],
+        canReorderServer: Bool = false,
+        isDraggingServer: Bool = false
+    ) -> some View {
         let expanded = expansion(for: server)
         #if os(iOS)
+        let statusIndicator = SessionListEntry.serverStatusIndicator(for: entries)
         if #available(iOS 17.0, *) {
             Section(isExpanded: expanded) {
                 groupRows(server: server, entries: entries)
             } header: {
                 if onConnect != nil {
-                    groupHeading(server, expanded: expanded, hasTabs: !entries.isEmpty)
+                    groupHeading(
+                        server,
+                        expanded: expanded,
+                        hasTabs: !entries.isEmpty,
+                        statusIndicator: statusIndicator
+                    )
                 } else {
-                    serverLabel(server).contextMenu { disconnectButton(server) }
+                    serverLabel(server, statusIndicator: statusIndicator)
+                        .contextMenu { disconnectButton(server) }
                 }
             }
         } else {
@@ -363,13 +407,19 @@ struct SessionListSection<ServerMenu: View>: View {
                 if expanded.wrappedValue { groupRows(server: server, entries: entries) }
             } header: {
                 if onConnect != nil {
-                    manualGroupHeading(server, expanded: expanded, hasTabs: !entries.isEmpty)
+                    manualGroupHeading(
+                        server,
+                        expanded: expanded,
+                        hasTabs: !entries.isEmpty,
+                        statusIndicator: statusIndicator
+                    )
                 } else {
                     Button {
                         withAnimation { expanded.wrappedValue.toggle() }
                     } label: {
                         HStack {
-                            serverLabel(server).contextMenu { disconnectButton(server) }
+                            serverLabel(server, statusIndicator: statusIndicator)
+                                .contextMenu { disconnectButton(server) }
                             Spacer()
                             Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
                         }
@@ -380,10 +430,12 @@ struct SessionListSection<ServerMenu: View>: View {
         }
         #else
         if onConnect != nil {
+            let isDraggingTabInServer = activeTabDrag?.serverID == server.id
             VStack(alignment: .leading, spacing: 0) {
                 ServerGroupHeading(
                     server: server,
                     expanded: expanded,
+                    statusIndicator: SessionListEntry.serverStatusIndicator(for: entries),
                     showsTabButtons: !isLocked(server),
                     hasStatsTab: statsTabs.hasOpenTab(for: server.id),
                     onOpenStats: { request = .openStats(server.id) },
@@ -398,20 +450,43 @@ struct SessionListSection<ServerMenu: View>: View {
                         if !entries.isEmpty { disconnectButton(server) }
                     }
                 )
+                .highPriorityGesture(
+                    serverReorderGesture(for: server),
+                    including: canReorderServer ? .all : .subviews
+                )
+
                 ServerGroupDisclosureLayout(progress: expanded.wrappedValue ? 1 : 0) {
                     VStack(alignment: .leading, spacing: 2) {
                         groupRows(server: server, entries: entries)
                     }
                     .padding(.top, 2)
                 }
-                .clipped()
+                .modifier(ConditionalClipModifier(isClipped: !isDraggingTabInServer && !isDraggingServer))
                 .disabled(!expanded.wrappedValue)
-                .allowsHitTesting(expanded.wrappedValue)
+                .allowsHitTesting(expanded.wrappedValue && !isDraggingServer)
                 .accessibilityHidden(!expanded.wrappedValue)
             }
             .padding(.vertical, 4)
-            .contentShape(Rectangle())
-            .contentShape(.dragPreview, Rectangle())
+            .background {
+                if isDraggingServer {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.sidebarHoverFill.opacity(0.65))
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if isDraggingServer {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(isDraggingServer ? 1.015 : 1.0)
+            .shadow(
+                color: .black.opacity(isDraggingServer ? 0.22 : 0),
+                radius: isDraggingServer ? 10 : 0,
+                y: isDraggingServer ? 4 : 0
+            )
             .contextMenu {
                 if !isLocked(server) {
                     newTabMenuItems(for: server)
@@ -447,10 +522,7 @@ struct SessionListSection<ServerMenu: View>: View {
             }
         }
         .coordinateSpace(name: coordinateSpace)
-        .animation(
-            reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86),
-            value: entries.map(\.id)
-        )
+        .animation(liveReorderAnimation, value: entries.map(\.id))
         tabAction(server: server, entries: entries)
         #else
         ForEach(entries) { entry in
@@ -566,11 +638,22 @@ struct SessionListSection<ServerMenu: View>: View {
     #endif
 
     #if os(iOS)
-    private func serverLabel(_ server: Server) -> some View {
+    private func serverLabel(
+        _ server: Server,
+        statusIndicator: SessionConnectionStatus.Indicator? = nil
+    ) -> some View {
         Label {
-            Text(server.name)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            HStack(spacing: 5) {
+                Text(server.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let statusIndicator {
+                    Circle()
+                        .fill(statusIndicator.color)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                }
+            }
         } icon: {
             ServerIconView(server: server, size: sectionIconSize)
         }
@@ -578,9 +661,14 @@ struct SessionListSection<ServerMenu: View>: View {
         .accessibilityIdentifier("vvterm.sessions.server.\(server.id)")
     }
 
-    private func groupHeading(_ server: Server, expanded: Binding<Bool>, hasTabs: Bool) -> some View {
+    private func groupHeading(
+        _ server: Server,
+        expanded: Binding<Bool>,
+        hasTabs: Bool,
+        statusIndicator: SessionConnectionStatus.Indicator?
+    ) -> some View {
         HStack(spacing: 2) {
-            let title = serverLabel(server)
+            let title = serverLabel(server, statusIndicator: statusIndicator)
                 .frame(maxWidth: .infinity, minHeight: Self.headingHeight, alignment: .leading)
                 .contentShape(Rectangle())
             let toggle = { withAnimation { expanded.wrappedValue.toggle() } }
@@ -608,9 +696,19 @@ struct SessionListSection<ServerMenu: View>: View {
         .contentShape(Rectangle())
     }
 
-    private func manualGroupHeading(_ server: Server, expanded: Binding<Bool>, hasTabs: Bool) -> some View {
+    private func manualGroupHeading(
+        _ server: Server,
+        expanded: Binding<Bool>,
+        hasTabs: Bool,
+        statusIndicator: SessionConnectionStatus.Indicator?
+    ) -> some View {
         HStack(spacing: 2) {
-            groupHeading(server, expanded: expanded, hasTabs: hasTabs)
+            groupHeading(
+                server,
+                expanded: expanded,
+                hasTabs: hasTabs,
+                statusIndicator: statusIndicator
+            )
             Button {
                 withAnimation { expanded.wrappedValue.toggle() }
             } label: {
@@ -623,7 +721,7 @@ struct SessionListSection<ServerMenu: View>: View {
     }
     #endif
 
-    #if compiler(>=6.4)
+    #if os(iOS) && compiler(>=6.4)
     private func saveOrder(moving sources: [UUID], before: UUID?) {
         var order = groupOrder
         if order.move(sources, before: before, visible: servers, all: serverManager.servers) {
@@ -632,20 +730,77 @@ struct SessionListSection<ServerMenu: View>: View {
     }
     #endif
 
+    #if os(iOS)
     private func moveServer(_ source: UUID, to target: UUID) -> Bool {
         var order = groupOrder
         guard order.move(source, to: target, visible: servers, all: serverManager.servers) else { return false }
         withAnimation { groupOrder = order }
         return true
     }
+    #endif
 
     #if os(macOS)
+    private func recordSectionHeight(_ height: CGFloat, for serverID: UUID) {
+        guard height.isFinite, height > 0 else { return }
+        if abs((measuredSectionHeights[serverID] ?? 0) - height) > 0.5 {
+            measuredSectionHeights[serverID] = height
+        }
+    }
+
+    private func serverReorderGesture(for server: Server) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.serverGroupsCoordinateSpace))
+            .onChanged { gesture in
+                let liveServers = groupOrder.ordered(servers)
+                guard liveServers.count > 1,
+                      let currentIndex = liveServers.firstIndex(where: { $0.id == server.id }) else {
+                    return
+                }
+                let heights = liveServers.map { measuredSectionHeights[$0.id] ?? 64 }
+                let origins = ServerGroupLiveReorderPolicy.minYs(heights: heights)
+
+                let grabOffset: CGFloat
+                if let existing = activeServerDrag, existing.serverID == server.id {
+                    grabOffset = existing.grabOffsetInSection
+                } else {
+                    grabOffset = gesture.startLocation.y - origins[currentIndex]
+                }
+
+                let resolved = ServerGroupLiveReorderPolicy.resolve(
+                    pointerY: gesture.location.y,
+                    grabOffsetInSection: grabOffset,
+                    currentIndex: currentIndex,
+                    heights: heights
+                )
+
+                if resolved.targetIndex != currentIndex {
+                    let targetServerID = liveServers[resolved.targetIndex].id
+                    var order = groupOrder
+                    if order.move(server.id, to: targetServerID, visible: servers, all: serverManager.servers) {
+                        withAnimation(liveReorderAnimation) {
+                            groupOrder = order
+                        }
+                    }
+                }
+
+                activeServerDrag = ActiveServerDrag(
+                    serverID: server.id,
+                    grabOffsetInSection: grabOffset,
+                    visualOffsetY: resolved.visualOffsetY
+                )
+            }
+            .onEnded { _ in
+                withAnimation(liveReorderAnimation) {
+                    activeServerDrag = nil
+                }
+            }
+    }
+
     private func tabReorderGesture(
         for entry: SessionListEntry,
         server: Server,
         coordinateSpace: String
     ) -> some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .named(coordinateSpace))
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(coordinateSpace))
             .onChanged { gesture in
                 let liveEntries = entries(for: server)
                 guard liveEntries.count > 1,
@@ -673,7 +828,7 @@ struct SessionListSection<ServerMenu: View>: View {
                     var order = tabOrder
                     let targetTabID = liveEntries[resolved.targetIndex].id.tabID
                     if order.move(entry.id.tabID, to: targetTabID, in: liveEntries, for: server.id) {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)) {
+                        withAnimation(liveReorderAnimation) {
                             tabOrder = order
                         }
                     }
@@ -687,7 +842,7 @@ struct SessionListSection<ServerMenu: View>: View {
                 )
             }
             .onEnded { _ in
-                withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)) {
+                withAnimation(liveReorderAnimation) {
                     activeTabDrag = nil
                 }
             }
@@ -811,3 +966,18 @@ struct SessionListSection<ServerMenu: View>: View {
     }
     #endif
 }
+
+#if os(macOS)
+private struct ConditionalClipModifier: ViewModifier {
+    let isClipped: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isClipped {
+            content.clipped()
+        } else {
+            content
+        }
+    }
+}
+#endif

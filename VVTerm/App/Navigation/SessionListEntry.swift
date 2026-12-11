@@ -86,4 +86,14 @@ struct SessionListEntry: Identifiable {
             return $0.id.tabID.uuidString < $1.id.tabID.uuidString
         }
     }
+
+    static func serverStatusIndicator(for entries: [Self]) -> SessionConnectionStatus.Indicator? {
+        guard !entries.isEmpty else { return nil }
+        let indicators = Set(entries.map(\.statusIndicator))
+        if indicators.contains(.failed) { return .failed }
+        if indicators.contains(.busy) { return .busy }
+        if indicators.contains(.connected) { return .connected }
+        if indicators.contains(.ready) { return .ready }
+        return .disconnected
+    }
 }

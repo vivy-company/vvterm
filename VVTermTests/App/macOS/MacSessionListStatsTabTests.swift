@@ -147,5 +147,47 @@ struct MacSessionListStatsTabTests {
         )
         #expect(restored.ordered([otherEntry], for: serverB).map(\.id.tabID) == [otherEntry.id.tabID])
     }
+
+    @Test
+    func serverStatusIndicatorPrioritizesConnectedOverReadyAndSurfacesFailures() {
+        let serverID = UUID()
+        let connectedTerminal = SessionListEntry(
+            id: .terminal(serverID: serverID, tabID: UUID()),
+            title: "Terminal",
+            createdAt: .now,
+            panes: [
+                .init(
+                    id: UUID(),
+                    title: "zsh",
+                    status: .connected,
+                    transport: .ssh,
+                    remoteSession: "off"
+                )
+            ],
+            fileStatus: nil,
+            path: nil
+        )
+        let readyStats = SessionListEntry(
+            id: .stats(serverID: serverID, tabID: UUID()),
+            title: "Activity Monitor",
+            createdAt: .now,
+            panes: [],
+            fileStatus: .ready,
+            path: nil
+        )
+        let failedFiles = SessionListEntry(
+            id: .files(serverID: serverID, tabID: UUID()),
+            title: "/root",
+            createdAt: .now,
+            panes: [],
+            fileStatus: .failed("Permission denied"),
+            path: "/root"
+        )
+
+        #expect(SessionListEntry.serverStatusIndicator(for: []) == nil)
+        #expect(SessionListEntry.serverStatusIndicator(for: [readyStats]) == .ready)
+        #expect(SessionListEntry.serverStatusIndicator(for: [connectedTerminal, readyStats]) == .connected)
+        #expect(SessionListEntry.serverStatusIndicator(for: [connectedTerminal, failedFiles]) == .failed)
+    }
 }
 #endif

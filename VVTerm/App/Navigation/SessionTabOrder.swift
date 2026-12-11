@@ -36,6 +36,92 @@ nonisolated enum SessionTabLiveReorderPolicy {
     }
 }
 
+/// Pure variable-height vertical live-drag reorder geometry for macOS server sections.
+nonisolated enum ServerGroupLiveReorderPolicy {
+    static let sectionSpacing: CGFloat = 4
+    static let overscrollMargin: CGFloat = 6
+
+    static func minYs(
+        heights: [CGFloat],
+        spacing: CGFloat = sectionSpacing
+    ) -> [CGFloat] {
+        var result: [CGFloat] = []
+        result.reserveCapacity(heights.count)
+        var cursor: CGFloat = 0
+        for height in heights {
+            result.append(cursor)
+            let safeHeight = height.isFinite ? max(height, 0) : 0
+            cursor += safeHeight + spacing
+        }
+        return result
+    }
+
+    /// Resolves the target index and continuous visual offset for a dragged server section.
+    /// Uses asymmetric leading-edge midpoint crossing so unequal heights never ping-pong.
+    static func resolve(
+        pointerY: CGFloat,
+        grabOffsetInSection: CGFloat,
+        currentIndex: Int,
+        heights: [CGFloat],
+        spacing: CGFloat = sectionSpacing
+    ) -> (targetIndex: Int, visualOffsetY: CGFloat) {
+        let count = heights.count
+        guard count > 1,
+              currentIndex >= 0,
+              currentIndex < count,
+              pointerY.isFinite,
+              grabOffsetInSection.isFinite else {
+            let clamped = count > 0 ? min(max(currentIndex, 0), count - 1) : 0
+            return (clamped, 0)
+        }
+
+        let safeHeights = heights.map { $0.isFinite ? max($0, 1) : 1 }
+        let draggedHeight = safeHeights[currentIndex]
+        let totalHeight = safeHeights.reduce(0, +) + CGFloat(count - 1) * spacing
+        let maxTopY = max(totalHeight - draggedHeight, 0)
+        let desiredTopY = min(
+            max(pointerY - grabOffsetInSection, -overscrollMargin),
+            maxTopY + overscrollMargin
+        )
+
+        let origins = minYs(heights: safeHeights, spacing: spacing)
+        let currentMinY = origins[currentIndex]
+        var targetIndex = currentIndex
+
+        if desiredTopY > currentMinY {
+            let draggedBottomY = desiredTopY + draggedHeight
+            while targetIndex + 1 < count {
+                let nextIndex = targetIndex + 1
+                let nextMidY = origins[nextIndex] + safeHeights[nextIndex] / 2
+                if draggedBottomY > nextMidY {
+                    targetIndex = nextIndex
+                } else {
+                    break
+                }
+            }
+        } else if desiredTopY < currentMinY {
+            while targetIndex > 0 {
+                let prevIndex = targetIndex - 1
+                let prevMidY = origins[prevIndex] + safeHeights[prevIndex] / 2
+                if desiredTopY < prevMidY {
+                    targetIndex = prevIndex
+                } else {
+                    break
+                }
+            }
+        }
+
+        var reorderedHeights = safeHeights
+        if targetIndex != currentIndex {
+            let moved = reorderedHeights.remove(at: currentIndex)
+            reorderedHeights.insert(moved, at: targetIndex)
+        }
+        let targetOrigins = minYs(heights: reorderedHeights, spacing: spacing)
+        let visualOffsetY = desiredTopY - targetOrigins[targetIndex]
+        return (targetIndex, visualOffsetY)
+    }
+}
+
 /// Persisted per-server display order for sidebar tabs (Terminal, Files, Stats).
 /// Unranked tabs follow the saved order chronologically.
 nonisolated struct SessionTabOrder: RawRepresentable, Equatable, Sendable {

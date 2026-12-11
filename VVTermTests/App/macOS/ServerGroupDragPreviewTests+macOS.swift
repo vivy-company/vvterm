@@ -128,5 +128,44 @@ struct ServerGroupDragPreviewTests {
         )
         #expect(pastEnd.targetIndex == 2)
     }
+
+    @Test
+    func serverGroupLiveReorderHandlesVariableHeightsWithoutPingPong() {
+        // Tall section (170pt) above short section (36pt), spacing 4pt.
+        let heights: [CGFloat] = [170, 36]
+        let grabOffset: CGFloat = 14
+
+        // Drag tall section down so its bottom (23 + 170 = 193) crosses short midpoint (174 + 18 = 192).
+        let swapDown = ServerGroupLiveReorderPolicy.resolve(
+            pointerY: 23 + grabOffset,
+            grabOffsetInSection: grabOffset,
+            currentIndex: 0,
+            heights: heights
+        )
+        #expect(swapDown.targetIndex == 1)
+        // Post-swap origin of index 1 is 36 + 4 = 40; visual position remains 40 + (-17) = 23.
+        #expect(40 + swapDown.visualOffsetY == 23)
+
+        // Immediately evaluating the same pointer position after swap must NOT bounce back up.
+        let postSwapHeights: [CGFloat] = [36, 170]
+        let steady = ServerGroupLiveReorderPolicy.resolve(
+            pointerY: 23 + grabOffset,
+            grabOffsetInSection: grabOffset,
+            currentIndex: 1,
+            heights: postSwapHeights
+        )
+        #expect(steady.targetIndex == 1)
+        #expect(40 + steady.visualOffsetY == 23)
+
+        // Dragging up past short section's midpoint (18) swaps cleanly back to index 0.
+        let swapUp = ServerGroupLiveReorderPolicy.resolve(
+            pointerY: 16 + grabOffset,
+            grabOffsetInSection: grabOffset,
+            currentIndex: 1,
+            heights: postSwapHeights
+        )
+        #expect(swapUp.targetIndex == 0)
+        #expect(swapUp.visualOffsetY == 16)
+    }
 }
 #endif

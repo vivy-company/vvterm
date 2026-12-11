@@ -4,6 +4,7 @@ import SwiftUI
 struct ServerGroupHeading<Options: View>: View {
     let server: Server
     @Binding var expanded: Bool
+    var statusIndicator: SessionConnectionStatus.Indicator? = nil
     let showsTabButtons: Bool
     let hasStatsTab: Bool
     let onOpenStats: () -> Void
@@ -108,9 +109,15 @@ struct ServerGroupHeading<Options: View>: View {
     }
 
     private var title: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             ServerIconView(server: server, size: 12)
             Text(server.name).lineLimit(1).truncationMode(.tail)
+            if let statusIndicator {
+                Circle()
+                    .fill(statusIndicator.color)
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }
