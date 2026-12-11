@@ -5,16 +5,20 @@ struct SettingsNavigationIcon: View {
     let color: Color
 
     var body: some View {
-        #if os(iOS)
-        let tile = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        #if os(macOS)
+        let size: CGFloat = 20
+        #else
+        let size: CGFloat = 28
+        #endif
+        let tile = RoundedRectangle(cornerRadius: size / 4, style: .continuous)
         Image(systemName: systemImage)
             .resizable()
             .scaledToFit()
             .fontWeight(.medium)
             .symbolRenderingMode(.monochrome)
             .foregroundStyle(.white)
-            .frame(width: 18, height: 18)
-            .frame(width: 28, height: 28)
+            .padding(size * 5 / 28)
+            .frame(width: size, height: size)
             .background {
                 tile.fill(color)
                 tile.fill(.linearGradient(
@@ -25,9 +29,6 @@ struct SettingsNavigationIcon: View {
                 tile.strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
             }
             .accessibilityHidden(true)
-        #else
-        Image(systemName: systemImage)
-        #endif
     }
 }
 
