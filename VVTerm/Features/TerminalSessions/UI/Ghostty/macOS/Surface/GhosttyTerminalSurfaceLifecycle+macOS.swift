@@ -146,13 +146,27 @@ extension GhosttyTerminalView {
         super.viewDidMoveToWindow()
         // Manage display link based on window attachment
         if window != nil {
+            renderingSetup.updateBackingProperties(
+                view: self,
+                surface: surface?.unsafeCValue,
+                window: window
+            )
+            needsLayout = true
             if useCustomIO, displayLink == nil {
                 setupDisplayLink()
             }
             // Request render to start display link if needed
             DispatchQueue.main.async { [weak self] in
-                self?.requestRender()
-                self?.forceRefresh()
+                guard let self, self.window != nil else { return }
+                if !self.didSignalReady && self.bounds.width > 0 && self.bounds.height > 0 {
+                    self.layoutSubtreeIfNeeded()
+                    if !self.didSignalReady {
+                        self.didSignalReady = true
+                        self.onReady?()
+                    }
+                }
+                self.requestRender()
+                self.forceRefresh()
             }
         } else {
             // Stop display link when removed from window
@@ -194,7 +208,7 @@ extension GhosttyTerminalView {
             surface: surface?.unsafeCValue,
             lastSize: &lastSurfaceSize
         )
-        if didUpdate && !didSignalReady {
+        if !didSignalReady && window != nil && (didUpdate || (lastSurfaceSize.width > 0 && lastSurfaceSize.height > 0)) {
             didSignalReady = true
             onReady?()
         }

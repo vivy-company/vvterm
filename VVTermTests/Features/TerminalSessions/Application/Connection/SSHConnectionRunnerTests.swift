@@ -61,6 +61,15 @@ private actor SSHConnectionRunnerTestRecorder {
 }
 
 @MainActor
+private final class SSHConnectionRunnerTerminalStateBox {
+    var value: SSHConnectionInitialTerminalState
+
+    init(_ value: SSHConnectionInitialTerminalState) {
+        self.value = value
+    }
+}
+
+@MainActor
 private final class SSHConnectionRunnerPendingStateRecorder {
     private(set) var states: [Bool] = []
 
@@ -736,6 +745,64 @@ struct SSHConnectionRunnerTests {
         let credentials: ServerCredentials
         let channel: TerminalOutputChannel
         let shell: ShellHandle
+    }
+
+    @Test
+    func startShellUsesSettledLiveTerminalSizeInsteadOfStaleInitialState() async {
+        let fixture = makeFixture()
+        let recorder = SSHConnectionRunnerTestRecorder()
+        let liveState = await MainActor.run {
+            SSHConnectionRunnerTerminalStateBox(
+                SSHConnectionInitialTerminalState(columns: 80, rows: 24, pixelSize: nil)
+            )
+        }
+
+        let transport = SSHConnectionRunnerTransport(
+            connect: { _, _ in
+                await MainActor.run {
+                    liveState.value = SSHConnectionInitialTerminalState(
+                        columns: 168,
+                        rows: 52,
+                        pixelSize: TerminalPixelSize(width: 1680, height: 1040)
+                    )
+                }
+            },
+            startShell: { columns, rows, _, _, _, _ in
+                await recorder.recordStart(columns: columns, rows: rows)
+                await fixture.channel.finish()
+                return fixture.shell
+            },
+            disconnect: {},
+            closeShell: { _ in },
+            execute: { _, _ in "" }
+        )
+
+        await SSHConnectionRunner.run(
+            server: fixture.server,
+            credentials: fixture.credentials,
+            transport: transport,
+            initialTerminalState: SSHConnectionInitialTerminalState(
+                columns: 80,
+                rows: 24,
+                pixelSize: nil
+            ),
+            currentTerminalState: { liveState.value },
+            logger: Logger(subsystem: "SSHConnectionRunnerTests", category: "Runner"),
+            shouldContinueConnection: { true },
+            onAttempt: { _ in },
+            startupPlan: { .plainShell },
+            restoreMoshShell: { _, _ in nil },
+            registerShell: { _, _ in true },
+            onTitleChange: { _ in },
+            writeOutput: { _ in true },
+            shouldResetClient: { _ in false },
+            onProcessExit: { _, _ in },
+            onFailure: { error in
+                Issue.record("Unexpected runner failure: \(error.localizedDescription)")
+            }
+        )
+
+        #expect(await recorder.recordedStartSizes() == [[168, 52]])
     }
 
     private func makeFixture() -> Fixture {

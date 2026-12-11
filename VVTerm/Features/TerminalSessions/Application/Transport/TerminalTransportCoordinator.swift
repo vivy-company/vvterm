@@ -140,21 +140,25 @@ final class TerminalTransportCoordinator {
         for paneId: UUID,
         cols: Int,
         rows: Int,
-        pixelSize: TerminalPixelSize?
+        pixelSize: TerminalPixelSize?,
+        immediate: Bool = false
     ) {
         guard cols > 0, rows > 0,
               let route = registry.shellRoute(for: paneId) else { return }
-        guard lifetime.shouldScheduleResize(
-            for: paneId,
-            client: route.client,
+        let state = TerminalTransportLifetime.SSHResizeState(
+            clientIdentity: ObjectIdentifier(route.client),
             shellId: route.shellId,
             cols: cols,
             rows: rows,
             pixelSize: pixelSize
-        ) else { return }
+        )
         let registry = registry
         let logger = logger
-        Task(priority: .userInitiated) { [weak registry] in
+        lifetime.scheduleCoalescedResize(
+            for: paneId,
+            state: state,
+            debounce: immediate ? .zero : TerminalTransportLifetime.defaultResizeCoalesceDelay
+        ) { [weak registry] in
             guard registry?.ownsShell(
                 client: route.client,
                 shellId: route.shellId,

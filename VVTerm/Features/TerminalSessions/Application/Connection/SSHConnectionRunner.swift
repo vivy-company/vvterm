@@ -64,6 +64,7 @@ nonisolated enum SSHConnectionRunner {
         credentials: ServerCredentials,
         transport: SSHConnectionRunnerTransport,
         initialTerminalState: SSHConnectionInitialTerminalState,
+        currentTerminalState: (@MainActor @Sendable () -> SSHConnectionInitialTerminalState)? = nil,
         logger: Logger,
         shouldContinueConnection: @MainActor @escaping @Sendable () -> Bool,
         onAttempt: @MainActor @escaping @Sendable (_ attempt: Int) -> Void,
@@ -107,13 +108,11 @@ nonisolated enum SSHConnectionRunner {
                 logger.info(
                     "Connecting to \(server.host, privacy: .private(mask: .hash))... (attempt \(attempt))"
                 )
-                let cols = initialTerminalState.columns
-                let rows = initialTerminalState.rows
-                let pixelSize = initialTerminalState.pixelSize
+                let initialState = await currentTerminalState?() ?? initialTerminalState
 
                 let shell: ShellHandle
                 let startup: TerminalShellStartupPlan
-                if let restored = await restoreMoshShell(cols, rows) {
+                if let restored = await restoreMoshShell(initialState.columns, initialState.rows) {
                     shell = restored.shell
                     startup = TerminalShellStartupPlan(
                         command: nil,
@@ -133,11 +132,14 @@ nonisolated enum SSHConnectionRunner {
                     if freshStartup.mayExecuteUserStartupAction {
                         await setStartupActionReplayGuard(true)
                     }
+                    // Re-read terminal geometry after connect/startup probing so the PTY opens
+                    // with the settled pane bounds instead of a pre-layout placeholder size.
+                    let launchState = await currentTerminalState?() ?? initialState
                     do {
                         shell = try await transport.startShell(
-                            cols,
-                            rows,
-                            pixelSize,
+                            launchState.columns,
+                            launchState.rows,
+                            launchState.pixelSize,
                             freshStartup.command,
                             freshStartup.mayExecuteUserStartupAction,
                             freshStartup.shellProfile

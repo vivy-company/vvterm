@@ -77,11 +77,19 @@ final class TerminalPaneSSHCoordinator {
             client: sshClient,
             operation: { [weak terminal] context in
                 await Self.runConnection(
+                    paneId: paneId,
                     server: server,
                     credentials: credentials,
                     sshClient: sshClient,
+                    tabManager: tabManager,
                     transport: transport,
                     initialTerminalState: initialTerminalState,
+                    currentTerminalState: { [weak terminal] in
+                        terminal.map(Self.initialTerminalState(for:)) ?? initialTerminalState
+                    },
+                    currentTerminalGeometry: { [weak terminal] in
+                        terminal?.terminalGeometry
+                    },
                     context: context,
                     hasEstablishedConnection: hasEstablishedConnection,
                     logger: logger,
@@ -113,11 +121,15 @@ final class TerminalPaneSSHCoordinator {
     }
 
     private static func runConnection(
+        paneId: UUID,
         server: Server,
         credentials: ServerCredentials,
         sshClient: SSHClient,
+        tabManager: TerminalTabManager,
         transport: SSHConnectionRunnerTransport,
         initialTerminalState: SSHConnectionInitialTerminalState,
+        currentTerminalState: @MainActor @escaping @Sendable () -> SSHConnectionInitialTerminalState,
+        currentTerminalGeometry: @MainActor @escaping @Sendable () -> TerminalSurfaceGeometry?,
         context: TerminalSSHConnectionContext,
         hasEstablishedConnection: Bool,
         logger: Logger,
@@ -127,11 +139,22 @@ final class TerminalPaneSSHCoordinator {
     ) async {
         var systemIdentityTask: Task<Void, Never>?
         defer { systemIdentityTask?.cancel() }
+        let syncLiveGeometry: @MainActor @Sendable () -> Void = {
+            guard let geometry = currentTerminalGeometry() else { return }
+            tabManager.transportCoordinator.resizeSSH(
+                for: paneId,
+                cols: geometry.columns,
+                rows: geometry.rows,
+                pixelSize: geometry.pixelSize,
+                immediate: true
+            )
+        }
         await SSHConnectionRunner.run(
             server: server,
             credentials: credentials,
             transport: transport,
             initialTerminalState: initialTerminalState,
+            currentTerminalState: currentTerminalState,
             logger: logger,
             shouldContinueConnection: context.isCurrent,
             onAttempt: { attempt in
@@ -145,10 +168,14 @@ final class TerminalPaneSSHCoordinator {
             startupPlan: context.startupPlan,
             setStartupActionReplayGuard: context
                 .setStartupActionReplayPending,
-            onRemoteSessionAttached: context.remoteSessionAttached,
+            onRemoteSessionAttached: {
+                context.remoteSessionAttached()
+                syncLiveGeometry()
+            },
             restoreMoshShell: context.restoreMoshShell,
             registerShell: { shell, startupPlan in
                 guard await context.registerShell(shell) else { return false }
+                syncLiveGeometry()
                 if startupPlan.remoteSessionLifecycle == nil {
                     context.setStartupActionReplayPending(
                         startupPlan.mayExecuteStandaloneUserStartupAction

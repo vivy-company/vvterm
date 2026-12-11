@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+@testable import VVTerm
+
+private actor ResizeDispatchRecorder {
+    private var dispatched: [(cols: Int, rows: Int)] = []
+
+    func record(cols: Int, rows: Int) {
+        dispatched.append((cols, rows))
+    }
+
+    func values() -> [[Int]] {
+        dispatched.map { [$0.cols, $0.rows] }
+    }
+}
+
+private final class DummyClientToken {}
+
+@MainActor
+struct TerminalTransportLifetimeResizeTests {
+    @Test
+    func rapidResizeBurstCoalescesIntoSingleFinalDispatch() async {
+        let lifetime = TerminalTransportLifetime()
+        let paneId = UUID()
+        let shellId = UUID()
+        let token = DummyClientToken()
+        let clientIdentity = ObjectIdentifier(token)
+        let recorder = ResizeDispatchRecorder()
+
+        for step in 1...10 {
+            let cols = 80 + step * 8
+            let rows = 40
+            lifetime.scheduleCoalescedResize(
+                for: paneId,
+                state: .init(
+                    clientIdentity: clientIdentity,
+                    shellId: shellId,
+                    cols: cols,
+                    rows: rows,
+                    pixelSize: nil
+                ),
+                debounce: .milliseconds(30)
+            ) {
+                await recorder.record(cols: cols, rows: rows)
+            }
+        }
+
+        try? await Task.sleep(for: .milliseconds(90))
+        #expect(await recorder.values() == [[160, 40]])
+    }
+
+    @Test
+    func duplicateResizeAfterSettlementIsSuppressed() async {
+        let lifetime = TerminalTransportLifetime()
+        let paneId = UUID()
+        let shellId = UUID()
+        let token = DummyClientToken()
+        let clientIdentity = ObjectIdentifier(token)
+        let recorder = ResizeDispatchRecorder()
+        let state = TerminalTransportLifetime.SSHResizeState(
+            clientIdentity: clientIdentity,
+            shellId: shellId,
+            cols: 120,
+            rows: 40,
+            pixelSize: nil
+        )
+
+        lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+            await recorder.record(cols: 120, rows: 40)
+        }
+        lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+            await recorder.record(cols: 120, rows: 40)
+        }
+
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(await recorder.values() == [[120, 40]])
+    }
+
+    @Test
+    func cancelQueuedIOPreventsPendingResizeFromDispatching() async {
+        let lifetime = TerminalTransportLifetime()
+        let paneId = UUID()
+        let shellId = UUID()
+        let token = DummyClientToken()
+        let clientIdentity = ObjectIdentifier(token)
+        let recorder = ResizeDispatchRecorder()
+
+        lifetime.scheduleCoalescedResize(
+            for: paneId,
+            state: .init(
+                clientIdentity: clientIdentity,
+                shellId: shellId,
+                cols: 140,
+                rows: 44,
+                pixelSize: nil
+            ),
+            debounce: .milliseconds(40)
+        ) {
+            await recorder.record(cols: 140, rows: 44)
+        }
+        lifetime.cancelQueuedIO(for: paneId)
+
+        try? await Task.sleep(for: .milliseconds(90))
+        #expect(await recorder.values().isEmpty)
+    }
+}
