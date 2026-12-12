@@ -47,6 +47,7 @@ struct TerminalReconnectUITestHarness: View {
     private let serverFormDependencies: ServerFormDependencies
     private let voiceModelManagers: VoiceSettingsModelManagerOwner
     private let voiceInputRuntimeStore: VoiceInputRuntimeStore
+    private let hostedEnvironment: iOSHostedEnvironment
     private let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     @StateObject private var fileTabs: RemoteFileTabManager
     @ObservedObject private var fileBrowser: RemoteFileBrowserStore
@@ -64,6 +65,7 @@ struct TerminalReconnectUITestHarness: View {
         serverFormDependencies: ServerFormDependencies,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
         voiceInputRuntimeStore: VoiceInputRuntimeStore,
+        hostedEnvironment: iOSHostedEnvironment,
         makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory
     ) {
         self.tabManager = tabManager
@@ -76,6 +78,7 @@ struct TerminalReconnectUITestHarness: View {
         self.serverFormDependencies = serverFormDependencies
         self.voiceModelManagers = voiceModelManagers
         self.voiceInputRuntimeStore = voiceInputRuntimeStore
+        self.hostedEnvironment = hostedEnvironment
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
         _fileTabs = StateObject(
             wrappedValue: RemoteFileTabManager(defaults: Self.fixtureDefaults)
@@ -198,6 +201,7 @@ struct TerminalReconnectUITestHarness: View {
                     serverFormDependencies: serverFormDependencies,
                     voiceModelManagers: voiceModelManagers,
                     voiceInputRuntimeStore: voiceInputRuntimeStore,
+                    hostedEnvironment: hostedEnvironment,
                     makeLocalDiscoveryManager: makeLocalDiscoveryManager
                 )
             } else {

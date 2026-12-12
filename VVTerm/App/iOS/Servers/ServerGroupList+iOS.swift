@@ -12,9 +12,8 @@ struct ServerGroupList<Content: View>: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        let inherited = context.environment
         controller.update(servers: servers, move: move) { server in
-            AnyView(content(server).modifier(ColumnEnvironment(inherited: inherited)))
+            AnyView(content(server))
         }
     }
 

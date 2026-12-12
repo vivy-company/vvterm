@@ -21,6 +21,10 @@ struct SessionListSection<ServerMenu: View>: View {
     @EnvironmentObject private var storeManager: StoreManager
     @State private var collapsed: Set<UUID> = []
     @EnvironmentObject private var serverManager: ServerManager
+    #if os(iOS)
+    @Environment(\.locale) private var locale
+    @Environment(\.privacyModeEnabled) private var privacyModeEnabled
+    #endif
     @AppStorage("serverGroupOrder") private var groupOrder = ServerGroupOrder()
     #if os(macOS)
     @AppStorage(SessionTabOrder.defaultsKey) private var tabOrder = SessionTabOrder()
@@ -269,6 +273,11 @@ struct SessionListSection<ServerMenu: View>: View {
             } action: {
                 tabAction(server: server, entries: tabs)
             }
+            .environmentObject(storeManager)
+            .environmentObject(appLock)
+            .environmentObject(serverManager)
+            .environment(\.locale, locale)
+            .environment(\.privacyModeEnabled, privacyModeEnabled)
         }
         .ignoresSafeArea(.container, edges: .bottom)
     }

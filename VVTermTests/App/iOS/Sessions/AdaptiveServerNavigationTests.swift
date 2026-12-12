@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import SwiftUI
 import UIKit
 import XCTest
@@ -264,6 +265,137 @@ final class AdaptiveServerNavigationTests: XCTestCase {
         navigation.view.layoutIfNeeded()
         XCTAssertFalse(navigation.isNavigationBarHidden,
                        "The visible sidebar must restore its own toolbar.")
+    }
+
+    func testColumnHostsPreserveSplitTraitOverridesInsteadOfStaleOuterEnvironment() throws {
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Requires adaptive phone column traits.") }
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("Single-column horizontalSizeClass override applies to phone.")
+        }
+        final class Probe {
+            var sidebarSizeClass: UserInterfaceSizeClass?
+            var detailSizeClass: UserInterfaceSizeClass?
+        }
+        struct SizeClassProbe: View {
+            @Environment(\.horizontalSizeClass) private var sizeClass
+            let onUpdate: (UserInterfaceSizeClass?) -> Void
+            var body: some View {
+                Color.clear
+                    .onAppear { onUpdate(sizeClass) }
+                    .onChange(of: sizeClass) { onUpdate($0) }
+            }
+        }
+        let probe = Probe()
+        let host = UIHostingController(
+            rootView: AdaptiveServerNavigation(hasSelection: true, prefersSingleColumn: true) { _ in
+                SizeClassProbe { probe.sidebarSizeClass = $0 }
+            } detail: { _ in
+                SizeClassProbe { probe.detailSizeClass = $0 }
+            }
+        )
+        host.traitOverrides.horizontalSizeClass = .regular
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 430, height: 932))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+
+        XCTAssertEqual(
+            probe.detailSizeClass,
+            .compact,
+            "Hosted detail column must inherit UIKit's live column trait overrides instead of being overwritten by the outer EnvironmentValues snapshot."
+        )
+    }
+
+    func testDetailMaintainsActiveAppearanceAndNormalTintAfterSheetDismissalAndNavigation() throws {
+        guard #available(iOS 18.0, *) else { throw XCTSkip("Requires appearsActive environment key.") }
+        final class Model: ObservableObject {
+            @Published var selected = false
+            @Published var showingSidebarSheet = false
+            @Published var showingDetailSheet = false
+            @Published var routeToken = 0
+            var appearsActive: Bool?
+            var detailView: UIView?
+        }
+        let model = Model()
+
+        struct Harness: View {
+            @ObservedObject var model: Model
+
+            var body: some View {
+                let token = model.routeToken
+                AdaptiveServerNavigation(hasSelection: model.selected, prefersSingleColumn: true) { _ in
+                    Color.clear
+                        .sheet(isPresented: $model.showingSidebarSheet) {
+                            Text("Sidebar Sheet")
+                        }
+                } detail: { _ in
+                    ActiveAppearanceProbeView { appearsActive, view in
+                        model.appearsActive = appearsActive
+                        model.detailView = view
+                    }
+                    .id(token)
+                    .navigationTitle("Detail \(token)")
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button {} label: { Image(systemName: "chevron.left") }
+                        }
+                    }
+                    .sheet(isPresented: $model.showingDetailSheet) {
+                        Text("Detail Sheet")
+                    }
+                }
+            }
+        }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let host = UIHostingController(rootView: Harness(model: model))
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 430, height: 932)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        model.showingSidebarSheet = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        model.showingSidebarSheet = false
+        model.selected = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+
+        model.showingDetailSheet = true
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        model.showingDetailSheet = false
+        model.routeToken += 1
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+
+        let detailView = try XCTUnwrap(model.detailView)
+        XCTAssertEqual(model.appearsActive, true)
+        XCTAssertEqual(detailView.traitCollection.activeAppearance, .active)
+        XCTAssertEqual(detailView.tintAdjustmentMode, .normal)
+    }
+}
+
+@available(iOS 18.0, *)
+private struct ActiveAppearanceProbeView: View {
+    @Environment(\.appearsActive) private var appearsActive
+    let onUpdate: (Bool, UIView?) -> Void
+
+    var body: some View {
+        ViewProbeRepresentable(appearsActive: appearsActive, onUpdate: onUpdate)
+    }
+}
+
+private struct ViewProbeRepresentable: UIViewRepresentable {
+    let appearsActive: Bool
+    let onUpdate: (Bool, UIView?) -> Void
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        onUpdate(appearsActive, uiView)
     }
 }
 

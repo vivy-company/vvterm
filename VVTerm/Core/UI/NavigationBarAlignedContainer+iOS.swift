@@ -7,11 +7,11 @@ struct NavigationBarAlignedContainer<Content: View>: UIViewControllerRepresentab
     @ViewBuilder let content: Content
 
     func makeUIViewController(context: Context) -> Controller {
-        Controller(content: AnyView(content.environment(\.self, context.environment)))
+        Controller(content: AnyView(content.environment(\.locale, context.environment.locale)))
     }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.host.rootView = AnyView(content.environment(\.self, context.environment))
+        controller.host.rootView = AnyView(content.environment(\.locale, context.environment.locale))
     }
 
     final class Controller: UIViewController {

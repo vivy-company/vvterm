@@ -318,6 +318,25 @@ struct VVTermApp: App {
     #endif
 
     #if os(iOS)
+    private var iOSHostedEnvironmentBag: iOSHostedEnvironment {
+        iOSHostedEnvironment(
+            ghosttyApp: ghosttyApp,
+            terminalThemeManager: terminalThemeManager,
+            terminalAccessoryPreferencesManager: terminalAccessoryPreferencesManager,
+            screenAwakeCoordinator: screenAwakeCoordinator,
+            terminalFloatingControlPreferencesStore: terminalFloatingControlPreferencesStore,
+            terminalNotificationNavigation: terminalNotificationNavigation,
+            appLockManager: appLockManager,
+            serverManager: serverManager,
+            storeManager: storeManager,
+            terminalFontStore: terminalFontStore,
+            viewTabConfigurationManager: viewTabConfigurationManager,
+            syncSettingsCoordinator: syncSettingsCoordinator,
+            sshKeySettingsCoordinator: sshKeySettingsCoordinator,
+            knownHostSettingsCoordinator: knownHostSettingsCoordinator
+        )
+    }
+
     @ViewBuilder
     private var iOSRootContent: some View {
         #if DEBUG
@@ -373,6 +392,7 @@ struct VVTermApp: App {
                 serverFormDependencies: serverFormDependencies,
                 voiceModelManagers: voiceModelManagers,
                 voiceInputRuntimeStore: voiceInputRuntimeStore,
+                hostedEnvironment: iOSHostedEnvironmentBag,
                 makeLocalDiscoveryManager: makeLocalDiscoveryManager
             )
                 .environmentObject(ghosttyApp)
@@ -415,6 +435,7 @@ struct VVTermApp: App {
             serverFormDependencies: serverFormDependencies,
             voiceModelManagers: voiceModelManagers,
             voiceInputRuntimeStore: voiceInputRuntimeStore,
+            hostedEnvironment: iOSHostedEnvironmentBag,
             makeLocalDiscoveryManager: makeLocalDiscoveryManager
         )
             .environmentObject(ghosttyApp)

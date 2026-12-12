@@ -20,6 +20,7 @@ struct iOSContentView: View {
     let serverFormDependencies: ServerFormDependencies
     let voiceModelManagers: VoiceSettingsModelManagerOwner
     let voiceInputRuntimeStore: VoiceInputRuntimeStore
+    let hostedEnvironment: iOSHostedEnvironment
     private let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     @ObservedObject private var serverManager: ServerManager
     private let serverWakeCoordinator: ServerWakeCoordinator
@@ -28,6 +29,8 @@ struct iOSContentView: View {
     @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
     @Environment(\.requestReview) private var requestReview
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.locale) private var locale
+    @Environment(\.privacyModeEnabled) private var privacyModeEnabled
 
     @State private var selectedWorkspace: Workspace?
     @State private var selectedEnvironment: ServerEnvironment?
@@ -48,6 +51,7 @@ struct iOSContentView: View {
         serverFormDependencies: ServerFormDependencies,
         voiceModelManagers: VoiceSettingsModelManagerOwner,
         voiceInputRuntimeStore: VoiceInputRuntimeStore,
+        hostedEnvironment: iOSHostedEnvironment,
         makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory
     ) {
         _serverManager = ObservedObject(wrappedValue: serverManager)
@@ -61,6 +65,7 @@ struct iOSContentView: View {
         self.serverFormDependencies = serverFormDependencies
         self.voiceModelManagers = voiceModelManagers
         self.voiceInputRuntimeStore = voiceInputRuntimeStore
+        self.hostedEnvironment = hostedEnvironment
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
     }
 
@@ -162,9 +167,17 @@ struct iOSContentView: View {
                     AdaptiveServerNavigation(
                         hasSelection: terminalRoute != nil, prefersSingleColumn: singleColumn
                     ) { showDetail in
-                        serverList(isSidebar: !singleColumn, onSelection: showDetail)
+                        hostedEnvironment.apply(
+                            to: serverList(isSidebar: !singleColumn, onSelection: showDetail),
+                            locale: locale,
+                            privacyModeEnabled: privacyModeEnabled
+                        )
                     } detail: { toggleSidebar in
-                        terminalDestination(onToggleSidebar: singleColumn ? nil : toggleSidebar)
+                        hostedEnvironment.apply(
+                            to: terminalDestination(onToggleSidebar: singleColumn ? nil : toggleSidebar),
+                            locale: locale,
+                            privacyModeEnabled: privacyModeEnabled
+                        )
                     }
                 }
                 // Each hosted column owns its keyboard layout. Keep the native
