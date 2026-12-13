@@ -10,10 +10,10 @@ VENDOR_GHOSTTY="$PROJECT_ROOT/Vendor/libghostty"
 VENDOR_SSH="$PROJECT_ROOT/Vendor/libssh2"
 BUILD_DIR_SSH="$PROJECT_ROOT/.build/ssh"
 
-OPENSSL_VERSION="3.2.0"
-OPENSSL_SHA256="14c826f07c7e433706fb5c69fa9e25dab95684844b4c962a2cf1bf183eb4690e"
-LIBSSH2_VERSION="1.11.1"
-LIBSSH2_SHA256="d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7"
+OPENSSL_VERSION="3.5.10"
+OPENSSL_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+LIBSSH2_VERSION="3bfcaac57ec2d9f57f8bb2b4c39092c5caae54ae"
+LIBSSH2_SHA256="bcc024fe20cd03c64b4ca16ba45c29d2a35c80a961d7c1e51b3da385b2e1761c"
 MACOS_DEPLOYMENT_TARGET="13.3"
 IOS_DEPLOYMENT_TARGET="16.0"
 
@@ -75,7 +75,6 @@ check_deps_ssh() {
     require_cmd curl
     require_cmd tar
     require_cmd cmake
-    require_cmd patch
     require_cmd make
     require_cmd rsync
     require_cmd xcrun
@@ -141,6 +140,7 @@ verify_native_sources() {
         return 1
     }
     validate_sha256 "${OPENSSL_SHA256}" || return 1
+    validate_git_commit "${LIBSSH2_VERSION}" || return 1
     validate_sha256 "${LIBSSH2_SHA256}" || return 1
 
     local vendored_ghostty_commit
@@ -371,7 +371,7 @@ download_sources() {
 
     log_info "Downloading and verifying OpenSSL ${OPENSSL_VERSION}..."
     download_verified_archive \
-        "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" \
+        "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz" \
         "openssl-${OPENSSL_VERSION}.tar.gz" \
         "${OPENSSL_SHA256}"
     rm -rf "openssl-${OPENSSL_VERSION}"
@@ -379,13 +379,11 @@ download_sources() {
 
     log_info "Downloading and verifying libssh2 ${LIBSSH2_VERSION}..."
     download_verified_archive \
-        "https://www.libssh2.org/download/libssh2-${LIBSSH2_VERSION}.tar.gz" \
+        "https://codeload.github.com/libssh2/libssh2/tar.gz/${LIBSSH2_VERSION}" \
         "libssh2-${LIBSSH2_VERSION}.tar.gz" \
         "${LIBSSH2_SHA256}"
     rm -rf "libssh2-${LIBSSH2_VERSION}"
     tar xzf "libssh2-${LIBSSH2_VERSION}.tar.gz"
-    patch --batch --fuzz=0 -p1 -d "libssh2-${LIBSSH2_VERSION}" \
-        < "${SCRIPT_DIR}/patches/libssh2-exit-status-presence.patch"
 }
 
 build_openssl_macos() {
@@ -402,7 +400,7 @@ build_openssl_macos() {
     ./Configure darwin64-arm64-cc \
         --prefix="${BUILD_DIR_SSH}/openssl-macos" \
         no-shared \
-        no-tests
+        no-tests no-apps
 
     make -j"$(sysctl -n hw.ncpu)"
     make install_sw
@@ -474,6 +472,9 @@ build_libssh2_macos() {
         -DCMAKE_OSX_DEPLOYMENT_TARGET=${MACOS_DEPLOYMENT_TARGET} \
         -DCMAKE_INSTALL_PREFIX="${VENDOR_SSH}/macos" \
         -DOPENSSL_ROOT_DIR="${BUILD_DIR_SSH}/openssl-macos" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLIBSSH2_USE_PKGCONFIG=OFF \
+        -DLIBSSH2_BUILD_DOCS=OFF \
         -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_EXAMPLES=OFF \
         -DBUILD_TESTING=OFF
@@ -507,6 +508,9 @@ build_libssh2_ios() {
         -DOPENSSL_INCLUDE_DIR="${BUILD_DIR_SSH}/openssl-ios/include" \
         -DOPENSSL_CRYPTO_LIBRARY="${BUILD_DIR_SSH}/openssl-ios/lib/libcrypto.a" \
         -DOPENSSL_SSL_LIBRARY="${BUILD_DIR_SSH}/openssl-ios/lib/libssl.a" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLIBSSH2_USE_PKGCONFIG=OFF \
+        -DLIBSSH2_BUILD_DOCS=OFF \
         -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_EXAMPLES=OFF \
         -DBUILD_TESTING=OFF
@@ -540,6 +544,9 @@ build_libssh2_simulator() {
         -DOPENSSL_INCLUDE_DIR="${BUILD_DIR_SSH}/openssl-simulator/include" \
         -DOPENSSL_CRYPTO_LIBRARY="${BUILD_DIR_SSH}/openssl-simulator/lib/libcrypto.a" \
         -DOPENSSL_SSL_LIBRARY="${BUILD_DIR_SSH}/openssl-simulator/lib/libssl.a" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLIBSSH2_USE_PKGCONFIG=OFF \
+        -DLIBSSH2_BUILD_DOCS=OFF \
         -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_EXAMPLES=OFF \
         -DBUILD_TESTING=OFF
@@ -549,6 +556,24 @@ build_libssh2_simulator() {
 
     cp "${BUILD_DIR_SSH}/openssl-simulator/lib/libssl.a" "${VENDOR_SSH}/ios-simulator/lib/"
     cp "${BUILD_DIR_SSH}/openssl-simulator/lib/libcrypto.a" "${VENDOR_SSH}/ios-simulator/lib/"
+}
+
+build_ssh_keys() {
+    local platform="$1" sdk="$2" target="$3" build="$4"
+    local source="${BUILD_DIR_SSH}/libssh2-${LIBSSH2_VERSION}"
+    local output="${source}/build-${build}/VVSSHKeys.o"
+    xcrun --sdk "$sdk" clang -target "$target" -Os -Wall -Werror \
+        -DLIBSSH2_OPENSSL -DHAVE_CONFIG_H \
+        -I"$source/include" -I"$source/src" -I"$source/build-$build/src" \
+        -I"${BUILD_DIR_SSH}/openssl-$build/include" \
+        -c "${SCRIPT_DIR}/ssh/VVSSHKeys.c" -o "$output"
+    xcrun ar -rs "${VENDOR_SSH}/$platform/lib/libssh2.a" "$output"
+}
+
+build_ssh_key_bridges() {
+    build_ssh_keys macos macosx "arm64-apple-macos${MACOS_DEPLOYMENT_TARGET}" macos
+    build_ssh_keys ios iphoneos "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}" ios
+    build_ssh_keys ios-simulator iphonesimulator "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}-simulator" simulator
 }
 
 create_modulemap() {
@@ -578,6 +603,7 @@ build_ssh() {
     build_libssh2_ios
     build_openssl_simulator
     build_libssh2_simulator
+    build_ssh_key_bridges
     create_modulemap
     write_native_artifact_manifest
 

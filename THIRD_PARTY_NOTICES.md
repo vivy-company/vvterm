@@ -149,7 +149,7 @@ OF SUCH DAMAGE.
 
 ## OpenSSL
 Source: https://github.com/openssl/openssl
-Version: 3.2.0
+Version: 3.5.10
 License: Apache License 2.0
 
                                  Apache License

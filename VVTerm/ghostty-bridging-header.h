@@ -15,5 +15,6 @@
 // Uses header search paths configured in Xcode build settings
 #include <libssh2.h>
 #include <libssh2_sftp.h>
+#include "../scripts/ssh/VVSSHKeys.h"
 
 #endif /* ghostty_bridging_header_h */

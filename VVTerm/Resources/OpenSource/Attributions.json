@@ -92,16 +92,16 @@
       },
       {
         "id": "libssh2",
-        "sourceURL": "https://www.libssh2.org/download/",
-        "version": "1.11.1",
-        "sourceSHA256": "d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7",
+        "sourceURL": "https://github.com/libssh2/libssh2",
+        "version": "3bfcaac57ec2d9f57f8bb2b4c39092c5caae54ae",
+        "sourceSHA256": "bcc024fe20cd03c64b4ca16ba45c29d2a35c80a961d7c1e51b3da385b2e1761c",
         "attributionID": "libssh2"
       },
       {
         "id": "openssl",
         "sourceURL": "https://www.openssl.org/source/",
-        "version": "3.2.0",
-        "sourceSHA256": "14c826f07c7e433706fb5c69fa9e25dab95684844b4c962a2cf1bf183eb4690e",
+        "version": "3.5.10",
+        "sourceSHA256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03",
         "attributionID": "openssl"
       }
     ],
@@ -215,7 +215,7 @@
       "id": "libssh2",
       "name": "libssh2",
       "role": "networkTransport",
-      "projectURL": "https://github.com/libssh2/libssh2/tree/libssh2-1.11.1",
+      "projectURL": "https://github.com/libssh2/libssh2/tree/3bfcaac57ec2d9f57f8bb2b4c39092c5caae54ae",
       "licenseName": "BSD-3-Clause",
       "licenseResource": "libssh2.txt"
     },
@@ -223,7 +223,7 @@
       "id": "openssl",
       "name": "OpenSSL",
       "role": "securityLibrary",
-      "projectURL": "https://github.com/openssl/openssl/tree/openssl-3.2.0",
+      "projectURL": "https://github.com/openssl/openssl/tree/openssl-3.5.10",
       "licenseName": "Apache-2.0",
       "licenseResource": "OpenSSL.txt"
     },
