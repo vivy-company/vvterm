@@ -3,9 +3,12 @@ title = "VVTerm Gitleaks Config"
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "False positive: PEM boundary literals in SSH key template generator."
-paths = [
-  '''^VivyTerm/Services/SSH/SSHKeyGenerator\.swift$''',
-  '''^VVTerm/Services/SSH/SSHKeyGenerator\.swift$''',
-]
+[[rules]]
+id = "private-key"
+
+[[rules.allowlists]]
+description = "Swift string literals that identify supported key formats"
+condition = "AND"
+paths = ['''^VVTerm/Core/SSH/Security/SSHKeyGenerator\.swift$''']
+regexTarget = "match"
+regexes = ['''^[^\n]*BEGIN (OPENSSH |RSA |EC )?PRIVATE KEY-----"[^\n]*\n[^\n]*BEGIN (OPENSSH |RSA |EC )?PRIVATE KEY-----$''']

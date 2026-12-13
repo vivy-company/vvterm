@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+subject=$(git stripspace --strip-comments < "$1" | sed -n '1p')
+case "$subject" in
+    ''|[Ww][Ii][Pp]|[Ww][Ii][Pp]:*|[Ww][Ii][Pp]' '*|[Tt][Oo][Dd][Oo]|[Tt][Oo][Dd][Oo]:*)
+        echo "Provide a finished commit subject." >&2
+        exit 1 ;;
+esac

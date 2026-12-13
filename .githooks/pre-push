@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+while read -r local_ref tip remote_ref base; do
+    [[ "$tip" =~ ^0+$ ]] && continue
+    # Tags can refer to blobs or trees.
+    if [[ $local_ref == refs/tags/* ]] && ! git rev-parse --verify -q "$tip^{commit}" >/dev/null; then
+        continue
+    fi
+    # A different worktree can push a branch that predates these rules.
+    if git cat-file -e "$tip:scripts/lint.sh" 2>/dev/null; then
+        ./scripts/lint.sh --tree "$tip" </dev/null
+    fi
+    if git cat-file -e "$base^{commit}" 2>/dev/null; then
+        git diff --check "$base" "$tip" --
+    fi
+done
