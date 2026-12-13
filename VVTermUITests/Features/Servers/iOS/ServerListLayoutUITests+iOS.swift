@@ -203,6 +203,32 @@ final class ServerListLayoutUITests: XCTestCase {
         }
     }
 
+    func testClassicListOpensOnlyFilesWhenTerminalIsHidden() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        try configure(app, serverID: id, otherID: UUID().uuidString)
+        app.launchArguments += [
+            "-serverListLayout", "list",
+            "-connectionViewTabConfiguration", try dataArgument([
+                "order": ["terminal", "files", "stats"],
+                "visibleTabs": ["files"], "defaultTab": "files"
+            ])
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let server = app.buttons["vvterm.serverList.server.\(id)"]
+        XCTAssertTrue(server.waitForExistence(timeout: 8))
+        server.tap()
+        let back = app.buttons["vvterm.terminal.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        let tabs = sessionTabs(in: app)
+        XCTAssertTrue(tabs.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(tabs.count, 1)
+        XCTAssertEqual(tabs.firstMatch.label, "Files")
+    }
+
     func testHiddenTerminalHasNoNewTabAction() throws {
         let app = XCUIApplication()
         let serverID = UUID().uuidString
