@@ -3,9 +3,9 @@ import SwiftUI
 struct TerminalNotificationSettingsSection: View {
     let client: (any TerminalNotificationSending)?
     @Environment(\.scenePhase) private var scenePhase
-    @State private var state: State = .loading
+    @State private var state: AuthorizationState = .loading
 
-    private enum State: Hashable {
+    private enum AuthorizationState: Hashable {
         case loading
         case requesting
         case ready(TerminalNotificationAuthorization)
