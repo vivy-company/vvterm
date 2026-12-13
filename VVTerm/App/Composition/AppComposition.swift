@@ -13,6 +13,10 @@ struct AppComposition {
     let serverWakeCoordinator: ServerWakeCoordinator
     let engagementTracker: EngagementTracker
     let tabManager: TerminalTabManager
+    let remoteFileTabManager: RemoteFileTabManager
+    #if os(macOS)
+    let statsTabManager: StatsTabManager
+    #endif
     let remoteFileBrowserStore: RemoteFileBrowserStore
     let terminalFontStore: TerminalFontStore
     let terminalThemeManager: TerminalThemeManager
@@ -127,7 +131,7 @@ struct AppComposition {
                 )
             )
         }
-        let serverDeletionTerminalCleanup = ServerDeletionTerminalCleanupRelay()
+        let serverDeletionCleanup = ServerDeletionCleanupRelay()
         let serverManager = ServerManager(
             dependencies: .live(
                 defaults: defaults,
@@ -137,7 +141,7 @@ struct AppComposition {
                 actionAuthorizer: appLockManager,
                 syncRepository: cloudKitSyncCoordinator,
                 didDeleteServerLocalData: { serverID in
-                    serverDeletionTerminalCleanup.handleServerDeletion(serverID)
+                    serverDeletionCleanup.handleServerDeletion(serverID)
                 },
                 defaultWorkspaceName: defaultWorkspaceName,
                 now: now,
@@ -216,6 +220,14 @@ struct AppComposition {
                 now: now
             )
         )
+        let fileTabs = RemoteFileTabManager(defaults: defaults)
+        #if os(macOS)
+        let statsTabs = StatsTabManager(defaults: defaults)
+        self.statsTabManager = statsTabs
+        #else
+        let statsTabs: StatsTabManager? = nil
+        #endif
+        self.remoteFileTabManager = fileTabs
         let tabManager = TerminalTabManagerLiveComposition.makeManager(
             defaults: defaults,
             sshClientFactory: sshClientFactory,
@@ -240,7 +252,6 @@ struct AppComposition {
             },
             applicationIsActive: applicationIsActive
         )
-        serverDeletionTerminalCleanup.bind(to: tabManager)
         let storeManager = StoreManager(
             client: AppStoreKitClient(),
             effects: .live(engagementTracker: engagementTracker)
@@ -398,6 +409,10 @@ struct AppComposition {
             ),
             defaults: defaults
         )
+        serverDeletionCleanup.bind(to: SessionListActions(
+            tabManager: tabManager, fileTabs: fileTabs, fileBrowser: remoteFileBrowserStore,
+            statsTabs: statsTabs, statsRuntimeStore: statsRuntimeStore
+        ))
         #if os(macOS)
         let aboutWindowPresenter = AboutWindowPresenter()
         let settingsWindowPresenter = SettingsWindowPresenter(

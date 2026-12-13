@@ -33,6 +33,10 @@ struct VVTermApp: App {
             wrappedValue: composition.serverWakeCoordinator
         )
         _engagementTracker = StateObject(wrappedValue: composition.engagementTracker)
+        _remoteFileTabManager = StateObject(wrappedValue: composition.remoteFileTabManager)
+        #if os(macOS)
+        _statsTabManager = StateObject(wrappedValue: composition.statsTabManager)
+        #endif
         _remoteFileBrowserStore = StateObject(wrappedValue: composition.remoteFileBrowserStore)
         _terminalFontStore = StateObject(
             wrappedValue: composition.terminalFontStore
@@ -100,10 +104,10 @@ struct VVTermApp: App {
     private let networkMonitor: NetworkMonitor
     private let tabManager: TerminalTabManager
     @StateObject private var storeManager: StoreManager
-    @StateObject private var remoteFileTabManager = RemoteFileTabManager()
+    @StateObject private var remoteFileTabManager: RemoteFileTabManager
     @StateObject private var remoteFileBrowserStore: RemoteFileBrowserStore
     #if os(macOS)
-    @StateObject private var statsTabManager = StatsTabManager()
+    @StateObject private var statsTabManager: StatsTabManager
     #endif
     @StateObject private var terminalFontStore: TerminalFontStore
     @StateObject private var terminalThemeManager: TerminalThemeManager

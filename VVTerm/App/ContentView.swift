@@ -220,6 +220,11 @@ struct ContentView: View {
                     available: serverManager.workspaces
                 )
             }
+            .onChange(of: serverManager.servers) { servers in
+                if let selectedServer {
+                    self.selectedServer = servers.first { $0.id == selectedServer.id }
+                }
+            }
             .onChange(of: serverManager.workspaces) { workspaces in
                 selectedWorkspace = WorkspaceSelectionPolicy.workspace(
                     current: selectedWorkspace,

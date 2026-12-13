@@ -50,6 +50,9 @@ struct SessionListActions {
     func disconnect(serverID: UUID) {
         statsTabs?.disconnect(serverId: serverID)
         statsRuntimeStore?.releaseCollector(for: serverID)
+        for tab in fileTabs.tabs(for: serverID) {
+            fileBrowser.removeState(for: tab.id)
+        }
         fileBrowser.disconnect(serverId: serverID)
         fileTabs.disconnect(serverId: serverID)
         tabManager.disconnectServer(serverID)
