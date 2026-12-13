@@ -204,7 +204,8 @@ extension TerminalTransportCoordinator {
     }
 
     func sharedStatsClient(for serverId: UUID) -> SSHClient? {
-        selectedTransport(for: serverId) == .mosh ? nil : sshClient(for: serverId)
+        guard selectedTransport(for: serverId) != .mosh else { return nil }
+        return preferredSSHClient(for: serverId, allowPendingStart: false)
     }
 
     func cancelConnectionTask(for paneId: UUID) {

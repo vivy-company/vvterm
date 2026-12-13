@@ -32,17 +32,17 @@ nonisolated struct DarwinStatsCollector: PlatformStatsCollector {
             sysctl -n hw.memsize 2>/dev/null
             """
         let cmd = RemoteTerminalBootstrap.wrapPOSIXShellCommand(profileScript)
-        let output = try await client.execute(cmd, timeout: .seconds(5))
+        let output = try await client.execute(cmd, timeout: .seconds(5), timeoutScope: .command)
         let sections = output.components(separatedBy: "---SEP---")
         let displayJSON = (try? await client.execute(
             "system_profiler SPDisplaysDataType -json 2>/dev/null",
-            timeout: .seconds(6)
+            timeout: .seconds(6), timeoutScope: .command
         )) ?? ""
         let displayText: String
         if displayJSON.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             displayText = (try? await client.execute(
                 "system_profiler SPDisplaysDataType -detailLevel mini 2>/dev/null || system_profiler SPDisplaysDataType 2>/dev/null || true",
-                timeout: .seconds(8)
+                timeout: .seconds(8), timeoutScope: .command
             )) ?? ""
         } else {
             displayText = ""
@@ -180,7 +180,7 @@ nonisolated struct DarwinStatsCollector: PlatformStatsCollector {
         client: SSHClient,
         context: StatsCollectionContext
     ) async -> [CPUCoreSample]? {
-        guard let output = try? await client.execute(Self.processorLoadCommand, timeout: .seconds(12)) else {
+        guard let output = try? await client.execute(Self.processorLoadCommand, timeout: .seconds(12), timeoutScope: .command) else {
             return nil
         }
 
@@ -201,7 +201,7 @@ nonisolated struct DarwinStatsCollector: PlatformStatsCollector {
         var metadata = context.volumeMetadata(for: .darwin)
         if let output = try? await client.execute(
             Self.diskutilListCommand,
-            timeout: .seconds(6)
+            timeout: .seconds(6), timeoutScope: .command
         ) {
             metadata.merge(parseDiskutilVolumeMetadata(output)) { _, fresh in fresh }
         }
@@ -212,7 +212,7 @@ nonisolated struct DarwinStatsCollector: PlatformStatsCollector {
                       RemoteTerminalBootstrap.wrapPOSIXShellCommand(
                           "export LC_ALL=C LANG=C; /usr/sbin/diskutil info -plist \(RemoteTerminalBootstrap.shellQuoted(source)) 2>/dev/null"
                       ),
-                      timeout: .seconds(4)
+                      timeout: .seconds(4), timeoutScope: .command
                   ) else { continue }
             metadata.merge(parseDiskutilVolumeMetadata(output)) { _, fresh in fresh }
         }

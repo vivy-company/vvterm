@@ -45,6 +45,20 @@ extension TerminalTabManagerLifecycleTests {
         }
     
         @Test
+        func statsNeverBorrowAPendingTerminalConnection() async {
+            await withCleanManager { manager in
+                let tab = TerminalTab(serverId: UUID(), title: "Pending")
+                installTab(tab, in: manager)
+                let client = SSHClient.testing()
+                let transport = manager.transportCoordinator
+                #expect(transport.beginShellStart(for: tab.rootPaneId, client: client) != nil)
+                #expect(transport.sshClient(for: tab.serverId) === client)
+                #expect(transport.sharedStatsClient(for: tab.serverId) == nil)
+                await transport.unregisterSSHClient(for: tab.rootPaneId)
+            }
+        }
+
+        @Test
         func sharedStatsClientSkipsSelectedMoshTransport() async {
             await withCleanManager { manager in
                 let server = makeServer(connectionMode: .mosh)

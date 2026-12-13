@@ -39,7 +39,8 @@ nonisolated struct DockerStatsCollector: Sendable {
                 client: client,
                 platform: platform,
                 environment: environment,
-                timeout: collectionTimeout
+                timeout: collectionTimeout,
+                timeoutScope: .command
             )
 
             if let availability = unavailableState(from: statsOutput) {
@@ -143,11 +144,13 @@ nonisolated struct DockerStatsCollector: Sendable {
         client: SSHClient,
         platform: RemotePlatform,
         environment: RemoteEnvironment,
-        timeout: Duration
+        timeout: Duration,
+        timeoutScope: SSHClient.ExecTimeoutScope = .connection
     ) async throws -> String {
         try await client.execute(
             shellCommand(for: command, platform: platform, environment: environment),
-            timeout: timeout
+            timeout: timeout,
+            timeoutScope: timeoutScope
         )
     }
 

@@ -23,7 +23,7 @@ nonisolated struct LinuxStatsCollector: PlatformStatsCollector {
     }
 
     func collectProfile(client: SSHClient) async throws -> HardwareProfile {
-        let output = try await client.execute(Self.profileCommand, timeout: .seconds(5))
+        let output = try await client.execute(Self.profileCommand, timeout: .seconds(5), timeoutScope: .command)
         let sections = output.components(separatedBy: "---SEP---")
         let hostname = sections[safe: 0]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let osInfo = sections[safe: 1]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -270,7 +270,7 @@ nonisolated struct LinuxStatsCollector: PlatformStatsCollector {
         let now = Date()
         let output = (try? await client.execute(
             Self.gpuSamplesCommand,
-            timeout: .seconds(4)
+            timeout: .seconds(4), timeoutScope: .command
         )) ?? ""
         let samples = parseNvidiaSamples(output, timestamp: now)
         guard !samples.isEmpty else {
@@ -289,7 +289,7 @@ nonisolated struct LinuxStatsCollector: PlatformStatsCollector {
         if context.beginVolumeMetadataRefresh(for: .linux),
            let output = try? await client.execute(
                Self.volumeMetadataCommand,
-               timeout: .seconds(5)
+               timeout: .seconds(5), timeoutScope: .command
            ) {
             context.updateVolumeMetadata(parseLSBLKVolumeMetadata(output), for: .linux)
         }
