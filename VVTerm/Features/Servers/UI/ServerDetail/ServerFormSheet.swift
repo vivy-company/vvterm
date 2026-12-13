@@ -688,7 +688,11 @@ struct ServerFormSheet: View {
                 }
             }
 
-            if form.effectiveMode == .rex {
+            if case .socket = form.parsedRexAddress {
+                Text("VVTerm can only connect to sockets its sandbox can access. For a socket outside the app, use SSH or HTTPS.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if form.effectiveMode == .rex {
                 Text("Enter an SSH login, a private HTTPS endpoint with a trusted certificate, or an accessible local socket path.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

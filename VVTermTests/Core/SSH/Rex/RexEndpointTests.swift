@@ -17,6 +17,30 @@ struct RexEndpointTests {
         #expect(dial.contains("--autostart=false"))
     }
 
+    @Test func pastedUnixURLUsesTheDecodedSocketPath() throws {
+        let endpoint = "unix:///tmp/Application%20Support/rex/server.sock"
+        let path = "/tmp/Application Support/rex/server.sock"
+        var form = ServerFormModel(defaultRemoteSessionEnabled: false,
+                                   defaultRemoteSessionBackendIdentifier: .tmux,
+                                   defaultRemoteSessionStartupBehavior: .ask)
+        form.changeTransport(to: .rex)
+        form.rexAddress = endpoint
+        #expect(form.isValid)
+        let server = form.makeServer(id: UUID(), workspaceID: UUID(), createdAt: Date())
+        #expect(server.connectionMode == .rex)
+        #expect(server.host == path)
+        #expect(server.displayAddress == path)
+        #expect(try RexEndpoint.socketPath(status: "{\"endpoint\":\"\(endpoint)\"}") == path)
+        #expect(RexAddress("unix:///tmp/a%2520b") == .socket("/tmp/a%20b"))
+        #expect(RexAddress("/tmp/a%20b") == .socket("/tmp/a%20b"))
+        #expect(RexAddress("unix:///" + String(repeating: "%41", count: 102)) != nil)
+        for invalid in ["unix://host/path", "unix:///", "unix:////tmp/a", "unix:///tmp/a%00b",
+                        "unix:///tmp/a%0Ab", "unix:///tmp/a%zz", "unix:///tmp/a?query", "unix:///tmp/a#fragment",
+                        "unix:///" + String(repeating: "%41", count: 103)] {
+            #expect(RexAddress(invalid) == nil)
+        }
+    }
+
     @Test func directRexDoesNotUseSSHSecrets() throws {
         var form = ServerFormModel(defaultRemoteSessionEnabled: false,
                                    defaultRemoteSessionBackendIdentifier: .tmux,

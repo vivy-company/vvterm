@@ -9,9 +9,10 @@ nonisolated enum RexAddress: Equatable, Sendable {
     init?(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
-        if text.hasPrefix("/") {
-            guard !text.hasPrefix("//"), text.count > 1, text.utf8.count < 104 else { return nil }
-            self = .socket(text)
+        if text.hasPrefix("/") || text.prefix(5).lowercased() == "unix:" {
+            guard let path = text.hasPrefix("/") ? text : RexEndpoint.socketPath(fromURL: text),
+                  !path.hasPrefix("//"), path.count > 1, path.utf8.count < 104 else { return nil }
+            self = .socket(path)
             return
         }
         let url = text.contains("://") ? text : "https://" + text

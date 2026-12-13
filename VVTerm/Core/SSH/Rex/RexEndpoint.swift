@@ -11,12 +11,21 @@ nonisolated enum RexEndpoint {
         catch { throw RexConnectionError.invalidEndpoint }
     }
 
+    // Rex reports socket paths as URLs. Decode only URLs, never literal filesystem paths.
+    static func socketPath(fromURL text: String) -> String? {
+        guard text.prefix(8).lowercased() == "unix:///",
+              !text.contains("?"), !text.contains("#"),
+              let path = String(text.dropFirst("unix://".count)).removingPercentEncoding,
+              !path.hasPrefix("//"), path.count > 1,
+              path.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        return path
+    }
+
     static func socketPath(status: String) throws -> String {
         struct Status: Decodable { let endpoint: String }
         guard let endpoint = try? JSONDecoder().decode(Status.self, from: Data(status.utf8)).endpoint,
-              endpoint.hasPrefix("unix:///") else { throw RexConnectionError.missingServer }
-        let path = String(endpoint.dropFirst("unix://".count))
-        guard path.utf8.count < 108, path.rangeOfCharacter(from: .controlCharacters) == nil else {
+              let path = socketPath(fromURL: endpoint) else { throw RexConnectionError.missingServer }
+        guard path.utf8.count < 108 else {
             throw RexConnectionError.invalidEndpoint
         }
         return path
