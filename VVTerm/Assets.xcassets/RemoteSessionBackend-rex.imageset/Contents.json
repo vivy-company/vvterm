@@ -1,7 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "rex.png",
+      "filename" : "rex-1x.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "filename" : "rex-2x.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    },
+    {
+      "filename" : "rex-3x.png",
       "idiom" : "universal",
       "scale" : "3x"
     }

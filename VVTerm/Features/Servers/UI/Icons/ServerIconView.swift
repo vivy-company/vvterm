@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ServerIconView: View {
     let selection: ServerIconSelection
+    let connectionMode: SSHConnectionMode
     let detectedSystemIdentity: RemoteSystemIdentity?
     var size: CGFloat = 24
     var tint: Color = .secondary
@@ -12,6 +13,7 @@ struct ServerIconView: View {
         tint: Color = .secondary
     ) {
         selection = server.iconSelection
+        connectionMode = server.connectionMode
         detectedSystemIdentity = server.detectedSystemIdentity
         self.size = size
         self.tint = tint
@@ -19,11 +21,13 @@ struct ServerIconView: View {
 
     init(
         selection: ServerIconSelection,
+        connectionMode: SSHConnectionMode,
         detectedSystemIdentity: RemoteSystemIdentity?,
         size: CGFloat = 24,
         tint: Color = .secondary
     ) {
         self.selection = selection
+        self.connectionMode = connectionMode
         self.detectedSystemIdentity = detectedSystemIdentity
         self.size = size
         self.tint = tint
@@ -33,6 +37,7 @@ struct ServerIconView: View {
         ServerIconArtworkView(
             presentation: ServerIconPresentationResolver.presentation(
                 selection: selection,
+                connectionMode: connectionMode,
                 detectedSystemIdentity: detectedSystemIdentity
             ),
             size: size,

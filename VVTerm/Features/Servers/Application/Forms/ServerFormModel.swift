@@ -164,6 +164,10 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
         return transportSelection.connectionMode
     }
 
+    var shouldDetectSystemForIcon: Bool {
+        iconSelection == .automatic && transportSelection != .rex
+    }
+
     var effectiveBackend: RemoteSessionBackendIdentifier {
         transportSelection == .rex ? .rex : remoteSessionBackendIdentifier
     }

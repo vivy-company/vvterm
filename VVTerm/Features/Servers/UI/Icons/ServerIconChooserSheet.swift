@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ServerIconChooserSheet: View {
     @Binding var selection: ServerIconSelection
+    let connectionMode: SSHConnectionMode
     let detectedSystemIdentity: RemoteSystemIdentity?
     let automaticStatusText: String
     let isDetecting: Bool
@@ -98,6 +99,7 @@ struct ServerIconChooserSheet: View {
             HStack(spacing: 10) {
                 ServerIconView(
                     selection: candidate,
+                    connectionMode: connectionMode,
                     detectedSystemIdentity: detectedSystemIdentity,
                     size: iconSize,
                     tint: .accentColor

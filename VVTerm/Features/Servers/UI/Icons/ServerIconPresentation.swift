@@ -12,6 +12,7 @@ nonisolated enum ServerIconPresentation: Equatable, Sendable {
 nonisolated enum ServerIconPresentationResolver {
     static func presentation(
         selection: ServerIconSelection,
+        connectionMode: SSHConnectionMode = .standard,
         detectedSystemIdentity: RemoteSystemIdentity?
     ) -> ServerIconPresentation {
         switch selection {
@@ -19,6 +20,9 @@ nonisolated enum ServerIconPresentationResolver {
             return presentation(for: iconID)
 
         case .automatic:
+            if connectionMode == .rex || connectionMode == .rexSSH {
+                return .asset("RemoteSessionBackend-rex-server")
+            }
             guard let identity = detectedSystemIdentity else {
                 return presentation(for: .server)
             }

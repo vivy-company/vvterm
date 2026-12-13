@@ -210,7 +210,7 @@ struct ServerFormSheet: View {
     private var automaticConnectionTestSnapshot: ServerFormModel.ConnectionSnapshot? {
         let snapshot = form.connectionSnapshot
         guard hasAuthorizedSourceAccess,
-              form.iconSelection == .automatic,
+              form.shouldDetectSystemForIcon,
               form.isValid,
               !isLoadingCredentials,
               !isTestingConnection,
@@ -623,17 +623,11 @@ struct ServerFormSheet: View {
                 set: { form.changeTransport(to: $0) }
             )) {
                 ForEach(ServerTransportSelection.allCases) { transport in
-                    Label {
-                        Text(transport.displayName)
-                    } icon: {
-                        if transport == .rex {
-                            Image(transport.icon).renderingMode(.original).resizable().scaledToFit()
-                                .frame(width: 20, height: 20)
-                        } else {
-                            Image(systemName: transport.icon)
-                        }
+                    if transport == .rex {
+                        Label(transport.displayName, image: transport.icon).tag(transport)
+                    } else {
+                        Label(transport.displayName, systemImage: transport.icon).tag(transport)
                     }
-                    .tag(transport)
                 }
             }
             .accessibilityIdentifier("vvterm.serverForm.transport")
@@ -732,6 +726,7 @@ struct ServerFormSheet: View {
         Section {
             ServerIconPicker(
                 selection: $form.iconSelection,
+                connectionMode: form.effectiveMode,
                 detectedSystemIdentity: form.currentDetectedSystemIdentity,
                 isDetecting: isTestingConnection
             )
@@ -997,7 +992,7 @@ struct ServerFormSheet: View {
         operations.save(
             mutation: intent.mutation(for: newServer),
             credentials: form.makeCredentials(serverID: serverID),
-            systemDetection: form.iconSelection == .automatic
+            systemDetection: form.shouldDetectSystemForIcon
                 && !operations.hasCompletedConnectionTest(for: form.connectionSnapshot)
                 ? .attempt
                 : .skip,

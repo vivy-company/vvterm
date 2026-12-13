@@ -27,6 +27,39 @@ final class ServerDuplicateUITests: XCTestCase {
     }
 
     @MainActor
+    func testRexAcceptsPastedSocketURLAndShowsItsAutomaticIcon() {
+        let app = launchHarness()
+        defer { app.terminate() }
+        let duplicate = app.buttons["vvterm.serverDuplicateTest.action"].firstMatch
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 10))
+        duplicate.click()
+        let transport = app.descendants(matching: .any)["vvterm.serverForm.transport"].firstMatch
+        XCTAssertTrue(transport.waitForExistence(timeout: 5))
+        transport.click()
+        app.menuItems["Rex"].firstMatch.click()
+        let address = app.textFields["vvterm.serverForm.rexAddress"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        address.click()
+        address.typeKey("a", modifierFlags: .command)
+        address.typeText("unix:///tmp/Application%20Support/rex/server.sock")
+        let add = app.buttons["Add"]
+        XCTAssertTrue(add.isEnabled)
+        let picker = app.descendants(matching: .any)["vvterm.serverIcon.picker"].firstMatch
+        XCTAssertTrue((picker.value as? String)?.contains("Database") == true)
+        picker.click()
+        let automatic = app.descendants(matching: .any)["vvterm.serverIcon.automatic"].firstMatch
+        XCTAssertTrue(automatic.waitForExistence(timeout: 5))
+        automatic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        expectation(for: NSPredicate(format: "value CONTAINS 'Rex'"), evaluatedWith: picker)
+        waitForExpectations(timeout: 5)
+        let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        screenshot.name = "Rex address and icon"
+        screenshot.lifetime = .keepAlways
+        self.add(screenshot)
+        app.buttons["Cancel"].click()
+    }
+
+    @MainActor
     func testIconPickerKeepsManualChoiceAndCanSelectAutomatic() {
         let app = launchHarness()
         defer { app.terminate() }

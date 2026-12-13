@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ServerIconPicker: View {
     @Binding var selection: ServerIconSelection
+    let connectionMode: SSHConnectionMode
     let detectedSystemIdentity: RemoteSystemIdentity?
     let isDetecting: Bool
 
@@ -22,6 +23,7 @@ struct ServerIconPicker: View {
         .sheet(isPresented: $isChooserPresented) {
             ServerIconChooserSheet(
                 selection: $selection,
+                connectionMode: connectionMode,
                 detectedSystemIdentity: detectedSystemIdentity,
                 automaticStatusText: automaticStatusText,
                 isDetecting: isDetecting
@@ -33,6 +35,7 @@ struct ServerIconPicker: View {
         HStack(spacing: 12) {
             ServerIconView(
                 selection: selection,
+                connectionMode: connectionMode,
                 detectedSystemIdentity: detectedSystemIdentity,
                 size: selectedIconSize,
                 tint: .accentColor
@@ -79,6 +82,7 @@ struct ServerIconPicker: View {
         if isDetecting {
             return String(localized: "Checking...")
         }
+        if connectionMode == .rex || connectionMode == .rexSSH { return "Rex" }
         guard let detectedSystemIdentity else {
             return String(localized: "System not detected")
         }

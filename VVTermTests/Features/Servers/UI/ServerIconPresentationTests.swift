@@ -9,6 +9,29 @@ import UIKit
 #endif
 
 struct ServerIconPresentationTests {
+    @Test func rexIconIsAutomaticAndRespectsManualChoices() {
+        for mode in [SSHConnectionMode.rex, .rexSSH] {
+            #expect(ServerIconPresentationResolver.presentation(
+                selection: .automatic, connectionMode: mode, detectedSystemIdentity: nil
+            ) == .asset("RemoteSessionBackend-rex-server"))
+            #expect(ServerIconPresentationResolver.presentation(
+                selection: .custom(.database), connectionMode: mode, detectedSystemIdentity: nil
+            ) == .systemImage("cylinder"))
+        }
+    }
+
+    @Test @MainActor func rexTransportIconIsBundled() {
+        let name = ServerTransportSelection.rex.icon
+        let menuSize = CGSize(width: 16, height: 16)
+        #if os(macOS)
+        #expect(NSImage(named: name)?.size == menuSize)
+        #expect(NSImage(named: "RemoteSessionBackend-rex-server") != nil)
+        #elseif os(iOS)
+        #expect(UIImage(named: name)?.size == menuSize)
+        #expect(UIImage(named: "RemoteSessionBackend-rex-server") != nil)
+        #endif
+    }
+
     @Test
     func manualSelectionAlwaysWinsOverDetection() {
         let identity = RemoteSystemIdentity(kind: .ubuntu, displayName: "Ubuntu")

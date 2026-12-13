@@ -206,8 +206,8 @@
         "patterns": [
           "VVTerm/Assets.xcassets/RemoteSessionBackend-*.imageset/**/*"
         ],
-        "fileCount": 10,
-        "sha256": "3032ef6671d3a43bf3b718cad12b6c8c22126805500dac9d4dc1b4fbf2a5743c",
+        "fileCount": 14,
+        "sha256": "2983f7f885c65def2cf058f019cdb07f22cfeb4159dc4391703acaa784a55883",
         "attributionIDs": [
           "rex-artwork",
           "tmux-artwork",

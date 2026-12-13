@@ -26,6 +26,7 @@ struct RexEndpointTests {
         form.changeTransport(to: .rex)
         form.rexAddress = endpoint
         #expect(form.isValid)
+        #expect(!form.shouldDetectSystemForIcon)
         let server = form.makeServer(id: UUID(), workspaceID: UUID(), createdAt: Date())
         #expect(server.connectionMode == .rex)
         #expect(server.host == path)
