@@ -2392,3 +2392,17 @@
 "SSH key exchange failed the security policy." = "Trao đổi khóa SSH không đáp ứng chính sách bảo mật.";
 "SSH did not use post-quantum key exchange with %@." = "SSH không dùng trao đổi khóa hậu lượng tử với %@.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Không thể mã hóa tất cả khóa SSH đã lưu. Kiểm tra Chuỗi khóa và khởi động lại VVTerm.";
+
+/* Rex */
+"Check the Rex server address and port." = "Kiểm tra địa chỉ và cổng của máy chủ Rex.";
+"Start Rex on the SSH host and make the rex command available." = "Khởi động Rex trên máy chủ SSH và đảm bảo có thể dùng lệnh rex.";
+"Cannot reach the Rex server. Check the address and server access." = "Không thể kết nối với máy chủ Rex. Hãy kiểm tra địa chỉ và quyền truy cập máy chủ.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "Đã kết nối SSH nhưng tiến trình hỗ trợ Rex đã đóng. Hãy kiểm tra xem tài khoản SSH có thể chạy rex và truy cập socket của máy chủ hay không.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex không hoàn tất quá trình bắt tay. VVTerm yêu cầu API Rex bản sửa đổi 31.";
+"The Rex server did not respond in time." = "Máy chủ Rex không phản hồi kịp thời.";
+"The Rex server rejected the connection." = "Máy chủ Rex đã từ chối kết nối.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "Thiết bị đầu cuối Rex này không còn khả dụng. Hãy mở thẻ mới để chọn phiên.";
+"Rex connection cancelled." = "Đã hủy kết nối với Rex.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Để duy trì phiên Rex, bạn cần máy chủ SSH tương thích với POSIX có lệnh rex hoặc kết nối trực tiếp với Rex.";
+"Rex requires UTF-8 terminal input." = "Rex yêu cầu dữ liệu nhập vào thiết bị đầu cuối dùng UTF-8.";
+"Untitled session" = "Phiên chưa có tiêu đề";

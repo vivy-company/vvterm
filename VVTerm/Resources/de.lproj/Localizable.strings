@@ -2347,3 +2347,17 @@
 "SSH key exchange failed the security policy." = "Der SSH-Schlüsselaustausch erfüllt die Sicherheitsrichtlinie nicht.";
 "SSH did not use post-quantum key exchange with %@." = "SSH hat mit %@ keinen Post-Quanten-Schlüsselaustausch verwendet.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Nicht alle gespeicherten SSH-Schlüssel konnten verschlüsselt werden. Prüfe den Schlüsselbund und starte VVTerm neu.";
+
+/* Rex */
+"Check the Rex server address and port." = "Prüfe die Adresse und den Port des Rex-Servers.";
+"Start Rex on the SSH host and make the rex command available." = "Starte Rex auf dem SSH-Host und stelle sicher, dass der Befehl rex verfügbar ist.";
+"Cannot reach the Rex server. Check the address and server access." = "Der Rex-Server ist nicht erreichbar. Prüfe die Adresse und den Serverzugriff.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "Die SSH-Verbindung steht, aber das Rex-Hilfsprogramm wurde beendet. Prüfe, ob das SSH-Konto rex ausführen und auf den Server-Socket zugreifen kann.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex hat den Handshake nicht abgeschlossen. VVTerm benötigt Revision 31 der Rex-API.";
+"The Rex server did not respond in time." = "Der Rex-Server hat nicht rechtzeitig geantwortet.";
+"The Rex server rejected the connection." = "Der Rex-Server hat die Verbindung abgelehnt.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "Dieses Rex-Terminal ist nicht mehr verfügbar. Öffne einen neuen Tab, um eine Sitzung auszuwählen.";
+"Rex connection cancelled." = "Rex-Verbindung abgebrochen.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Dauerhafte Rex-Sitzungen erfordern einen POSIX-kompatiblen SSH-Host mit dem Befehl rex oder eine direkte Rex-Verbindung.";
+"Rex requires UTF-8 terminal input." = "Rex erfordert Terminaleingaben in UTF-8.";
+"Untitled session" = "Unbenannte Sitzung";

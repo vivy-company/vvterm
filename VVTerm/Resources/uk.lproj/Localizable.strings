@@ -2354,3 +2354,17 @@
 "SSH key exchange failed the security policy." = "Обмін ключами SSH не відповідає політиці безпеки.";
 "SSH did not use post-quantum key exchange with %@." = "SSH не використав постквантовий обмін ключами з %@.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Не вдалося зашифрувати всі збережені ключі SSH. Перевірте в’язку ключів і перезапустіть VVTerm.";
+
+/* Rex */
+"Check the Rex server address and port." = "Перевірте адресу й порт сервера Rex.";
+"Start Rex on the SSH host and make the rex command available." = "Запустіть Rex на хості SSH і переконайтеся, що команда rex доступна.";
+"Cannot reach the Rex server. Check the address and server access." = "Не вдається з’єднатися із сервером Rex. Перевірте адресу й доступ до сервера.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "З’єднання SSH встановлено, але допоміжний процес Rex завершив роботу. Перевірте, чи може обліковий запис SSH запускати rex і звертатися до сокета сервера.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex не завершив узгодження з’єднання. Для VVTerm потрібна ревізія 31 API Rex.";
+"The Rex server did not respond in time." = "Сервер Rex не відповів вчасно.";
+"The Rex server rejected the connection." = "Сервер Rex відхилив з’єднання.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "Цей термінал Rex більше недоступний. Відкрийте нову вкладку, щоб вибрати сеанс.";
+"Rex connection cancelled." = "Підключення до Rex скасовано.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Для збереження сеансів Rex потрібен сумісний із POSIX хост SSH із командою rex або пряме з’єднання з Rex.";
+"Rex requires UTF-8 terminal input." = "Для Rex потрібне введення в термінал у кодуванні UTF-8.";
+"Untitled session" = "Сеанс без назви";

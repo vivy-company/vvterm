@@ -2344,3 +2344,17 @@
 "SSH key exchange failed the security policy." = "SSH 密钥交换不符合安全策略。";
 "SSH did not use post-quantum key exchange with %@." = "SSH 与 %@ 连接时未使用后量子密钥交换。";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "部分已保存的 SSH 密钥未能加密。请检查钥匙串并重新启动 VVTerm。";
+
+/* Rex */
+"Check the Rex server address and port." = "请检查 Rex 服务器的地址和端口。";
+"Start Rex on the SSH host and make the rex command available." = "请在 SSH 主机上启动 Rex，并确保 rex 命令可用。";
+"Cannot reach the Rex server. Check the address and server access." = "无法连接到 Rex 服务器。请检查地址和服务器访问权限。";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "SSH 已连接，但 Rex 辅助进程已退出。请检查 SSH 账户是否可以运行 rex 并访问服务器套接字。";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex 未完成握手。VVTerm 需要 Rex API 修订版 31。";
+"The Rex server did not respond in time." = "Rex 服务器未及时响应。";
+"The Rex server rejected the connection." = "Rex 服务器拒绝了连接。";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "此 Rex 终端已不可用。请打开新标签页以选择会话。";
+"Rex connection cancelled." = "已取消连接到 Rex。";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "要保持 Rex 会话，需要支持 POSIX 且提供 rex 命令的 SSH 主机，或直接连接到 Rex。";
+"Rex requires UTF-8 terminal input." = "Rex 要求终端输入使用 UTF-8 编码。";
+"Untitled session" = "未命名会话";

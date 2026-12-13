@@ -2347,3 +2347,17 @@
 "SSH key exchange failed the security policy." = "El intercambio de claves SSH no cumple la política de seguridad.";
 "SSH did not use post-quantum key exchange with %@." = "SSH no usó el intercambio de claves poscuántico con %@.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "No se pudieron cifrar todas las claves SSH guardadas. Revisa el llavero y reinicia VVTerm.";
+
+/* Rex */
+"Check the Rex server address and port." = "Comprueba la dirección y el puerto del servidor Rex.";
+"Start Rex on the SSH host and make the rex command available." = "Inicia Rex en el host SSH y asegúrate de que el comando rex esté disponible.";
+"Cannot reach the Rex server. Check the address and server access." = "No se puede contactar con el servidor Rex. Comprueba la dirección y el acceso al servidor.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "Se estableció la conexión SSH, pero el asistente de Rex se cerró. Comprueba que la cuenta SSH pueda ejecutar rex y acceder al socket del servidor.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex no completó la negociación. VVTerm requiere la revisión 31 de la API de Rex.";
+"The Rex server did not respond in time." = "El servidor Rex no respondió a tiempo.";
+"The Rex server rejected the connection." = "El servidor Rex rechazó la conexión.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "Esta terminal de Rex ya no está disponible. Abre una pestaña nueva para elegir una sesión.";
+"Rex connection cancelled." = "Conexión a Rex cancelada.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Las sesiones persistentes de Rex requieren un host SSH compatible con POSIX con el comando rex o una conexión directa a Rex.";
+"Rex requires UTF-8 terminal input." = "Rex requiere que la entrada de la terminal esté en UTF-8.";
+"Untitled session" = "Sesión sin título";

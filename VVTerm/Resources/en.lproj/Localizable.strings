@@ -2346,3 +2346,17 @@
 "SSH key exchange failed the security policy." = "SSH key exchange failed the security policy.";
 "SSH did not use post-quantum key exchange with %@." = "SSH did not use post-quantum key exchange with %@.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm.";
+
+/* Rex */
+"Check the Rex server address and port." = "Check the Rex server address and port.";
+"Start Rex on the SSH host and make the rex command available." = "Start Rex on the SSH host and make the rex command available.";
+"Cannot reach the Rex server. Check the address and server access." = "Cannot reach the Rex server. Check the address and server access.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex did not complete the handshake. VVTerm requires Rex API revision 31.";
+"The Rex server did not respond in time." = "The Rex server did not respond in time.";
+"The Rex server rejected the connection." = "The Rex server rejected the connection.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "This Rex terminal is no longer available. Open a new tab to choose a session.";
+"Rex connection cancelled." = "Rex connection cancelled.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection.";
+"Rex requires UTF-8 terminal input." = "Rex requires UTF-8 terminal input.";
+"Untitled session" = "Untitled session";

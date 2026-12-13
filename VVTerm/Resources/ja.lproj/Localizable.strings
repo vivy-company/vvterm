@@ -2347,3 +2347,17 @@
 "SSH key exchange failed the security policy." = "SSH 鍵交換がセキュリティポリシーを満たしていません。";
 "SSH did not use post-quantum key exchange with %@." = "%@ との SSH 接続で耐量子鍵交換が使用されませんでした。";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "保存済みの SSH 鍵の一部を暗号化できませんでした。キーチェーンを確認し、VVTerm を再起動してください。";
+
+/* Rex */
+"Check the Rex server address and port." = "Rex サーバーのアドレスとポートを確認してください。";
+"Start Rex on the SSH host and make the rex command available." = "SSH ホストで Rex を起動し、rex コマンドを使用できるようにしてください。";
+"Cannot reach the Rex server. Check the address and server access." = "Rex サーバーに接続できません。アドレスとサーバーへのアクセス権を確認してください。";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "SSH 接続は確立されましたが、Rex ヘルパーが終了しました。SSH アカウントで rex を実行し、サーバーのソケットにアクセスできることを確認してください。";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex のハンドシェイクが完了しませんでした。VVTerm には Rex API リビジョン 31 が必要です。";
+"The Rex server did not respond in time." = "Rex サーバーが時間内に応答しませんでした。";
+"The Rex server rejected the connection." = "Rex サーバーが接続を拒否しました。";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "この Rex ターミナルは利用できなくなりました。新しいタブを開いてセッションを選択してください。";
+"Rex connection cancelled." = "Rex への接続をキャンセルしました。";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Rex のセッションを維持するには、rex コマンドを使える POSIX 準拠の SSH ホストか、Rex への直接接続が必要です。";
+"Rex requires UTF-8 terminal input." = "Rex ではターミナル入力に UTF-8 が必要です。";
+"Untitled session" = "無題のセッション";

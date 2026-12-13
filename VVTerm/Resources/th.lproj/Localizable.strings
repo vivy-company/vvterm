@@ -2347,3 +2347,17 @@
 "SSH key exchange failed the security policy." = "การแลกเปลี่ยนกุญแจ SSH ไม่เป็นไปตามนโยบายความปลอดภัย";
 "SSH did not use post-quantum key exchange with %@." = "SSH ไม่ได้ใช้การแลกเปลี่ยนกุญแจหลังยุคควอนตัมกับ %@";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "เข้ารหัสกุญแจ SSH ที่บันทึกไว้ได้ไม่ครบ ตรวจสอบพวงกุญแจแล้วเริ่ม VVTerm ใหม่";
+
+/* Rex */
+"Check the Rex server address and port." = "ตรวจสอบที่อยู่และพอร์ตของเซิร์ฟเวอร์ Rex";
+"Start Rex on the SSH host and make the rex command available." = "เริ่ม Rex บนโฮสต์ SSH และตรวจสอบว่าใช้คำสั่ง rex ได้";
+"Cannot reach the Rex server. Check the address and server access." = "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ Rex ได้ ตรวจสอบที่อยู่และสิทธิ์เข้าถึงเซิร์ฟเวอร์";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "เชื่อมต่อ SSH แล้ว แต่โปรแกรมช่วยของ Rex ปิดไปแล้ว ตรวจสอบว่าบัญชี SSH สามารถเรียกใช้ rex และเข้าถึงซ็อกเก็ตของเซิร์ฟเวอร์ได้";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex จับมือเชื่อมต่อไม่สำเร็จ VVTerm ต้องใช้ Rex API รุ่นปรับปรุงที่ 31";
+"The Rex server did not respond in time." = "เซิร์ฟเวอร์ Rex ไม่ตอบสนองภายในเวลาที่กำหนด";
+"The Rex server rejected the connection." = "เซิร์ฟเวอร์ Rex ปฏิเสธการเชื่อมต่อ";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "เทอร์มินัล Rex นี้ไม่พร้อมใช้งานอีกต่อไป เปิดแท็บใหม่เพื่อเลือกเซสชัน";
+"Rex connection cancelled." = "ยกเลิกการเชื่อมต่อกับ Rex แล้ว";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "การคงเซสชัน Rex ไว้ต้องใช้โฮสต์ SSH ที่รองรับ POSIX และมีคำสั่ง rex หรือเชื่อมต่อกับ Rex โดยตรง";
+"Rex requires UTF-8 terminal input." = "Rex ต้องใช้ข้อมูลป้อนเข้าเทอร์มินัลแบบ UTF-8";
+"Untitled session" = "เซสชันไม่มีชื่อ";

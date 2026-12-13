@@ -2349,3 +2349,17 @@
 "SSH key exchange failed the security policy." = "Wymiana kluczy SSH nie spełnia zasad bezpieczeństwa.";
 "SSH did not use post-quantum key exchange with %@." = "SSH nie użył postkwantowej wymiany kluczy z %@.";
 "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Nie udało się zaszyfrować wszystkich zapisanych kluczy SSH. Sprawdź pęk kluczy i uruchom VVTerm ponownie.";
+
+/* Rex */
+"Check the Rex server address and port." = "Sprawdź adres i port serwera Rex.";
+"Start Rex on the SSH host and make the rex command available." = "Uruchom Rex na hoście SSH i upewnij się, że polecenie rex jest dostępne.";
+"Cannot reach the Rex server. Check the address and server access." = "Nie można połączyć się z serwerem Rex. Sprawdź adres i dostęp do serwera.";
+"SSH connected, but the Rex helper closed. Check that the SSH account can run rex and access the server socket." = "Nawiązano połączenie SSH, ale proces pomocniczy Rex zakończył działanie. Sprawdź, czy konto SSH może uruchomić rex i ma dostęp do gniazda serwera.";
+"Rex did not complete the handshake. VVTerm requires Rex API revision 31." = "Rex nie ukończył uzgadniania połączenia. VVTerm wymaga rewizji 31 interfejsu API Rex.";
+"The Rex server did not respond in time." = "Serwer Rex nie odpowiedział na czas.";
+"The Rex server rejected the connection." = "Serwer Rex odrzucił połączenie.";
+"This Rex terminal is no longer available. Open a new tab to choose a session." = "Ten terminal Rex nie jest już dostępny. Otwórz nową kartę, aby wybrać sesję.";
+"Rex connection cancelled." = "Anulowano połączenie z Rex.";
+"Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Trwałe sesje Rex wymagają hosta SSH zgodnego z POSIX z poleceniem rex lub bezpośredniego połączenia z Rex.";
+"Rex requires UTF-8 terminal input." = "Rex wymaga danych wejściowych terminala w kodowaniu UTF-8.";
+"Untitled session" = "Sesja bez tytułu";
