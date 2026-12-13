@@ -85,8 +85,8 @@
     "nativeDependencies": [
       {
         "id": "ghostty",
-        "sourceURL": "https://github.com/wiedymi/ghostty.git",
-        "version": "439506fbe3ce69489123b0283c6a2acfa563de23",
+        "sourceURL": "https://github.com/ghostty-org/ghostty.git",
+        "version": "83fb95624b0439ee660c2679b43b38c8b63769cd",
         "sourceSHA256": null,
         "attributionID": "ghostty"
       },
@@ -207,7 +207,7 @@
       "id": "ghostty",
       "name": "Ghostty",
       "role": "terminalEngine",
-      "projectURL": "https://github.com/wiedymi/ghostty/tree/439506fbe3ce69489123b0283c6a2acfa563de23",
+      "projectURL": "https://github.com/ghostty-org/ghostty/tree/83fb95624b0439ee660c2679b43b38c8b63769cd",
       "licenseName": "MIT",
       "licenseResource": "Ghostty.txt"
     },

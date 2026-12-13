@@ -17,13 +17,11 @@ LIBSSH2_SHA256="bcc024fe20cd03c64b4ca16ba45c29d2a35c80a961d7c1e51b3da385b2e1761c
 MACOS_DEPLOYMENT_TARGET="13.3"
 IOS_DEPLOYMENT_TARGET="16.0"
 
-GHOSTTY_REPO="https://github.com/wiedymi/ghostty.git"
-GHOSTTY_COMMIT="${GHOSTTY_COMMIT:-439506fbe3ce69489123b0283c6a2acfa563de23}"
-BUNDLE_ID="app.vivy.VivyTerm"
+GHOSTTY_REPO="https://github.com/ghostty-org/ghostty.git"
+GHOSTTY_COMMIT="${GHOSTTY_COMMIT:-83fb95624b0439ee660c2679b43b38c8b63769cd}"
 NATIVE_ARTIFACT_MANIFEST="$PROJECT_ROOT/Vendor/native-artifacts.sha256"
 
 KEEP_WORKDIR="${KEEP_WORKDIR:-0}"
-GHOSTTY_WORKDIR=""
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -192,11 +190,16 @@ strip_lib() {
     "${llvm_strip}" --strip-debug "$lib"
 }
 
-build_ghosttykit() {
+build_ghosttykit() (
     log_section "GhosttyKit"
 
-    GHOSTTY_WORKDIR="$(mktemp -d)"
-    local workdir="$GHOSTTY_WORKDIR"
+    local workdir
+    workdir="$(mktemp -d)"
+    if [ "${KEEP_WORKDIR}" = "1" ]; then
+        log_warn "Keeping workdir: ${workdir}"
+    else
+        trap 'rm -rf "${workdir}"' EXIT
+    fi
 
     validate_git_commit "${GHOSTTY_COMMIT}" || {
         log_error "GHOSTTY_COMMIT must be a full 40-character lowercase commit SHA"
@@ -214,80 +217,19 @@ build_ghosttykit() {
         return 1
     fi
 
-    local embedded_path="${workdir}/ghostty/src/apprt/embedded.zig"
-    if [ -f "${embedded_path}" ]; then
-        log_info "Disabling Ghostty window blur (App Store safe)..."
-        python3 - <<PY
-from pathlib import Path
-
-path = Path("${embedded_path}")
-text = path.read_text()
-old = """    /// Sets the window background blur on macOS to the desired value.
-    /// I do this in Zig as an extern function because I don't know how to
-    /// call these functions in Swift.
-    ///
-    /// This uses an undocumented, non-public API because this is what
-    /// every terminal appears to use, including Terminal.app.
-    export fn ghostty_set_window_background_blur(
-        app: *App,
-        window: *anyopaque,
-    ) void {
-        // This is only supported on macOS
-        if (comptime builtin.target.os.tag != .macos) return;
-
-        const config = &app.config;
-
-        // Do nothing if we don't have background transparency enabled
-        if (config.@\\"background-opacity\\" >= 1.0) return;
-
-        const nswindow = objc.Object.fromId(window);
-        _ = CGSSetWindowBackgroundBlurRadius(
-            CGSDefaultConnectionForThread(),
-            nswindow.msgSend(usize, objc.sel(\\"windowNumber\\"), .{}),
-            @intCast(config.@\\"background-blur\\".cval()),
-        );
-    }
-
-    /// See ghostty_set_window_background_blur
-    extern \\"c\\" fn CGSSetWindowBackgroundBlurRadius(*anyopaque, usize, c_int) i32;
-    extern \\"c\\" fn CGSDefaultConnectionForThread() *anyopaque;
-"""
-new = """    /// Sets the window background blur on macOS to the desired value.
-    /// App Store builds must avoid non-public APIs; keep this as a no-op.
-    export fn ghostty_set_window_background_blur(
-        app: *App,
-        window: *anyopaque,
-    ) void {
-        _ = app;
-        _ = window;
-        return;
-    }
-"""
-if old not in text:
-    raise SystemExit("Ghostty private blur block not found; aborting.")
-path.write_text(text.replace(old, new))
-PY
-    fi
-
-    # Patch to link Metal frameworks (same as aizen)
-    if [ -f "${workdir}/ghostty/pkg/macos/build.zig" ]; then
-        perl -0pi -e 's/lib\.linkFramework\("IOSurface"\);/lib.linkFramework("IOSurface");\n    lib.linkFramework("Metal");\n    lib.linkFramework("MetalKit");/g' "${workdir}/ghostty/pkg/macos/build.zig"
-        perl -0pi -e 's/module\.linkFramework\("IOSurface", \.\{\}\);/module.linkFramework("IOSurface", .{});\n        module.linkFramework("Metal", .{});\n        module.linkFramework("MetalKit", .{});/g' "${workdir}/ghostty/pkg/macos/build.zig"
-    fi
-
-    # IOSurfaceLayer fixes live in the Ghostty fork; no local patching here.
-
-    # Patch bundle ID to use VVTerm's instead of Ghostty's
-    sed -i '' "s/com\\.mitchellh\\.ghostty/${BUNDLE_ID}/g" "${workdir}/ghostty/src/build_config.zig"
-
-    # Lower iOS minimum to match app deployment target
-    perl -0pi -e 's@// iOS [0-9]+ picked arbitrarily@// iOS 16 matches app deployment target@' "${workdir}/ghostty/src/build/Config.zig"
-    perl -0pi -e 's/\\.ios => \\.\\{ \\.semver = \\.\\{\\n\\s*\\.major = [0-9]+,\\n\\s*\\.minor = [0-9]+,\\n\\s*\\.patch = [0-9]+,\\n\\s*\\} \\},/\\.ios => .{ .semver = .{\\n            .major = 16,\\n            .minor = 0,\\n            .patch = 0,\\n        } },/s' "${workdir}/ghostty/src/build/Config.zig"
+    local patch
+    for patch in apple external-io padding selection; do
+        log_info "Applying Ghostty patch: ${patch}"
+        git -C "${workdir}/ghostty" apply --index --whitespace=error-all \
+            "${SCRIPT_DIR}/patches/ghostty/${patch}.patch"
+    done
 
     log_info "Building GhosttyKit.xcframework..."
 
     local zig_flags=(
         -Demit-lib-vt=false
+        # VVTerm ships its own localizations and no Ghostty gettext catalogs.
+        -Di18n=false
         -Dapp-runtime=none
         -Demit-xcframework=true
         -Demit-macos-app=false
@@ -326,42 +268,34 @@ PY
         exit 1
     fi
 
-    rm -rf "${VENDOR_GHOSTTY}/GhosttyKit.xcframework"
-    rsync -a "${xcframework}" "${VENDOR_GHOSTTY}/"
-    local vendored_xcframework="${VENDOR_GHOSTTY}/GhosttyKit.xcframework"
     local macos_lib
     local ios_lib
     local sim_lib
-    macos_lib=$(find "${vendored_xcframework}" -path "*/macos-*/*ghostty*.a" -type f -print -quit)
-    ios_lib=$(find "${vendored_xcframework}" -path "*/ios-arm64/*ghostty*.a" -type f -print -quit)
-    sim_lib=$(find "${vendored_xcframework}" -path "*/ios-arm64-simulator/*ghostty*.a" -type f -print -quit)
+    macos_lib=$(find "${xcframework}" -path "*/macos-*/*ghostty*.a" -type f -print -quit)
+    ios_lib=$(find "${xcframework}" -path "*/ios-arm64/*ghostty*.a" -type f -print -quit)
+    sim_lib=$(find "${xcframework}" -path "*/ios-arm64-simulator/*ghostty*.a" -type f -print -quit)
 
     if [ -z "${macos_lib}" ] || [ -z "${ios_lib}" ] || [ -z "${sim_lib}" ]; then
         log_error "Failed to locate Ghostty static libraries inside xcframework"
         exit 1
     fi
 
-    find "${vendored_xcframework}" -type f -name '*.h' -exec perl -pi -e 's/[ \t]+$//' {} +
-
-    printf "%s\n" "$(git -C "${workdir}/ghostty" rev-parse HEAD)" > "${VENDOR_GHOSTTY}/VERSION"
+    find "${xcframework}" -type f -name '*.h' -exec perl -pi -e 's/[ \t]+$//' {} +
 
     strip_lib "${macos_lib}"
     strip_lib "${ios_lib}"
     strip_lib "${sim_lib}"
+
+    mkdir -p "${VENDOR_GHOSTTY}"
+    rsync -a --delete "${xcframework}/" "${VENDOR_GHOSTTY}/GhosttyKit.xcframework/"
+    printf "%s\n" "${resolved_ghostty_commit}" > "${VENDOR_GHOSTTY}/VERSION"
     write_native_artifact_manifest
 
     log_info "GhosttyKit done"
     log_info "  macOS: $(ls -lh "${macos_lib}" | awk '{print $5}')"
     log_info "  iOS: $(ls -lh "${ios_lib}" | awk '{print $5}')"
     log_info "  iOS Simulator: $(ls -lh "${sim_lib}" | awk '{print $5}')"
-
-    if [ "${KEEP_WORKDIR}" = "1" ]; then
-        log_warn "Keeping workdir: ${workdir}"
-    else
-        rm -rf "${workdir}"
-        GHOSTTY_WORKDIR=""
-    fi
-}
+)
 
 # ---------- libssh2 / OpenSSL ----------
 

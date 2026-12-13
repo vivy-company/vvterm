@@ -75,7 +75,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ## Ghostty (libghostty)
-Source: https://github.com/wiedymi/ghostty (fork of https://github.com/ghostty-org/ghostty)
+Source: https://github.com/ghostty-org/ghostty/tree/v1.4.0 (with VVTerm patches in scripts/patches/ghostty)
 License: MIT
 
 MIT License

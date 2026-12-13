@@ -1,0 +1,167 @@
+diff --git a/build.zig.zon b/build.zig.zon
+index f5d4d4f..f834d69 100644
+--- a/build.zig.zon
++++ b/build.zig.zon
+@@ -3,7 +3,7 @@
+     .version = "1.4.0",
+     .paths = .{""},
+     .fingerprint = 0x64407a2a0b4147e5,
+-    .minimum_zig_version = "0.17.0",
++    .minimum_zig_version = "0.17.1",
+     .dependencies = .{
+         // Our higher-level C translation helper (this also helps ensure we
+         // only need to maintain one external dependency point)
+diff --git a/pkg/macos/build.zig b/pkg/macos/build.zig
+index 6374055..16df457 100644
+--- a/pkg/macos/build.zig
++++ b/pkg/macos/build.zig
+@@ -68,6 +68,8 @@ pub fn build(b: *std.Build) !void {
+     });
+
+     try translate_c.addImportToModule(b, "macos_c", module, .{
++        // The iOS SDK declares CoreGraphics functions with block parameters.
++        .extra_args = if (target.result.os.tag == .ios) &.{"-fblocks"} else &.{},
+         .source = .{ .includes = .{ .files = try includeFiles(
+             b,
+             if (target.result.os.tag == .macos) .macos else .all,
+diff --git a/src/apprt/embedded.zig b/src/apprt/embedded.zig
+index 697f0a7..f7b651b 100644
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -2426,35 +2426,8 @@ pub const CAPI = struct {
+         ptr.focusCallback(focused);
+     }
+
+-    /// Sets the window background blur on macOS to the desired value.
+-    /// I do this in Zig as an extern function because I don't know how to
+-    /// call these functions in Swift.
+-    ///
+-    /// This uses an undocumented, non-public API because this is what
+-    /// every terminal appears to use, including Terminal.app.
+-    export fn ghostty_set_window_background_blur(
+-        app: *App,
+-        window: *anyopaque,
+-    ) void {
+-        // This is only supported on macOS
+-        if (comptime builtin.target.os.tag != .macos) return;
+-
+-        const config = &app.config;
+-
+-        // Do nothing if we don't have background transparency enabled
+-        if (config.@"background-opacity" >= 1.0) return;
+-
+-        const nswindow = objc.Object.fromId(window);
+-        _ = CGSSetWindowBackgroundBlurRadius(
+-            CGSDefaultConnectionForThread(),
+-            nswindow.msgSend(usize, objc.sel("windowNumber"), .{}),
+-            @intCast(config.@"background-blur".cval()),
+-        );
+-    }
+-
+-    /// See ghostty_set_window_background_blur
+-    extern "c" fn CGSSetWindowBackgroundBlurRadius(*anyopaque, usize, c_int) i32;
+-    extern "c" fn CGSDefaultConnectionForThread() *anyopaque;
++    // VVTerm must not link private CoreGraphics APIs.
++    export fn ghostty_set_window_background_blur(_: *App, _: *anyopaque) void {}
+
+     // Darwin-only C APIs.
+     const Darwin = struct {
+diff --git a/src/build/Config.zig b/src/build/Config.zig
+index 2415729..7c3c169 100644
+--- a/src/build/Config.zig
++++ b/src/build/Config.zig
+@@ -824,6 +824,13 @@ pub fn osVersionMin(tag: std.Target.Os.Tag) ?std.Target.Query.OsVersion {
+             .patch = 0,
+         } },
+
++        // VVTerm embeds GhosttyKit on iOS.
++        .ios => .{ .semver = .{
++            .major = 16,
++            .minor = 0,
++            .patch = 0,
++        } },
++
+         // This should never happen currently. If we add a new target then
+         // we should add a new case here.
+         else => null,
+diff --git a/src/build/GhosttyXCFramework.zig b/src/build/GhosttyXCFramework.zig
+index 14ec25a..60019e2 100644
+--- a/src/build/GhosttyXCFramework.zig
++++ b/src/build/GhosttyXCFramework.zig
+@@ -24,6 +24,26 @@ pub fn init(
+         Config.genericMacOSTarget(b, null),
+     ));
+
++    const ios = try GhosttyLib.initStatic(b, &try deps.retarget(
++        b,
++        b.resolveTargetQuery(.{
++            .cpu_arch = .aarch64,
++            .os_tag = .ios,
++            .os_version_min = Config.osVersionMin(.ios),
++        }),
++    ));
++
++    const ios_simulator = try GhosttyLib.initStatic(b, &try deps.retarget(
++        b,
++        b.resolveTargetQuery(.{
++            .cpu_arch = .aarch64,
++            .cpu_model = .{ .explicit = &std.Target.aarch64.cpu.apple_a17 },
++            .os_tag = .ios,
++            .os_version_min = Config.osVersionMin(.ios),
++            .abi = .simulator,
++        }),
++    ));
++
+     // Generate a headers directory with only ghostty.h and the module
+     // map. We can't use include/ directly because it also contains the
+     // libghostty-vt headers under include/ghostty/, which would trigger
+@@ -46,6 +66,16 @@ pub fn init(
+                     .headers = headers,
+                     .dsym = macos_universal.dsym,
+                 },
++                .{
++                    .library = ios.output,
++                    .headers = headers,
++                    .dsym = ios.dsym,
++                },
++                .{
++                    .library = ios_simulator.output,
++                    .headers = headers,
++                    .dsym = ios_simulator.dsym,
++                },
+             },
+
+             .native => &.{.{
+diff --git a/src/build/MetallibStep.zig b/src/build/MetallibStep.zig
+index 81c7a4a..b66045c 100644
+--- a/src/build/MetallibStep.zig
++++ b/src/build/MetallibStep.zig
+@@ -24,10 +24,15 @@ output: LazyPath,
+ pub fn create(b: *std.Build, opts: Options) ?*MetallibStep {
+     const sdk = switch (opts.target.result.os.tag) {
+         .macos => "macosx",
++        .ios => if (opts.target.result.abi == .simulator) "iphonesimulator" else "iphoneos",
+         else => return null,
+     };
+     const platform_version_arg = switch (opts.target.result.os.tag) {
+         .macos => "-mmacos-version-min",
++        .ios => switch (opts.target.result.abi) {
++            .simulator => "-mios-simulator-version-min",
++            else => "-mios-version-min",
++        },
+         else => null,
+     };
+
+diff --git a/src/build_config.zig b/src/build_config.zig
+index e4bdd0c..3365dbe 100644
+--- a/src/build_config.zig
++++ b/src/build_config.zig
+@@ -55,7 +55,7 @@ pub const i18n: bool = config.i18n;
+ /// There are many places that don't use this variable so simply swapping
+ /// this variable is NOT ENOUGH to change the bundle ID. I just wanted to
+ /// avoid it in Zig coe as much as possible.
+-pub const bundle_id = "com.mitchellh.ghostty";
++pub const bundle_id = "app.vivy.VivyTerm";
+
+ /// True if we should have "slow" runtime safety checks. The initial motivation
+ /// for this was terminal page/pagelist integrity checks. These were VERY

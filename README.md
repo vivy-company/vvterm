@@ -23,12 +23,14 @@ VVTerm is an SSH terminal app for iOS and macOS. It uses Ghostty for terminal re
 - Xcode 16.0 or later
 - macOS 13.3 or later
 - iOS 16.1 or later
-- Zig and CMake
+- Zig 0.17.1 and the Xcode Metal toolchain to rebuild GhosttyKit
+- CMake to rebuild the SSH libraries
 
 Install the command-line build tools with Homebrew:
 
 ```sh
 brew install zig cmake
+zig version
 ```
 
 ## Build From Source
@@ -41,6 +43,14 @@ open VVTerm.xcodeproj
 ```
 
 The build script supports `all`, `ghostty`, `ssh`, `verify`, `clean`, and `help`.
+
+To rebuild only GhosttyKit, run `./scripts/build.sh ghostty`. This fetches the
+pinned [Ghostty 1.4.0](https://github.com/ghostty-org/ghostty/tree/v1.4.0)
+source and applies the patches in [scripts/patches/ghostty](scripts/patches/ghostty)
+for Apple platforms, external I/O, padding, and selection. A patch failure
+stops the build. The script replaces the macOS, iOS, and iOS Simulator libraries
+and the bundled terminfo files. Run `./scripts/build.sh verify` and
+`python3 scripts/verify_attributions.py` to check the result.
 
 ## Project Structure
 

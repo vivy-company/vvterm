@@ -23,6 +23,27 @@ struct GhosttyTerminalOutputRuntimeTests {
     #endif
 
     @Test
+    func remoteStatusQueryReturnsThroughTheHostWriteCallback() async throws {
+        let app = GhosttyRuntime()
+        defer { app.cleanup() }
+        let terminal = makeTerminal(app: app, appHandle: try #require(app.app))
+        defer { terminal.cleanup() }
+
+        var response = Data()
+        terminal.writeCallback = { response.append($0) }
+        terminal.setupWriteCallback()
+        try #require(await terminal.receiveTerminalOutput(Data("\u{1B}[5n".utf8)))
+
+        // Ghostty queues the reply on its I/O thread after parsing the request.
+        let expected = Data("\u{1B}[0n".utf8)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while response.count < expected.count && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(response == expected)
+    }
+
+    @Test
     func largeTerminalResponseBurstCompletesWithoutBlockingMainActor() async throws {
         let app = GhosttyRuntime()
         defer { app.cleanup() }

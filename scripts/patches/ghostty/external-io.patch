@@ -1,0 +1,438 @@
+diff --git a/include/ghostty.h b/include/ghostty.h
+index 9a12b9c..a037f14 100644
+--- a/include/ghostty.h
++++ b/include/ghostty.h
+@@ -72,6 +72,11 @@ typedef enum {
+   GHOSTTY_PLATFORM_IOS,
+ } ghostty_platform_e;
+
++// Callback for custom surface I/O writes.
++typedef void (*ghostty_surface_write_fn)(void* userdata,
++                                         const uint8_t* data,
++                                         size_t len);
++
+ typedef enum {
+   GHOSTTY_CLIPBOARD_STANDARD,
+   GHOSTTY_CLIPBOARD_SELECTION,
+@@ -518,6 +523,7 @@ typedef struct {
+   const char* initial_input;
+   bool wait_after_command;
+   ghostty_surface_context_e context;
++  bool use_custom_io;
+ } ghostty_surface_config_s;
+
+ typedef struct {
+@@ -1186,6 +1192,14 @@ GHOSTTY_API bool ghostty_surface_needs_confirm_quit(ghostty_surface_t);
+ GHOSTTY_API bool ghostty_surface_process_exited(ghostty_surface_t);
+ GHOSTTY_API void ghostty_surface_refresh(ghostty_surface_t);
+ GHOSTTY_API void ghostty_surface_draw(ghostty_surface_t);
++/// Synchronously process external terminal output. Call this from a
++/// dedicated worker thread, never the UI thread or Ghostty's termio thread.
++GHOSTTY_API void ghostty_surface_feed_data_blocking(ghostty_surface_t,
++                                                    const uint8_t*,
++                                                    size_t);
++GHOSTTY_API void ghostty_surface_set_write_callback(ghostty_surface_t,
++                                                     ghostty_surface_write_fn,
++                                                     void*);
+ GHOSTTY_API void ghostty_surface_set_content_scale(ghostty_surface_t, double, double);
+ GHOSTTY_API void ghostty_surface_set_focus(ghostty_surface_t, bool);
+ GHOSTTY_API void ghostty_surface_set_occlusion(ghostty_surface_t, bool);
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 369bb23..51c2470 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -658,47 +658,56 @@ pub fn init(
+         break :command config.command;
+     };
+
++    const use_custom_io = if (comptime @hasField(apprt.runtime.Surface, "use_custom_io"))
++        rt_surface.use_custom_io
++    else
++        false;
++
+     // Start our IO implementation
+     // This separate block ({}) is important because our errdefers must
+     // be scoped here to be valid.
+     {
+-        // Exec.init takes ownership of the env even if it fails, so the
+-        // errdefer for it must not reach past the call.
+-        const env = termio_env: {
+-            var env = rt_surface.defaultTermioEnv() catch |err| env: {
+-                // If an error occurs, we don't want to block surface startup.
+-                log.warn("error getting env map for surface err={}", .{err});
+-                break :env global.environMap() catch std.process.Environ.Map.init(alloc);
+-            };
+-            errdefer env.deinit();
++        var backend: termio.Backend = if (use_custom_io)
++            .callback
++        else exec: {
++            // Exec.init takes ownership of the env even if it fails, so the
++            // errdefer for it must not reach past the call.
++            const env = termio_env: {
++                var env = rt_surface.defaultTermioEnv() catch |err| env: {
++                    // If an error occurs, we don't want to block surface startup.
++                    log.warn("error getting env map for surface err={}", .{err});
++                    break :env global.environMap() catch std.process.Environ.Map.init(alloc);
++                };
++                errdefer env.deinit();
+
+-            // don't leak GHOSTTY_LOG to any subprocesses
+-            _ = env.orderedRemove("GHOSTTY_LOG");
++                // don't leak GHOSTTY_LOG to any subprocesses
++                _ = env.orderedRemove("GHOSTTY_LOG");
+
+-            var buf: [18]u8 = undefined;
+-            try env.put(
+-                "GHOSTTY_SURFACE_ID",
+-                std.mem.print(&buf, "0x{x:0>16}", .{self.id}) catch unreachable,
+-            );
++                var buf: [18]u8 = undefined;
++                try env.put(
++                    "GHOSTTY_SURFACE_ID",
++                    std.mem.print(&buf, "0x{x:0>16}", .{self.id}) catch unreachable,
++                );
+
+-            break :termio_env env;
+-        };
++                break :termio_env env;
++            };
+
+-        // Initialize our IO backend
+-        var io_exec = try termio.Exec.init(alloc, .{
+-            .command = command,
+-            .env = env,
+-            .env_override = config.env,
+-            .shell_integration = config.@"shell-integration",
+-            .shell_integration_features = config.@"shell-integration-features",
+-            .cursor_blink = config.@"cursor-style-blink",
+-            .working_directory = if (config.@"working-directory") |wd| wd.value() else null,
+-            .resources_dir = global.resourcesDir().host(),
+-            .term = config.term,
+-            .rt_pre_exec_info = .init(config),
+-            .rt_post_fork_info = .init(config),
+-        });
+-        errdefer io_exec.deinit();
++            // Initialize our IO backend
++            break :exec .{ .exec = try termio.Exec.init(alloc, .{
++                .command = command,
++                .env = env,
++                .env_override = config.env,
++                .shell_integration = config.@"shell-integration",
++                .shell_integration_features = config.@"shell-integration-features",
++                .cursor_blink = config.@"cursor-style-blink",
++                .working_directory = if (config.@"working-directory") |wd| wd.value() else null,
++                .resources_dir = global.resourcesDir().host(),
++                .term = config.term,
++                .rt_pre_exec_info = .init(config),
++                .rt_post_fork_info = .init(config),
++            }) };
++        };
++        errdefer backend.deinit();
+
+         // Initialize our IO mailbox
+         var io_mailbox = try termio.Mailbox.initSPSC(alloc);
+@@ -712,7 +721,7 @@ pub fn init(
+             .size = size,
+             .full_config = config,
+             .config = io_config,
+-            .backend = .{ .exec = io_exec },
++            .backend = backend,
+             .mailbox = io_mailbox,
+             .renderer_state = &self.renderer_state,
+             .renderer_wakeup = render_thread.wakeup,
+@@ -1386,6 +1395,7 @@ fn childExitedAbnormally(
+     // Build up our command for the error message
+     const command = try std.mem.join(alloc, " ", switch (self.io.backend) {
+         .exec => |*exec| exec.subprocess.args,
++        .callback => &[_][]const u8{},
+     });
+     const runtime_str = try alloc.print("{d} ms", .{info.runtime_ms});
+
+diff --git a/src/apprt/embedded.zig b/src/apprt/embedded.zig
+index f7b651b..255996c 100644
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -22,6 +22,7 @@ const CoreSurface = @import("../Surface.zig");
+ const configpkg = @import("../config.zig");
+ const Config = configpkg.Config;
+ const String = @import("../main_c.zig").String;
++const termio = @import("../termio.zig");
+
+ const log = std.log.scoped(.embedded_window);
+
+@@ -448,6 +449,7 @@ pub const Surface = struct {
+     app: *App,
+     platform: Platform,
+     userdata: ?*anyopaque = null,
++    use_custom_io: bool = false,
+     core_surface: CoreSurface,
+     content_scale: apprt.ContentScale,
+     size: apprt.SurfaceSize,
+@@ -499,6 +501,9 @@ pub const Surface = struct {
+
+         /// Context for the new surface
+         context: apprt.surface.NewSurfaceContext = .window,
++
++        /// Use callback-based I/O instead of spawning a child process.
++        use_custom_io: bool = false,
+     };
+
+     pub fn init(self: *Surface, app: *App, opts: Options) !void {
+@@ -506,6 +511,7 @@ pub const Surface = struct {
+             .app = app,
+             .platform = try .init(opts.platform_tag, opts.platform),
+             .userdata = opts.userdata,
++            .use_custom_io = opts.use_custom_io,
+             .core_surface = undefined,
+             .content_scale = .{
+                 .x = @floatCast(opts.scale_factor),
+@@ -2547,5 +2553,24 @@ pub const CAPI = struct {
+                 ptr.backend = null;
+             }
+         }
++
++        /// Process external output on the host worker thread.
++        export fn ghostty_surface_feed_data_blocking(
++            ptr: *Surface,
++            data: [*]const u8,
++            len: usize,
++        ) void {
++            if (len != 0) ptr.core_surface.io.processOutput(data[0..len]);
++        }
++
++        export fn ghostty_surface_set_write_callback(
++            ptr: *Surface,
++            write_fn: ?termio.Callback.WriteFn,
++            userdata: ?*anyopaque,
++        ) void {
++            ptr.core_surface.io.queueMessage(.{
++                .set_write_callback = .{ .write_fn = write_fn, .userdata = userdata },
++            }, .unlocked);
++        }
+     };
+ };
+diff --git a/src/termio.zig b/src/termio.zig
+index b168851..7950fb1 100644
+--- a/src/termio.zig
++++ b/src/termio.zig
+@@ -22,6 +22,7 @@ const stream_handler = @import("termio/stream_handler.zig");
+ const message = @import("termio/message.zig");
+ pub const backend = @import("termio/backend.zig");
+ pub const mailbox = @import("termio/mailbox.zig");
++pub const Callback = @import("termio/Callback.zig");
+ pub const Exec = @import("termio/Exec.zig");
+ pub const Options = @import("termio/Options.zig");
+ pub const Termio = @import("termio/Termio.zig");
+diff --git a/src/termio/Callback.zig b/src/termio/Callback.zig
+new file mode 100644
+index 0000000..83641d3
+--- /dev/null
++++ b/src/termio/Callback.zig
+@@ -0,0 +1,70 @@
++//! The I/O thread owns the host callback. The host keeps userdata alive
++//! until the surface has stopped its I/O thread.
++const Callback = @This();
++const std = @import("std");
++const log = std.log.scoped(.io_callback);
++
++write_fn: ?WriteFn = null,
++userdata: ?*anyopaque = null,
++
++pub const WriteFn = *const fn (
++    userdata: ?*anyopaque,
++    data: [*]const u8,
++    len: usize,
++) callconv(.c) void;
++
++pub fn write(self: Callback, data: []const u8, linefeed: bool) void {
++    const write_fn = self.write_fn orelse {
++        log.warn("no write callback set, dropping {} bytes", .{data.len});
++        return;
++    };
++
++    if (!linefeed) {
++        write_fn(self.userdata, data.ptr, data.len);
++        return;
++    }
++
++    // Expand CR to CRLF without allocating a temporary buffer.
++    var remaining = data;
++    while (std.mem.findScalar(u8, remaining, '\r')) |i| {
++        if (i != 0) write_fn(self.userdata, remaining.ptr, i);
++        write_fn(self.userdata, "\r\n", 2);
++        remaining = remaining[i + 1 ..];
++    }
++    if (remaining.len != 0) write_fn(self.userdata, remaining.ptr, remaining.len);
++}
++
++test "callback backend forwards bytes without allocation" {
++    var writer: TestWriter = .{};
++    const cb: Callback = .{ .write_fn = TestWriter.write, .userdata = &writer };
++    cb.write("hello", false);
++
++    try std.testing.expectEqualStrings("hello", writer.bytes());
++}
++
++test "callback backend converts carriage returns in linefeed mode" {
++    var writer: TestWriter = .{};
++    const cb: Callback = .{ .write_fn = TestWriter.write, .userdata = &writer };
++    cb.write("a\rb\r", true);
++
++    try std.testing.expectEqualStrings("a\r\nb\r\n", writer.bytes());
++}
++
++const TestWriter = struct {
++    buffer: [32]u8 = undefined,
++    len: usize = 0,
++
++    fn write(
++        userdata: ?*anyopaque,
++        data: [*]const u8,
++        len: usize,
++    ) callconv(.c) void {
++        const self: *TestWriter = @ptrCast(@alignCast(userdata.?));
++        @memcpy(self.buffer[self.len..][0..len], data[0..len]);
++        self.len += len;
++    }
++
++    fn bytes(self: *const TestWriter) []const u8 {
++        return self.buffer[0..self.len];
++    }
++};
+diff --git a/src/termio/Thread.zig b/src/termio/Thread.zig
+index 79cdf89..e8ff4c7 100644
+--- a/src/termio/Thread.zig
++++ b/src/termio/Thread.zig
+@@ -364,6 +364,10 @@ fn drainMailbox(
+                     self.flags.linefeed_mode,
+                 );
+             },
++            .set_write_callback => |v| switch (data.backend) {
++                .callback => |*callback| callback.* = v,
++                .exec => {},
++            },
+         }
+     }
+
+diff --git a/src/termio/backend.zig b/src/termio/backend.zig
+index c29009a..328df83 100644
+--- a/src/termio/backend.zig
++++ b/src/termio/backend.zig
+@@ -11,28 +11,34 @@ const ProcessInfo = @import("../pty.zig").ProcessInfo;
+ const WRITE_REQ_PREALLOC = std.math.pow(usize, 2, 5);
+
+ /// The kinds of backends.
+-pub const Kind = enum { exec };
++pub const Kind = enum { exec, callback };
+
+ /// Configuration for the various backend types.
+ pub const Config = union(Kind) {
+     /// Exec uses posix exec to run a command with a pty.
+     exec: termio.Exec.Config,
++
++    /// Callback uses external callbacks for I/O (e.g., SSH clients).
++    callback,
+ };
+
+ /// Backend implementations. A backend is responsible for owning the pty
+ /// behavior and providing read/write capabilities.
+ pub const Backend = union(Kind) {
+     exec: termio.Exec,
++    callback,
+
+     pub fn deinit(self: *Backend) void {
+         switch (self.*) {
+             .exec => |*exec| exec.deinit(),
++            .callback => {},
+         }
+     }
+
+     pub fn initTerminal(self: *Backend, t: *terminal.Terminal) void {
+         switch (self.*) {
+             .exec => |*exec| exec.initTerminal(t),
++            .callback => {},
+         }
+     }
+
+@@ -44,12 +50,14 @@ pub const Backend = union(Kind) {
+     ) !void {
+         switch (self.*) {
+             .exec => |*exec| try exec.threadEnter(alloc, io, td),
++            .callback => td.backend = .{ .callback = .{} },
+         }
+     }
+
+     pub fn threadExit(self: *Backend, td: *termio.Termio.ThreadData) void {
+         switch (self.*) {
+             .exec => |*exec| exec.threadExit(td),
++            .callback => {},
+         }
+     }
+
+@@ -60,6 +68,7 @@ pub const Backend = union(Kind) {
+     ) !void {
+         switch (self.*) {
+             .exec => |*exec| try exec.focusGained(td, focused),
++            .callback => {},
+         }
+     }
+
+@@ -70,6 +79,7 @@ pub const Backend = union(Kind) {
+     ) !void {
+         switch (self.*) {
+             .exec => |*exec| try exec.resize(grid_size, screen_size),
++            .callback => {},
+         }
+     }
+
+@@ -82,6 +92,7 @@ pub const Backend = union(Kind) {
+     ) !void {
+         switch (self.*) {
+             .exec => |*exec| try exec.queueWrite(alloc, td, data, linefeed),
++            .callback => td.backend.callback.write(data, linefeed),
+         }
+     }
+
+@@ -99,6 +110,7 @@ pub const Backend = union(Kind) {
+                 exit_code,
+                 runtime_ms,
+             ),
++            .callback => {},
+         }
+     }
+
+@@ -108,6 +120,7 @@ pub const Backend = union(Kind) {
+     pub fn getProcessInfo(self: *Backend, comptime info: ProcessInfo) ?ProcessInfo.Type(info) {
+         return switch (self.*) {
+             .exec => |*exec| exec.getProcessInfo(info),
++            .callback => null,
+         };
+     }
+ };
+@@ -115,10 +128,12 @@ pub const Backend = union(Kind) {
+ /// Termio thread data. See termio.ThreadData for docs.
+ pub const ThreadData = union(Kind) {
+     exec: termio.Exec.ThreadData,
++    callback: termio.Callback,
+
+     pub fn deinit(self: *ThreadData, alloc: Allocator) void {
+         switch (self.*) {
+             .exec => |*exec| exec.deinit(alloc),
++            .callback => {},
+         }
+     }
+
+diff --git a/src/termio/message.zig b/src/termio/message.zig
+index 2416874..71cceb9 100644
+--- a/src/termio/message.zig
++++ b/src/termio/message.zig
+@@ -97,6 +97,9 @@ pub const Message = union(enum) {
+     /// Write where the data is allocated and must be freed.
+     write_alloc: WriteReq.Alloc,
+
++    /// Set the write callback for the callback backend.
++    set_write_callback: termio.Callback,
++
+     /// The payload of the kitty_clipboard_grant_* messages. The
+     /// password is allocated and must be freed.
+     pub const KittyClipboardGrant = struct {

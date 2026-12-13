@@ -1,0 +1,175 @@
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 51c2470..759e380 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -551,7 +551,7 @@ pub fn init(
+         const explicit: rendererpkg.Padding = derived_config.scaledPadding(
+             x_dpi,
+             y_dpi,
+-        );
++        ).fitToGrid(size.screen, size.cell);
+         if (derived_config.window_padding_balance != .false) {
+             size.balancePadding(explicit, derived_config.window_padding_balance);
+         } else {
+@@ -2520,7 +2520,7 @@ fn setSelectionAndCopy(self: *Surface, sel: terminal.Selection) !void {
+ fn setCellSize(self: *Surface, size: rendererpkg.CellSize) !void {
+     // Update our cell size within our size struct
+     self.size.cell = size;
+-    self.balancePaddingIfNeeded();
++    self.updatePadding();
+
+     // Notify the terminal
+     self.queueIo(.{ .resize = self.size }, .unlocked);
+@@ -2628,7 +2628,7 @@ pub fn sizeCallback(self: *Surface, size: apprt.SurfaceSize) !void {
+ fn resize(self: *Surface, size: rendererpkg.ScreenSize) !void {
+     // Save our screen size
+     self.size.screen = size;
+-    self.balancePaddingIfNeeded();
++    self.updatePadding();
+
+     // Recalculate our grid size. Because Ghostty supports fluid resizing,
+     // its possible the grid doesn't change at all even if the screen size changes.
+@@ -2658,13 +2658,20 @@ fn resize(self: *Surface, size: rendererpkg.ScreenSize) !void {
+     };
+ }
+
+-/// Recalculate the balanced padding if needed.
+-fn balancePaddingIfNeeded(self: *Surface) void {
+-    if (self.config.window_padding_balance == .false) return;
++/// Recalculate effective padding for the current config and surface geometry.
++fn updatePadding(self: *Surface) void {
+     const content_scale = try self.rt_surface.getContentScale();
+     const x_dpi = content_scale.x * font.face.default_dpi;
+     const y_dpi = content_scale.y * font.face.default_dpi;
+-    self.size.balancePadding(self.config.scaledPadding(x_dpi, y_dpi), self.config.window_padding_balance);
++    const explicit = self.config
++        .scaledPadding(x_dpi, y_dpi)
++        .fitToGrid(self.size.screen, self.size.cell);
++
++    if (self.config.window_padding_balance != .false) {
++        self.size.balancePadding(explicit, self.config.window_padding_balance);
++    } else {
++        self.size.padding = explicit;
++    }
+ }
+
+ /// Called to set the preedit state for character input. Preedit is used
+@@ -3796,12 +3803,6 @@ pub fn contentScaleCallback(self: *Surface, content_scale: apprt.ContentScale) !
+
+     try self.setFontSize(size);
+
+-    // Update our padding which is dependent on DPI. We only do this for
+-    // unbalanced padding since balanced padding is not dependent on DPI.
+-    if (self.config.window_padding_balance == .false) {
+-        self.size.padding = self.config.scaledPadding(x_dpi, y_dpi);
+-    }
+-
+     // Force a resize event because the change in padding will affect
+     // pixel-level changes to the renderer and viewport.
+     try self.resize(self.size.screen);
+diff --git a/src/renderer/size.zig b/src/renderer/size.zig
+index 6cf05f5..7663a40 100644
+--- a/src/renderer/size.zig
++++ b/src/renderer/size.zig
+@@ -273,8 +273,48 @@ pub const Padding = extern struct {
+     bottom: u32 = 0,
+     right: u32 = 0,
+     left: u32 = 0,
+
++    /// Fit explicit padding into the current surface while preserving space
++    /// for one complete cell when the surface can contain one.
++    pub fn fitToGrid(self: Padding, screen: ScreenSize, cell: CellSize) Padding {
++        const horizontal = fitPair(
++            self.left,
++            self.right,
++            screen.width -| cell.width,
++        );
++        const vertical = fitPair(
++            self.top,
++            self.bottom,
++            screen.height -| cell.height,
++        );
++
++        return .{
++            .top = vertical.start,
++            .bottom = vertical.end,
++            .left = horizontal.start,
++            .right = horizontal.end,
++        };
++    }
++
++    const FittedPair = struct {
++        start: u32,
++        end: u32,
++    };
++
++    fn fitPair(start: u32, end: u32, available: u32) FittedPair {
++        const total = @as(u64, start) + @as(u64, end);
++        if (total <= @as(u64, available)) return .{ .start = start, .end = end };
++        if (available == 0) return .{ .start = 0, .end = 0 };
++
++        const fitted_start = (@as(u64, available) * @as(u64, start)) / total;
++        const fitted_start_u32: u32 = @intCast(fitted_start);
++        return .{
++            .start = fitted_start_u32,
++            .end = available - fitted_start_u32,
++        };
++    }
++
+     /// Returns padding that balances the whitespace around the screen
+     /// for the given grid and cell sizes.
+     pub fn balanced(screen: ScreenSize, grid: GridSize, cell: CellSize) Padding {
+         // Turn our cell sizes into floats for the math
+@@ -373,8 +413,52 @@ test "Padding balanced on zero" {
+     const padding = Padding.balanced(screen, grid, cell);
+     try testing.expectEqual(Padding{}, padding);
+ }
+
++test "Padding fitToGrid preserves padding when one cell remains" {
++    const testing = std.testing;
++    const padding: Padding = .{ .top = 10, .bottom = 10, .left = 20, .right = 20 };
++
++    try testing.expectEqual(
++        padding,
++        padding.fitToGrid(
++            .{ .width = 100, .height = 60 },
++            .{ .width = 10, .height = 20 },
++        ),
++    );
++}
++
++test "Padding fitToGrid proportionally limits excessive padding" {
++    const testing = std.testing;
++    const padding: Padding = .{ .top = 30, .bottom = 30, .left = 80, .right = 80 };
++
++    try testing.expectEqual(
++        Padding{ .top = 20, .bottom = 20, .left = 45, .right = 45 },
++        padding.fitToGrid(
++            .{ .width = 100, .height = 60 },
++            .{ .width = 10, .height = 20 },
++        ),
++    );
++}
++
++test "Padding fitToGrid handles zero and extreme sizes without overflow" {
++    const testing = std.testing;
++    const padding: Padding = .{
++        .top = std.math.maxInt(u32),
++        .bottom = std.math.maxInt(u32),
++        .left = std.math.maxInt(u32),
++        .right = std.math.maxInt(u32),
++    };
++
++    try testing.expectEqual(
++        Padding{},
++        padding.fitToGrid(
++            .{ .width = 0, .height = 0 },
++            .{ .width = 10, .height = 20 },
++        ),
++    );
++}
++
+ test "GridSize update exact" {
+     const testing = std.testing;
+
+     var grid: GridSize = .{};
