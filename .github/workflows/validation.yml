@@ -63,6 +63,11 @@ jobs:
             -only-testing:VVTermTests/SSHExecOutputBudgetTests \
             -only-testing:VVTermTests/KeychainManagerSyncTests \
             -only-testing:VVTermTests/RemoteFileSortTests \
+            -only-testing:VVTermTests/RemoteFileCopyTests \
+            -only-testing:VVTermTests/RemoteFileDeletionTests \
+            -only-testing:VVTermTests/RemoteFileDownloadTests \
+            -only-testing:VVTermTests/RemoteFileLinkTests \
+            -only-testing:VVTermTests/RemoteFileUploadTests \
             -only-testing:VVTermTests/ShellTransportStateTests \
             -only-testing:VVTermTests/MoshSSHFallbackPolicyTests \
             -only-testing:VVTermTests/RemoteTmuxOwnershipTests \

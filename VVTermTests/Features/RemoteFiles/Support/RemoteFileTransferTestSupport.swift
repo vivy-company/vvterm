@@ -31,6 +31,7 @@ extension RemoteFileTransferTestSupport {
     }
 }
 
+@MainActor
 final class RecordingRemoteFileService: RemoteFileService {
     enum Operation: Equatable {
         case deleteFile(String)
