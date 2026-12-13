@@ -3,6 +3,11 @@
 set -eu
 awk '
 BEGIN {
+    scope = ENVIRON["VVTERM_SIZE_CHANGES"]
+    if (scope) {
+        while ((getline item < scope) > 0) changed[item] = 1
+        close(scope)
+    }
     changes = ENVIRON["VVTERM_LINT_LINES"]
     if (changes) {
         while ((getline item < changes) > 0) added[item] = 1
@@ -10,14 +15,15 @@ BEGIN {
     }
 }
 function report(level, message) {
-    if (level == "warning" && (file ":0") in added && !((file ":" lines) in added) && message !~ /^review (ownership|size)/) return
+    if (level == "warning" && (file ":0") in added && !((file ":" lines) in added) && message !~ /^review size/) return
     print file ":" lines ": " level ": " message
     if (level == "error") failed = 1
 }
 function finish() {
     if (platform && !guarded) report("error", "missing #if os(" platform ")")
-    if (lines > 1000) report("warning", "review ownership of " lines " lines")
-    else if (lines > 600) report("warning", "review size of " lines " lines")
+    if (lines > 400 && (!scope || file in changed || file ~ /\n/))
+        report("error", "Swift file has " lines " lines. Split it into files of at most 400 lines.")
+    else if (lines > 300) report("warning", "review size of " lines " lines (limit 400)")
 }
 FNR == 1 {
     if (file) finish()

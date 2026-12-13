@@ -34,6 +34,43 @@ reject 'finished commit' git commit -qm 'WIP: unfinished'
 git commit -qm 'Initial fixture'
 base=$(git rev-parse HEAD)
 ./scripts/lint.sh --all
+
+# Count the actual Swift file, including comments and a final unterminated line.
+large="VVTermTests/Large File.swift"
+mkdir -p VVTermTests
+awk 'BEGIN { for (i=1; i<=300; i++) print "// line" }' > "$large"
+./scripts/lint.sh --changed > result
+if grep -qF "$large" result; then cat result >&2; exit 1; fi
+echo '// line' >> "$large"
+./scripts/lint.sh --changed | grep -F "$large:301: warning:"
+awk 'BEGIN { for (i=302; i<=400; i++) print "// line" }' >> "$large"
+git add "$large"
+.githooks/pre-commit | grep -F "$large:400: warning:"
+printf '// last' >> "$large"
+reject "$large:401: error:" ./scripts/lint.sh --changed
+reject "$large:401: error:" ./scripts/lint.sh --all
+.githooks/pre-commit
+git add "$large"
+echo '// shorter unstaged version' > "$large"
+reject "$large:401: error:" .githooks/pre-commit
+git restore "$large"
+git -c core.hooksPath=/dev/null commit -qm 'Oversize fixture'
+oversize=$(git rev-parse HEAD)
+git commit --allow-empty -qm 'Unrelated change'
+tip=$(git rev-parse HEAD)
+reject "$large:401: error:" .githooks/pre-push <<< "refs/heads/test $tip refs/heads/test $base"
+.githooks/pre-push <<< "refs/heads/test $tip refs/heads/test $oversize"
+new_branch="refs/heads/test $tip refs/heads/test 0000000000000000000000000000000000000000"
+git update-ref refs/remotes/origin/main "$base"
+reject "$large:401: error:" .githooks/pre-push <<< "$new_branch"
+git update-ref refs/remotes/origin/main "$oversize"
+.githooks/pre-push <<< "$new_branch"
+printf '\n// edit\n' >> "$large"
+git add "$large"
+reject "$large:402: error:" .githooks/pre-commit
+git rm -qf "$large"
+git commit -qm 'Remove oversize fixture'
+
 echo 'import UIKit' > "$domain"
 git add "$domain"
 echo 'import Foundation' > "$domain"

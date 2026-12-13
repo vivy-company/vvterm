@@ -20,14 +20,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Check repository rules
+        env:
+          PUSH_BASE: ${{ github.event.before }}
         run: |
-          if git rev-parse --verify -q HEAD^ >/dev/null; then
-            git diff --check HEAD^ HEAD
+          base=${PUSH_BASE:-HEAD^}
+          if ! git rev-parse --verify -q "$base^{commit}" >/dev/null; then
+            base=$(git hash-object -t tree /dev/null)
           fi
-          ./scripts/lint.sh --all
+          git diff --check "$base" HEAD
+          ./scripts/lint.sh --tree HEAD "$base"
       - name: Scan for secrets
         run: |
           brew install gitleaks

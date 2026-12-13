@@ -6,11 +6,15 @@ while read -r local_ref tip remote_ref base; do
     if [[ $local_ref == refs/tags/* ]] && ! git rev-parse --verify -q "$tip^{commit}" >/dev/null; then
         continue
     fi
-    # A different worktree can push a branch that predates these rules.
-    if git cat-file -e "$tip:scripts/lint.sh" 2>/dev/null; then
-        ./scripts/lint.sh --tree "$tip" </dev/null
-    fi
     if git cat-file -e "$base^{commit}" 2>/dev/null; then
         git diff --check "$base" "$tip" --
+        size_base=$base
+    else
+        # New branches have no remote tip. Without a common ancestor, check every file.
+        size_base=$(git merge-base "$tip" refs/remotes/origin/main 2>/dev/null || true)
+    fi
+    # A different worktree can push a branch that predates these rules.
+    if git cat-file -e "$tip:scripts/lint.sh" 2>/dev/null; then
+        ./scripts/lint.sh --tree "$tip" "$size_base" </dev/null
     fi
 done
