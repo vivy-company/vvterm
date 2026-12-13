@@ -2365,3 +2365,22 @@
 "Sidebar" = "Thanh bên";
 
 "Terminal tab %lld" = "Thẻ terminal %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Giám sát hoạt động";
+"Show Activity Monitor" = "Hiện trình giám sát hoạt động";
+"Open Activity Monitor" = "Mở trình giám sát hoạt động";
+"New Files" = "Thẻ tệp mới";
+"Collapse" = "Thu gọn";
+"Expand" = "Mở rộng";
+"Server Actions" = "Thao tác máy chủ";
+"Unzoom Split" = "Khôi phục kích thước ngăn";
+"Disconnect Server?" = "Ngắt kết nối với máy chủ?";
+"All open tabs for this server will be closed." = "Tất cả các thẻ đang mở của máy chủ này sẽ đóng.";
+"Focus Pane on Hover" = "Đặt tiêu điểm khi di chuột qua ngăn";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Tự động đặt tiêu điểm vào ngăn khi di chuyển con trỏ qua ngăn đó mà không cần nhấp chuột.";
+"Choose which tab opens when connecting to a server." = "Chọn thẻ sẽ mở khi kết nối với máy chủ.";
+"Close File Tabs Above" = "Đóng các thẻ tệp phía trên";
+"Close File Tabs Below" = "Đóng các thẻ tệp phía dưới";
+"Only the selected file tabs will be closed." = "Chỉ các thẻ tệp đã chọn sẽ đóng.";
+"Delete Environment" = "Xóa môi trường";

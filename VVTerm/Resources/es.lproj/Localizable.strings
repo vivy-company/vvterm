@@ -2320,3 +2320,22 @@
 "Sidebar" = "Barra lateral";
 
 "Terminal tab %lld" = "Pestaña de terminal %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Monitor de actividad";
+"Show Activity Monitor" = "Mostrar monitor de actividad";
+"Open Activity Monitor" = "Abrir monitor de actividad";
+"New Files" = "Nueva pestaña de archivos";
+"Collapse" = "Contraer";
+"Expand" = "Expandir";
+"Server Actions" = "Acciones del servidor";
+"Unzoom Split" = "Restaurar tamaño del panel";
+"Disconnect Server?" = "¿Desconectar el servidor?";
+"All open tabs for this server will be closed." = "Se cerrarán todas las pestañas abiertas de este servidor.";
+"Focus Pane on Hover" = "Enfocar al pasar el puntero";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "El panel recibe el foco automáticamente al pasar el puntero por encima, sin hacer clic.";
+"Choose which tab opens when connecting to a server." = "Elige qué pestaña se abre al conectar con un servidor.";
+"Close File Tabs Above" = "Cerrar pestañas de archivos superiores";
+"Close File Tabs Below" = "Cerrar pestañas de archivos inferiores";
+"Only the selected file tabs will be closed." = "Solo se cerrarán las pestañas de archivos seleccionadas.";
+"Delete Environment" = "Eliminar entorno";

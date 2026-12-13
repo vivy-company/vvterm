@@ -2322,3 +2322,22 @@
 "Sidebar" = "Pasek boczny";
 
 "Terminal tab %lld" = "Karta terminala %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Monitor aktywności";
+"Show Activity Monitor" = "Pokaż monitor aktywności";
+"Open Activity Monitor" = "Otwórz monitor aktywności";
+"New Files" = "Nowa karta plików";
+"Collapse" = "Zwiń";
+"Expand" = "Rozwiń";
+"Server Actions" = "Czynności na serwerze";
+"Unzoom Split" = "Przywróć rozmiar panelu";
+"Disconnect Server?" = "Rozłączyć z serwerem?";
+"All open tabs for this server will be closed." = "Wszystkie otwarte karty tego serwera zostaną zamknięte.";
+"Focus Pane on Hover" = "Uaktywniaj panel po najechaniu";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Panel staje się aktywny po najechaniu na niego wskaźnikiem, bez klikania.";
+"Choose which tab opens when connecting to a server." = "Wybierz kartę otwieraną po połączeniu z serwerem.";
+"Close File Tabs Above" = "Zamknij karty plików powyżej";
+"Close File Tabs Below" = "Zamknij karty plików poniżej";
+"Only the selected file tabs will be closed." = "Zamknięte zostaną tylko wybrane karty plików.";
+"Delete Environment" = "Usuń środowisko";

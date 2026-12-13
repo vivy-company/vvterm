@@ -2319,3 +2319,22 @@
 "Sidebar" = "Sidebar";
 
 "Terminal tab %lld" = "Terminal tab %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Activity Monitor";
+"Show Activity Monitor" = "Show Activity Monitor";
+"Open Activity Monitor" = "Open Activity Monitor";
+"New Files" = "New Files";
+"Collapse" = "Collapse";
+"Expand" = "Expand";
+"Server Actions" = "Server Actions";
+"Unzoom Split" = "Unzoom Split";
+"Disconnect Server?" = "Disconnect Server?";
+"All open tabs for this server will be closed." = "All open tabs for this server will be closed.";
+"Focus Pane on Hover" = "Focus Pane on Hover";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Automatically focus a split pane when moving the pointer over it, without clicking.";
+"Choose which tab opens when connecting to a server." = "Choose which tab opens when connecting to a server.";
+"Close File Tabs Above" = "Close File Tabs Above";
+"Close File Tabs Below" = "Close File Tabs Below";
+"Only the selected file tabs will be closed." = "Only the selected file tabs will be closed.";
+"Delete Environment" = "Delete Environment";

@@ -2322,3 +2322,22 @@
 "Sidebar" = "Barre latérale";
 
 "Terminal tab %lld" = "Onglet de terminal %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Moniteur d’activité";
+"Show Activity Monitor" = "Afficher le moniteur d’activité";
+"Open Activity Monitor" = "Ouvrir le moniteur d’activité";
+"New Files" = "Nouvel onglet Fichiers";
+"Collapse" = "Réduire";
+"Expand" = "Développer";
+"Server Actions" = "Actions du serveur";
+"Unzoom Split" = "Rétablir la taille du volet";
+"Disconnect Server?" = "Déconnecter le serveur ?";
+"All open tabs for this server will be closed." = "Tous les onglets ouverts de ce serveur seront fermés.";
+"Focus Pane on Hover" = "Activer le volet au survol";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Le volet devient actif au passage du pointeur, sans clic.";
+"Choose which tab opens when connecting to a server." = "Choisissez l’onglet à ouvrir lors de la connexion à un serveur.";
+"Close File Tabs Above" = "Fermer les onglets Fichiers au-dessus";
+"Close File Tabs Below" = "Fermer les onglets Fichiers en dessous";
+"Only the selected file tabs will be closed." = "Seuls les onglets Fichiers sélectionnés seront fermés.";
+"Delete Environment" = "Supprimer l’environnement";

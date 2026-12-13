@@ -2321,3 +2321,22 @@
 "Sidebar" = "Boční panel";
 
 "Terminal tab %lld" = "Karta terminálu %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Monitor aktivity";
+"Show Activity Monitor" = "Zobrazit monitor aktivity";
+"Open Activity Monitor" = "Otevřít monitor aktivity";
+"New Files" = "Nový panel souborů";
+"Collapse" = "Sbalit";
+"Expand" = "Rozbalit";
+"Server Actions" = "Akce serveru";
+"Unzoom Split" = "Obnovit velikost podokna";
+"Disconnect Server?" = "Odpojit server?";
+"All open tabs for this server will be closed." = "Zavřou se všechny otevřené panely tohoto serveru.";
+"Focus Pane on Hover" = "Zaměřit podokno při najetí";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Po najetí ukazatelem se podokno automaticky aktivuje bez kliknutí.";
+"Choose which tab opens when connecting to a server." = "Vyberte panel, který se otevře při připojení k serveru.";
+"Close File Tabs Above" = "Zavřít panely souborů výše";
+"Close File Tabs Below" = "Zavřít panely souborů níže";
+"Only the selected file tabs will be closed." = "Zavřou se pouze vybrané panely souborů.";
+"Delete Environment" = "Smazat prostředí";

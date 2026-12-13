@@ -2317,3 +2317,22 @@
 "Sidebar" = "侧边栏";
 
 "Terminal tab %lld" = "终端标签页 %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "活动监视器";
+"Show Activity Monitor" = "显示活动监视器";
+"Open Activity Monitor" = "打开活动监视器";
+"New Files" = "新建文件标签页";
+"Collapse" = "折叠";
+"Expand" = "展开";
+"Server Actions" = "服务器操作";
+"Unzoom Split" = "还原窗格大小";
+"Disconnect Server?" = "断开服务器连接？";
+"All open tabs for this server will be closed." = "此服务器的所有已打开标签页都将关闭。";
+"Focus Pane on Hover" = "悬停时聚焦窗格";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "将指针移到分割窗格上时自动聚焦，无需点按。";
+"Choose which tab opens when connecting to a server." = "选择连接到服务器时打开的标签页。";
+"Close File Tabs Above" = "关闭上方的文件标签页";
+"Close File Tabs Below" = "关闭下方的文件标签页";
+"Only the selected file tabs will be closed." = "仅关闭选中的文件标签页。";
+"Delete Environment" = "删除环境";

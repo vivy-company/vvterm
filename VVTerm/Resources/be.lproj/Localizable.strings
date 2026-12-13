@@ -2321,3 +2321,22 @@
 "Sidebar" = "Бакавая панэль";
 
 "Terminal tab %lld" = "Укладка тэрмінала %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Манітор актыўнасці";
+"Show Activity Monitor" = "Паказаць манітор актыўнасці";
+"Open Activity Monitor" = "Адкрыць манітор актыўнасці";
+"New Files" = "Новая ўкладка файлаў";
+"Collapse" = "Згарнуць";
+"Expand" = "Разгарнуць";
+"Server Actions" = "Дзеянні з серверам";
+"Unzoom Split" = "Аднавіць памер панэлі";
+"Disconnect Server?" = "Адключыць сервер?";
+"All open tabs for this server will be closed." = "Усе адкрытыя ўкладкі гэтага сервера будуць закрыты.";
+"Focus Pane on Hover" = "Фокус пры навядзенні";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Каб перанесці фокус на панэль, дастаткова навесці на яе ўказальнік без націскання.";
+"Choose which tab opens when connecting to a server." = "Выберыце ўкладку, якая адкрыецца пры падключэнні да сервера.";
+"Close File Tabs Above" = "Закрыць укладкі файлаў вышэй";
+"Close File Tabs Below" = "Закрыць укладкі файлаў ніжэй";
+"Only the selected file tabs will be closed." = "Будуць закрыты толькі выбраныя ўкладкі файлаў.";
+"Delete Environment" = "Выдаліць асяроддзе";

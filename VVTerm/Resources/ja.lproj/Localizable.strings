@@ -2320,3 +2320,22 @@
 "Sidebar" = "サイドバー";
 
 "Terminal tab %lld" = "ターミナルタブ %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "アクティビティモニタ";
+"Show Activity Monitor" = "アクティビティモニタを表示";
+"Open Activity Monitor" = "アクティビティモニタを開く";
+"New Files" = "新規ファイルタブ";
+"Collapse" = "折りたたむ";
+"Expand" = "展開";
+"Server Actions" = "サーバの操作";
+"Unzoom Split" = "ペインのサイズを戻す";
+"Disconnect Server?" = "サーバとの接続を解除しますか？";
+"All open tabs for this server will be closed." = "このサーバで開いているすべてのタブが閉じられます。";
+"Focus Pane on Hover" = "ポインタを重ねてペインにフォーカス";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "分割したペインにポインタを重ねると、クリックせずに自動的にフォーカスが移ります。";
+"Choose which tab opens when connecting to a server." = "サーバへの接続時に開くタブを選択します。";
+"Close File Tabs Above" = "上のファイルタブを閉じる";
+"Close File Tabs Below" = "下のファイルタブを閉じる";
+"Only the selected file tabs will be closed." = "選択したファイルタブのみが閉じられます。";
+"Delete Environment" = "環境を削除";

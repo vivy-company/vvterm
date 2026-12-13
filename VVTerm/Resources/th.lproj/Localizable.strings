@@ -2320,3 +2320,22 @@
 "Sidebar" = "แถบด้านข้าง";
 
 "Terminal tab %lld" = "แท็บเทอร์มินัล %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "ตัวตรวจสอบกิจกรรม";
+"Show Activity Monitor" = "แสดงตัวตรวจสอบกิจกรรม";
+"Open Activity Monitor" = "เปิดตัวตรวจสอบกิจกรรม";
+"New Files" = "แท็บไฟล์ใหม่";
+"Collapse" = "ยุบ";
+"Expand" = "ขยาย";
+"Server Actions" = "การทำงานของเซิร์ฟเวอร์";
+"Unzoom Split" = "คืนขนาดบานหน้าต่าง";
+"Disconnect Server?" = "ตัดการเชื่อมต่อจากเซิร์ฟเวอร์หรือไม่";
+"All open tabs for this server will be closed." = "แท็บที่เปิดอยู่ทั้งหมดของเซิร์ฟเวอร์นี้จะถูกปิด";
+"Focus Pane on Hover" = "โฟกัสเมื่อเลื่อนตัวชี้ไปเหนือบานหน้าต่าง";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "เมื่อเลื่อนตัวชี้ไปเหนือบานหน้าต่างที่แบ่งไว้ ระบบจะโฟกัสโดยอัตโนมัติโดยไม่ต้องคลิก";
+"Choose which tab opens when connecting to a server." = "เลือกแท็บที่จะเปิดเมื่อเชื่อมต่อกับเซิร์ฟเวอร์";
+"Close File Tabs Above" = "ปิดแท็บไฟล์ด้านบน";
+"Close File Tabs Below" = "ปิดแท็บไฟล์ด้านล่าง";
+"Only the selected file tabs will be closed." = "ระบบจะปิดเฉพาะแท็บไฟล์ที่เลือกเท่านั้น";
+"Delete Environment" = "ลบสภาพแวดล้อม";

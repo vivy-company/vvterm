@@ -2320,3 +2320,22 @@
 "Sidebar" = "Seitenleiste";
 
 "Terminal tab %lld" = "Terminal-Tab %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Aktivitätsanzeige";
+"Show Activity Monitor" = "Aktivitätsanzeige einblenden";
+"Open Activity Monitor" = "Aktivitätsanzeige öffnen";
+"New Files" = "Neuer Dateien-Tab";
+"Collapse" = "Einklappen";
+"Expand" = "Ausklappen";
+"Server Actions" = "Serveraktionen";
+"Unzoom Split" = "Bereichsgröße wiederherstellen";
+"Disconnect Server?" = "Serververbindung trennen?";
+"All open tabs for this server will be closed." = "Alle offenen Tabs dieses Servers werden geschlossen.";
+"Focus Pane on Hover" = "Fokus bei Mausbewegung";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Beim Bewegen des Zeigers über einen Bereich erhält dieser automatisch den Fokus, ohne dass du klicken musst.";
+"Choose which tab opens when connecting to a server." = "Wähle den Tab, der beim Verbinden mit einem Server geöffnet wird.";
+"Close File Tabs Above" = "Datei-Tabs darüber schließen";
+"Close File Tabs Below" = "Datei-Tabs darunter schließen";
+"Only the selected file tabs will be closed." = "Nur die ausgewählten Datei-Tabs werden geschlossen.";
+"Delete Environment" = "Umgebung löschen";

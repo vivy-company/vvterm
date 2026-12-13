@@ -2320,3 +2320,22 @@
 "Sidebar" = "Боковая панель";
 
 "Terminal tab %lld" = "Вкладка терминала %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "Мониторинг активности";
+"Show Activity Monitor" = "Показать мониторинг активности";
+"Open Activity Monitor" = "Открыть мониторинг активности";
+"New Files" = "Новая вкладка файлов";
+"Collapse" = "Свернуть";
+"Expand" = "Развернуть";
+"Server Actions" = "Действия с сервером";
+"Unzoom Split" = "Восстановить размер панели";
+"Disconnect Server?" = "Отключиться от сервера?";
+"All open tabs for this server will be closed." = "Все открытые вкладки этого сервера будут закрыты.";
+"Focus Pane on Hover" = "Фокус при наведении";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "Панель автоматически получает фокус при наведении указателя без щелчка.";
+"Choose which tab opens when connecting to a server." = "Выберите вкладку, которая откроется при подключении к серверу.";
+"Close File Tabs Above" = "Закрыть вкладки файлов выше";
+"Close File Tabs Below" = "Закрыть вкладки файлов ниже";
+"Only the selected file tabs will be closed." = "Будут закрыты только выбранные вкладки файлов.";
+"Delete Environment" = "Удалить окружение";

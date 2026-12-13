@@ -2319,3 +2319,22 @@
 "Sidebar" = "사이드바";
 
 "Terminal tab %lld" = "터미널 탭 %lld";
+
+/* Server tabs and split panes */
+"Activity Monitor" = "활성 상태 보기";
+"Show Activity Monitor" = "활성 상태 보기 표시";
+"Open Activity Monitor" = "활성 상태 보기 열기";
+"New Files" = "새 파일 탭";
+"Collapse" = "접기";
+"Expand" = "펼치기";
+"Server Actions" = "서버 작업";
+"Unzoom Split" = "분할 창 크기 복원";
+"Disconnect Server?" = "서버 연결을 끊겠습니까?";
+"All open tabs for this server will be closed." = "이 서버에 열려 있는 모든 탭이 닫힙니다.";
+"Focus Pane on Hover" = "포인터를 올리면 창에 초점 맞추기";
+"Automatically focus a split pane when moving the pointer over it, without clicking." = "분할 창 위로 포인터를 이동하면 클릭하지 않아도 자동으로 초점이 맞춰집니다.";
+"Choose which tab opens when connecting to a server." = "서버에 연결할 때 열리는 탭을 선택하세요.";
+"Close File Tabs Above" = "위쪽 파일 탭 닫기";
+"Close File Tabs Below" = "아래쪽 파일 탭 닫기";
+"Only the selected file tabs will be closed." = "선택한 파일 탭만 닫힙니다.";
+"Delete Environment" = "환경 삭제";
