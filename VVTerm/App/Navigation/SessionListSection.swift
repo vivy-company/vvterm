@@ -78,6 +78,9 @@ struct SessionListSection<ServerMenu: View>: View {
 
     private enum Removal {
         case tab(SessionDestination)
+        #if os(macOS)
+        case files(SessionTabOrder.FileGroup, [SessionDestination])
+        #endif
         case server(UUID)
     }
 
@@ -328,6 +331,9 @@ struct SessionListSection<ServerMenu: View>: View {
             Button("Cancel", role: .cancel) {}
         } message: { removal in
             switch removal {
+            #if os(macOS)
+            case .files: Text("Only the selected file tabs will be closed.")
+            #endif
             case .tab: Text("This closes only this tab. Other tabs remain open.")
             case .server:
                 #if os(macOS)
@@ -850,6 +856,20 @@ struct SessionListSection<ServerMenu: View>: View {
 
     @ViewBuilder
     private func tabActions(for entry: SessionListEntry) -> some View {
+        #if os(macOS)
+        if case .files(let id, let tab) = entry.id, let server = servers.first(where: { $0.id == id }) {
+            Button("Duplicate Tab") { request = .duplicateFile(id, tab) }
+            let ordered = entries(for: server).map(\.id)
+            ForEach(SessionTabOrder.FileGroup.allCases, id: \.self) { group in
+                let targets = SessionTabOrder.fileTabs(group, relativeTo: entry.id, in: ordered)
+                Button(group.title, role: .destructive) {
+                    presentation = .removal(.files(group, targets))
+                }
+                .disabled(targets.isEmpty)
+            }
+            Divider()
+        }
+        #endif
         Button { presentation = .details(entry) } label: { Label("Details", systemImage: "info.circle") }
         Button(role: .destructive) { presentation = .removal(.tab(entry.id)) } label: {
             Label("Close Tab", systemImage: "xmark")
@@ -858,6 +878,9 @@ struct SessionListSection<ServerMenu: View>: View {
 
     private var removalTitle: String {
         switch presentation?.removal {
+        #if os(macOS)
+        case .files(let group, _): group.title
+        #endif
         case .server: String(localized: "Disconnect Server")
         case .tab, nil: String(localized: "Close Tab")
         }
@@ -885,6 +908,11 @@ struct SessionListSection<ServerMenu: View>: View {
             #if os(macOS)
             pruneTabOrder(for: destination.serverID)
             #endif
+        #if os(macOS)
+        case .files(_, let targets):
+            for target in targets { actions.close(target) }
+            if let first = targets.first { pruneTabOrder(for: first.serverID) }
+        #endif
         case .server(let id):
             actions.disconnect(serverID: id)
             #if os(macOS)

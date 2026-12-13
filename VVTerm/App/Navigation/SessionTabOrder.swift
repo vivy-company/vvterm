@@ -163,6 +163,31 @@ nonisolated struct SessionTabOrder: RawRepresentable, Equatable, Sendable {
         }
     }
 
+    enum FileGroup: CaseIterable {
+        case others, above, below
+
+        var title: String {
+            switch self {
+            case .others: String(localized: "Close Other Tabs")
+            case .above: String(localized: "Close File Tabs Above")
+            case .below: String(localized: "Close File Tabs Below")
+            }
+        }
+    }
+
+    @MainActor
+    static func fileTabs(
+        _ group: FileGroup, relativeTo target: SessionDestination, in ordered: [SessionDestination]
+    ) -> [SessionDestination] {
+        let files = ordered.filter { $0.serverID == target.serverID && $0.view == .files }
+        guard let index = files.firstIndex(of: target) else { return [] }
+        switch group {
+        case .others: return files.filter { $0 != target }
+        case .above: return Array(files[..<index])
+        case .below: return Array(files[files.index(after: index)...])
+        }
+    }
+
     /// Reorder a single tab within its server's visible sidebar tabs.
     @MainActor
     mutating func move(

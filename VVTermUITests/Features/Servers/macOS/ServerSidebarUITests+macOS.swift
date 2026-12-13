@@ -78,6 +78,20 @@ final class ServerSidebarUITests: XCTestCase {
         app.buttons["Cancel"].click()
     }
 
+    func testFileTabMenuUsesSidebarDirections() throws {
+        let (app, _) = try launchSidebar(withFileTab: true)
+        defer { app.terminate() }
+        let tab = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab.")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.rightClick()
+        XCTAssertTrue(app.menuItems["Duplicate Tab"].waitForExistence(timeout: 3))
+        for title in ["Close Other Tabs", "Close File Tabs Above", "Close File Tabs Below"] {
+            XCTAssertTrue(app.menuItems[title].exists)
+            XCTAssertFalse(app.menuItems[title].isEnabled)
+        }
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     func testHoveringOverTabRevealsCloseAndCancelKeepsTheTab() throws {
         let (app, _) = try launchSidebar(withFileTab: true)
         defer { app.terminate() }

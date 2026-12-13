@@ -97,6 +97,20 @@ struct MacSessionListStatsTabTests {
     }
 
     @Test
+    func fileCloseActionsUseSidebarOrderAndExcludeOtherKinds() {
+        let server = UUID()
+        let above = SessionDestination.files(serverID: server, tabID: UUID())
+        let target = SessionDestination.files(serverID: server, tabID: UUID())
+        let below = SessionDestination.files(serverID: server, tabID: UUID())
+        let different = SessionDestination.files(serverID: UUID(), tabID: UUID())
+        let ordered = [above, .terminal(serverID: server, tabID: UUID()), target, different, below]
+        #expect(SessionTabOrder.fileTabs(.above, relativeTo: target, in: ordered) == [above])
+        #expect(SessionTabOrder.fileTabs(.below, relativeTo: target, in: ordered) == [below])
+        #expect(SessionTabOrder.fileTabs(.others, relativeTo: target, in: ordered) == [above, below])
+        #expect(SessionTabOrder.fileTabs(.others, relativeTo: target, in: [above, below]).isEmpty)
+    }
+
+    @Test
     func sessionTabOrderPersistsDragReorderPerServer() throws {
         let serverA = UUID()
         let serverB = UUID()
