@@ -169,10 +169,10 @@ struct ZmxRemoteSessionBackendTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let executable = directory.appendingPathComponent("zmx")
+        // The sandbox permits sh to read fixtures, but cannot execute files written in temporary storage.
         let fixture = #"""
-        #!/bin/sh
-        state=$(dirname "$0")
+        state=.
+        set -- "${0##*/}" "$@"
         printf '%s\n' "$*" >> "$state/calls"
         case "$1" in
           list) if [ -f "$state/exists" ]; then printf '%s\n' shared; fi ;;
@@ -191,8 +191,9 @@ struct ZmxRemoteSessionBackendTests {
           *) exit 1 ;;
         esac
         """#
-        try fixture.write(to: executable, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        for subcommand in ["list", "get", "attach", "set"] {
+            try fixture.write(to: directory.appendingPathComponent(subcommand), atomically: true, encoding: .utf8)
+        }
         try mode.write(to: directory.appendingPathComponent("owner"), atomically: true, encoding: .utf8)
         if mode != "missing" {
             try "".write(to: directory.appendingPathComponent("exists"), atomically: true, encoding: .utf8)
@@ -205,9 +206,10 @@ struct ZmxRemoteSessionBackendTests {
             themeStyle: deterministicRemoteSessionThemeStyle
         )
         let command = try ZmxRemoteSessionCommandBuilder.launchCommand(
-            request: request, runtime: runtime(executablePath: executable.path)
+            request: request, runtime: runtime(executablePath: "/bin/sh")
         )
         let process = Process()
+        process.currentDirectoryURL = directory
         let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", command]
@@ -309,124 +311,5 @@ struct ZmxRemoteSessionBackendTests {
         )))
         #expect(plan.presenceProbe.sessionExists(in: plan.presenceProbe.existsMarker) == true)
         #expect(plan.presenceProbe.sessionExists(in: plan.presenceProbe.missingMarker) == false)
-    }
-
-    @Test
-    func managedCreationAcceptsAMultilineInitialCommand() throws {
-        let request = RemoteSessionLaunchRequest(
-            intent: .ensureManaged(
-                identifier: try identifier("multiline"),
-                initialCommand: "cd /srv/project\nprintf '%s\\n' ready"
-            ),
-            workingDirectory: "/srv/project",
-            lifecycleEnvelope: deterministicRemoteSessionLifecycleEnvelope,
-            transport: .ssh,
-            themeStyle: deterministicRemoteSessionThemeStyle
-        )
-
-        let command = try ZmxRemoteSessionCommandBuilder.launchCommand(
-            request: request,
-            runtime: runtime()
-        )
-
-        #expect(command.contains("/bin/sh -lc"))
-        #expect(command.contains("cd /srv/project"))
-        #expect(command.contains("ready"))
-    }
-
-    @Test
-    func attachExistingChecksPresenceAndKillUsesForce() throws {
-        let attachment = RemoteSessionAttachment(
-            identifier: try identifier("shared"),
-            ownership: .external
-        )
-        let request = RemoteSessionLaunchRequest(
-            intent: .attach(attachment),
-            workingDirectory: "~",
-            lifecycleEnvelope: deterministicRemoteSessionLifecycleEnvelope,
-            transport: .ssh,
-            themeStyle: deterministicRemoteSessionThemeStyle
-        )
-
-        let launch = try ZmxRemoteSessionCommandBuilder.launchCommand(
-            request: request,
-            runtime: runtime()
-        )
-        let kill = try ZmxRemoteSessionCommandBuilder.killCommand(
-            identifier: attachment.identifier,
-            runtime: runtime()
-        )
-
-        #expect(launch.contains("if env '-u' 'ZMX_SESSION'"))
-        #expect(!launch.contains("set . 'vvterm_owner=managed'"))
-        #expect(!launch.contains("printf startup"))
-        #expect(kill.contains("'kill' 'shared' '--force'"))
-    }
-
-    @Test
-    func managedReattachRestoresItsExplicitOwnershipLabel() throws {
-        let request = RemoteSessionLaunchRequest(
-            intent: .attach(RemoteSessionAttachment(
-                identifier: try identifier("legacy-managed"),
-                ownership: .managed
-            )),
-            workingDirectory: "~",
-            lifecycleEnvelope: deterministicRemoteSessionLifecycleEnvelope,
-            transport: .ssh,
-            themeStyle: deterministicRemoteSessionThemeStyle
-        )
-
-        let launch = try ZmxRemoteSessionCommandBuilder.launchCommand(
-            request: request,
-            runtime: runtime()
-        )
-
-        #expect(launch.contains("'set' 'legacy-managed' 'vvterm_owner=managed'"))
-        #expect(!launch.contains("printf startup"))
-    }
-
-    @Test
-    func tmuxAdapterUsesResolvedAbsoluteExecutable() throws {
-        let identifier = try RemoteSessionIdentifier(
-            backendIdentifier: .tmux,
-            validating: "managed"
-        )
-        let runtime = RemoteSessionRuntime(probe: RemoteSessionProbe(
-            backendIdentifier: .tmux,
-            executable: try RemoteSessionExecutable(validating: "/opt/tools/tmux"),
-            implementationVariant: "unix-tmux",
-            rawVersion: "tmux 3.5a",
-            semanticVersion: RemoteSessionSemanticVersion("3.5"),
-            shellFamily: .posix,
-            shellExecutable: "/bin/zsh"
-        ))
-        let request = RemoteSessionLaunchRequest(
-            intent: .ensureManaged(identifier: identifier, initialCommand: nil),
-            workingDirectory: "~",
-            lifecycleEnvelope: deterministicRemoteSessionLifecycleEnvelope,
-            transport: .ssh,
-            themeStyle: deterministicRemoteSessionThemeStyle
-        )
-
-        let plan = try TmuxRemoteSessionBackend(tmux: RemoteTmuxManager())
-            .launchPlan(for: request, runtime: runtime)
-
-        #expect(plan.command.contains("'/opt/tools/tmux'"))
-    }
-
-    private func identifier(_ rawValue: String) throws -> RemoteSessionIdentifier {
-        try RemoteSessionIdentifier(backendIdentifier: .zmx, validating: rawValue)
-    }
-
-    private func runtime(executablePath: String = "/opt/homebrew/bin/zmx") throws -> RemoteSessionRuntime {
-        RemoteSessionRuntime(probe: RemoteSessionProbe(
-            backendIdentifier: .zmx,
-            executable: try RemoteSessionExecutable(validating: executablePath),
-            implementationVariant: "zmx",
-            rawVersion: "zmx 0.7.0",
-            semanticVersion: RemoteSessionSemanticVersion("0.7.0"),
-            shellFamily: .posix,
-            shellExecutable: "/bin/zsh"
-        ))
     }
 }

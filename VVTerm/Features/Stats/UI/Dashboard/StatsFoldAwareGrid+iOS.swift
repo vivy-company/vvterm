@@ -6,6 +6,7 @@ struct StatsFoldAwareGrid<Content: View>: View {
     @State private var division: ClosedRange<CGFloat>?
 
     var body: some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             content(division)
                 .onGeometryChange(for: ClosedRange<CGFloat>?.self) { geometry in
@@ -21,6 +22,9 @@ struct StatsFoldAwareGrid<Content: View>: View {
         } else {
             content(nil)
         }
+        #else
+        content(nil)
+        #endif
     }
 }
 #endif

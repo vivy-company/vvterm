@@ -367,25 +367,11 @@ struct TerminalZenModeUITestHarness: View {
 
 private struct ViewPickerDiagnostics: View {
     let selection: ConnectionViewTabID
+    @Environment(\.hasVerticalToolbar) private var hasVerticalToolbar
 
     var body: some View {
-        if #available(iOS 27.1, *) {
-            AxisDiagnostics(selection: selection)
-        } else {
-            Text("horizontal \(selection.rawValue)")
-                .accessibilityIdentifier("vvterm.viewPickerTest.selection")
-        }
-    }
-
-    @available(iOS 27.1, *)
-    private struct AxisDiagnostics: View {
-        let selection: ConnectionViewTabID
-        @Environment(\.toolbarVerticalEdge) private var edge
-
-        var body: some View {
-            Text("\(edge == nil ? "horizontal" : "vertical") \(selection.rawValue)")
-                .accessibilityIdentifier("vvterm.viewPickerTest.selection")
-        }
+        Text("\(hasVerticalToolbar ? "vertical" : "horizontal") \(selection.rawValue)")
+            .accessibilityIdentifier("vvterm.viewPickerTest.selection")
     }
 }
 #endif

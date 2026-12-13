@@ -59,12 +59,9 @@ oversize=$(git rev-parse HEAD)
 git commit --allow-empty -qm 'Unrelated change'
 tip=$(git rev-parse HEAD)
 reject "$large:401: error:" .githooks/pre-push <<< "refs/heads/test $tip refs/heads/test $base"
-.githooks/pre-push <<< "refs/heads/test $tip refs/heads/test $oversize"
+reject "$large:401: error:" .githooks/pre-push <<< "refs/heads/test $tip refs/heads/test $oversize"
 new_branch="refs/heads/test $tip refs/heads/test 0000000000000000000000000000000000000000"
-git update-ref refs/remotes/origin/main "$base"
 reject "$large:401: error:" .githooks/pre-push <<< "$new_branch"
-git update-ref refs/remotes/origin/main "$oversize"
-.githooks/pre-push <<< "$new_branch"
 printf '\n// edit\n' >> "$large"
 git add "$large"
 reject "$large:402: error:" .githooks/pre-commit

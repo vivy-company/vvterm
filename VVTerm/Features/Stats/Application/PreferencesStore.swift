@@ -100,7 +100,7 @@ final class PreferencesStore: ObservableObject {
         startupSyncTask = nil
         lifecycleSyncTask?.cancel()
         lifecycleSyncTask = nil
-        try await synchronizeWithCloud()
+        try await Self.synchronizeWithCloud { self }
     }
 
     func setStyle(_ style: StatsPreferences.Style) {
@@ -227,26 +227,25 @@ final class PreferencesStore: ObservableObject {
 
     private func makeCloudSyncTask() -> Task<Void, Never> {
         Task { [weak self] in
-            guard let self else { return }
             do {
-                try await self.synchronizeWithCloud()
+                try await Self.synchronizeWithCloud { self }
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled, self.dependencies.isSyncEnabled() else { return }
+                guard !Task.isCancelled, let self, self.dependencies.isSyncEnabled() else { return }
                 self.logger.warning("Stats preferences CloudKit sync failed: \(error.localizedDescription)")
             }
         }
     }
 
-    private func synchronizeWithCloud() async throws {
+    private static func synchronizeWithCloud(owner: () -> PreferencesStore?) async throws {
         try Task.checkCancellation()
-        guard dependencies.isSyncEnabled() else { return }
-        let localSnapshot = preferences
+        guard let dependencies = owner()?.dependencies, dependencies.isSyncEnabled() else { return }
+        guard let localSnapshot = owner()?.preferences else { return }
         let cloudResolved = try await dependencies.cloud.syncStatsPreferences(localSnapshot)
         try Task.checkCancellation()
         guard dependencies.isSyncEnabled() else { throw CancellationError() }
-        applyCloudResolution(cloudResolved)
+        owner()?.applyCloudResolution(cloudResolved)
         await dependencies.mutationQueue.drainPendingMutations()
     }
 

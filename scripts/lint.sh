@@ -7,7 +7,6 @@ root=$PWD
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/vvterm-lint.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mode=${1:---changed}
-unset VVTERM_SIZE_CHANGES
 project=false
 case "$mode" in
     --staged)
@@ -20,12 +19,6 @@ case "$mode" in
     --tree)
         export GIT_INDEX_FILE="$tmp/index"
         git read-tree "${2:?Missing commit}^{commit}"
-        # Check the whole tree, but apply the size limit only to files in this push or PR.
-        if [[ -n ${3:-} ]]; then
-            git diff --cached --no-renames --name-only --diff-filter=d -z "$3" -- '*.swift' |
-                while IFS= read -r -d '' path; do printf './%s\n' "$path"; done > "$tmp/size-changes"
-            export VVTERM_SIZE_CHANGES="$tmp/size-changes"
-        fi
         git ls-files -z > "$tmp/changes"
         project=true ;;
     --changed)
@@ -38,7 +31,7 @@ case "$mode" in
     --all)
         git ls-files --cached --others --exclude-standard -z > "$tmp/changes"
         project=true ;;
-    *) echo "Usage: $0 --staged | --changed | --all | --tree COMMIT [BASE]" >&2; exit 2 ;;
+    *) echo "Usage: $0 --staged | --changed | --all | --tree COMMIT" >&2; exit 2 ;;
 esac
 
 while IFS= read -r -d '' file; do

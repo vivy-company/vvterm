@@ -45,9 +45,9 @@ The push hook checks the committed tree of each branch that carries the lint scr
 Warnings allow the operation to continue. Errors stop it. Run `./scripts/tests/lint.sh`
 to test the hooks in a temporary repository.
 
-Swift files, including tests, get a warning at 301 lines. New or edited files over
-400 lines block commits, pushes and CI. Blank lines and comments count.
-Use `--all` to find every violation, including unchanged files.
+Swift files, including tests, get a warning at 301 lines and an error at 401.
+Blank lines and comments count. Commits check staged files. Pushes and CI check
+every Swift file.
 
 ## Pull Request Guidelines
 

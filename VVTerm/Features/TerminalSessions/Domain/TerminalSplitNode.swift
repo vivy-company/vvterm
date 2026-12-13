@@ -1,76 +1,4 @@
-//
-//  TerminalSplitNode.swift
-//  VVTerm
-//
-//  Split node that stores pane IDs for the split tree.
-//  Each pane ID maps to a terminal instance.
-//
-
 import Foundation
-
-// MARK: - Split Direction
-
-nonisolated enum TerminalSplitDirection: String, Codable, Equatable, Sendable {
-    case horizontal  // left | right
-    case vertical    // top / bottom
-}
-
-nonisolated enum TerminalSplitPlacement: Equatable, Sendable {
-    case right
-    case left
-    case down
-    case up
-
-    var direction: TerminalSplitDirection {
-        switch self {
-        case .right, .left:
-            return .horizontal
-        case .down, .up:
-            return .vertical
-        }
-    }
-
-    var insertsBeforeSource: Bool {
-        switch self {
-        case .left, .up:
-            return true
-        case .right, .down:
-            return false
-        }
-    }
-}
-
-nonisolated enum TerminalSplitFocusDirection: Equatable, Sendable {
-    case above
-    case below
-    case left
-    case right
-}
-
-nonisolated enum TerminalSplitResizeDirection: Equatable, Sendable {
-    case up
-    case down
-    case left
-    case right
-
-    fileprivate var splitDirection: TerminalSplitDirection {
-        switch self {
-        case .left, .right:
-            return .horizontal
-        case .up, .down:
-            return .vertical
-        }
-    }
-
-    fileprivate var ratioSign: Double {
-        switch self {
-        case .up, .left:
-            return -1
-        case .down, .right:
-            return 1
-        }
-    }
-}
 
 // MARK: - Split Node
 
@@ -446,7 +374,7 @@ nonisolated indirect enum TerminalSplitNode: Equatable, Codable, Sendable {
     }
 }
 
-nonisolated private struct PaneFrame: Sendable {
+nonisolated struct PaneFrame: Sendable {
     static let unit = PaneFrame(minX: 0, minY: 0, width: 1, height: 1)
 
     let minX: Double
@@ -463,81 +391,4 @@ nonisolated private struct PaneFrame: Sendable {
 nonisolated private struct NeighborCandidate: Sendable {
     let paneId: UUID
     let score: NeighborScore
-}
-
-nonisolated private struct NeighborScore: Comparable, Sendable {
-    let primaryGap: Double
-    let perpendicularGap: Double
-    let perpendicularCenterDistance: Double
-    let primaryCenterDistance: Double
-    let order: Int
-
-    init?(
-        source: PaneFrame,
-        candidate: PaneFrame,
-        direction: TerminalSplitFocusDirection,
-        order: Int
-    ) {
-        switch direction {
-        case .above:
-            guard candidate.maxY <= source.minY else { return nil }
-            primaryGap = max(0, source.minY - candidate.maxY)
-            perpendicularGap = Self.intervalGap(
-                source.minX...source.maxX,
-                candidate.minX...candidate.maxX
-            )
-            perpendicularCenterDistance = abs(source.midX - candidate.midX)
-            primaryCenterDistance = source.midY - candidate.midY
-        case .below:
-            guard candidate.minY >= source.maxY else { return nil }
-            primaryGap = max(0, candidate.minY - source.maxY)
-            perpendicularGap = Self.intervalGap(
-                source.minX...source.maxX,
-                candidate.minX...candidate.maxX
-            )
-            perpendicularCenterDistance = abs(source.midX - candidate.midX)
-            primaryCenterDistance = candidate.midY - source.midY
-        case .left:
-            guard candidate.maxX <= source.minX else { return nil }
-            primaryGap = max(0, source.minX - candidate.maxX)
-            perpendicularGap = Self.intervalGap(
-                source.minY...source.maxY,
-                candidate.minY...candidate.maxY
-            )
-            perpendicularCenterDistance = abs(source.midY - candidate.midY)
-            primaryCenterDistance = source.midX - candidate.midX
-        case .right:
-            guard candidate.minX >= source.maxX else { return nil }
-            primaryGap = max(0, candidate.minX - source.maxX)
-            perpendicularGap = Self.intervalGap(
-                source.minY...source.maxY,
-                candidate.minY...candidate.maxY
-            )
-            perpendicularCenterDistance = abs(source.midY - candidate.midY)
-            primaryCenterDistance = candidate.midX - source.midX
-        }
-        self.order = order
-    }
-
-    static func < (lhs: NeighborScore, rhs: NeighborScore) -> Bool {
-        if lhs.primaryGap != rhs.primaryGap { return lhs.primaryGap < rhs.primaryGap }
-        if lhs.perpendicularGap != rhs.perpendicularGap { return lhs.perpendicularGap < rhs.perpendicularGap }
-        if lhs.perpendicularCenterDistance != rhs.perpendicularCenterDistance {
-            return lhs.perpendicularCenterDistance < rhs.perpendicularCenterDistance
-        }
-        if lhs.primaryCenterDistance != rhs.primaryCenterDistance {
-            return lhs.primaryCenterDistance < rhs.primaryCenterDistance
-        }
-        return lhs.order < rhs.order
-    }
-
-    private static func intervalGap(
-        _ lhs: ClosedRange<Double>,
-        _ rhs: ClosedRange<Double>
-    ) -> Double {
-        if lhs.overlaps(rhs) { return 0 }
-        return lhs.upperBound < rhs.lowerBound
-            ? rhs.lowerBound - lhs.upperBound
-            : lhs.lowerBound - rhs.upperBound
-    }
 }

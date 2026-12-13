@@ -54,14 +54,6 @@ struct AppComposition {
     private init() {
         let defaults = UserDefaults.standard
         TerminalDefaults.applyIfNeeded(defaults: defaults)
-        #if os(macOS)
-        let terminalOptionAsAltMode = defaults.string(
-            forKey: TerminalDefaults.optionAsAltModeKey
-        ) ?? TerminalOptionAsAltMode.none.rawValue
-        #else
-        let terminalOptionAsAltMode = TerminalOptionAsAltMode.none.rawValue
-        #endif
-        let terminalContentPadding = TerminalDefaults.storedContentPadding(defaults: defaults)
         let notificationCenter = NotificationCenter.default
         let calendar = Calendar.current
         let now: @Sendable () -> Date = Date.init
@@ -89,15 +81,7 @@ struct AppComposition {
         let connectionOperations = SSHConnectionOperationService(
             clientFactory: sshClientFactory
         )
-        let remoteTmux = RemoteTmuxManager()
-        let remoteSessions = RemoteSessionClient(
-            registry: RemoteSessionBackendRegistry(backends: [
-                HerdrRemoteSessionBackend(),
-                TmuxRemoteSessionBackend(tmux: remoteTmux),
-                ZellijRemoteSessionBackend(),
-                ZmxRemoteSessionBackend()
-            ], nativeBackends: [RexRemoteSessionBackend.metadata])
-        )
+        let remoteSessions = Self.makeRemoteSessions()
         let eternalTerminalResumeStore = EternalTerminalResumeStore.shared
         let moshResumeStore = MoshResumeStore.shared
         let terminalSurfaceStore = GhosttyTerminalSurfaceStore()
@@ -126,7 +110,7 @@ struct AppComposition {
             makeID: makeID
         )
         let cloudKitSyncCoordinator = cloudKitSync.coordinator
-        let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory = {
+        self.makeLocalDiscoveryManager = {
             LocalSSHDiscoveryManager(
                 dependencies: .live(
                     networkConnectionType: { networkMonitor.connectionType },
@@ -151,45 +135,14 @@ struct AppComposition {
                 makeID: makeID
             )
         )
-        let serverWakeCoordinator = ServerWakeCoordinator(
-            dependencies: ServerWakeDependencies(
-                sender: BSDWakeOnLANPacketSender(
-                    interfaceProvider: SystemWakeOnLANInterfaceProvider(),
-                    datagramSender: BSDWakeOnLANDatagramSender()
-                ),
-                macAddressResolver: SSHServerWakeOnLANMACAddressResolver(
-                    connectionOperations: connectionOperations
-                ),
-                mutations: serverManager,
-                credentials: keychainManager,
-                makeID: makeID
-            )
+        let serverWakeCoordinator = Self.makeWakeCoordinator(
+            connectionOperations: connectionOperations, serverManager: serverManager,
+            keychainManager: keychainManager, makeID: makeID
         )
-        let serverFormDependencies = ServerFormDependencies.live(
-            credentials: keychainManager,
-            hostKeys: knownHostsManager,
-            connectionOperations: connectionOperations,
-            remoteMosh: remoteMosh,
-            remoteSessionBackends: remoteSessions.backendMetadata,
-            defaultRemoteSessionEnabled: {
-                defaults.object(forKey: TerminalRemoteSessionDefaults.enabledKey) == nil
-                    ? true
-                    : defaults.bool(forKey: TerminalRemoteSessionDefaults.enabledKey)
-            },
-            defaultRemoteSessionBackendIdentifier: {
-                let stored = defaults.string(
-                    forKey: TerminalRemoteSessionDefaults.backendIdentifierKey
-                ).map(RemoteSessionBackendIdentifier.init(rawValue:))
-                return remoteSessions.backendMetadata.contains { $0.identifier == stored }
-                    ? stored ?? .tmux
-                    : .tmux
-            },
-            defaultRemoteSessionStartupBehavior: {
-                defaults.string(forKey: TerminalRemoteSessionDefaults.startupBehaviorKey)
-                    .flatMap(RemoteSessionStartupBehavior.init(persistedRawValue:)) ?? .ask
-            },
-            now: now,
-            makeID: makeID
+        self.serverFormDependencies = Self.makeServerFormDependencies(
+            defaults: defaults, keychainManager: keychainManager, knownHostsManager: knownHostsManager,
+            connectionOperations: connectionOperations, remoteMosh: remoteMosh,
+            remoteSessions: remoteSessions, now: now, makeID: makeID
         )
         let engagementTracker = EngagementTracker(
             dependencies: .live(
@@ -282,7 +235,7 @@ struct AppComposition {
             )
         )
         #if os(iOS)
-        let terminalFloatingControlPreferencesStore = TerminalFloatingControlPreferencesStore(
+        self.terminalFloatingControlPreferencesStore = TerminalFloatingControlPreferencesStore(
             repository: UserDefaultsTerminalFloatingControlPreferencesRepository(
                 defaults: defaults
             )
@@ -300,33 +253,14 @@ struct AppComposition {
                 now: now
             )
         )
-        let serverVolumeVisibilityStore = ServerVolumeVisibilityStore.live
+        self.serverVolumeVisibilityStore = ServerVolumeVisibilityStore.live
         #if os(macOS)
-        let workspaceSelectionStore = WorkspaceSelectionLiveComposition.makeStore(
+        self.workspaceSelectionStore = WorkspaceSelectionLiveComposition.makeStore(
             defaults: defaults
         )
         #endif
         let viewTabConfigurationManager = ViewTabConfigurationManager(defaults: defaults)
-        let voiceSettingsPersistence = UserDefaultsVoiceSettingsPersistence(defaults: defaults)
-        let voiceSettingsStore = VoiceSettingsStore(persistence: voiceSettingsPersistence)
-        let voiceModelManagers = VoiceSettingsModelManagerOwner(
-            settingsStore: voiceSettingsStore,
-            makeManager: { kind, selectedModelID in
-                MLXModelManager(
-                    kind: kind,
-                    selectedModelID: selectedModelID,
-                    storageRoot: MLXModelManager.modelsRoot,
-                    sessionLifecycle: .live,
-                    operations: .live
-                )
-            }
-        )
-        let voiceInputRuntimeStore = VoiceInputRuntimeStore(
-            settingsStore: voiceSettingsStore,
-            makeRuntime: VoiceInputRuntimeLiveComposition.makeFactory(
-                settingsStore: voiceSettingsStore
-            )
-        )
+        let (voiceModelManagers, voiceInputRuntimeStore) = Self.makeVoiceServices(defaults: defaults)
         let makeStatsCollector = Self.makeStatsCollectorFactory(
             keychainManager: keychainManager,
             knownHostsManager: knownHostsManager,
@@ -336,7 +270,7 @@ struct AppComposition {
         let statsRuntimeStore = ServerStatsRuntimeStore(
             makeCollector: makeStatsCollector
         )
-        let terminalSecurityActions = Self.makeTerminalSecurityActions(
+        self.terminalSecurityActions = Self.makeTerminalSecurityActions(
             keychainManager: keychainManager,
             knownHostsManager: knownHostsManager
         )
@@ -375,26 +309,8 @@ struct AppComposition {
         let knownHostSettingsCoordinator = KnownHostSettingsLiveComposition.makeCoordinator(
             knownHosts: knownHostsManager
         )
-        let appLifecycleDependencies = platform.lifecycleDependencies
-        let ghosttyRuntimeConfiguration = Ghostty.RuntimeConfiguration(
-            fontSelection: TerminalFontSelectionPolicy.resolve(
-                primaryFamily: terminalFontStore.preference.primaryFamily,
-                cjkFamily: terminalFontStore.preference.cjkFamily,
-                catalog: terminalFontStore.catalog,
-                allowsProFeatures: true
-            ),
-            fontSize: defaults.object(forKey: TerminalDefaults.fontSizeKey) as? Double
-                ?? TerminalDefaults.defaultFontSize,
-            contentPadding: terminalContentPadding,
-            cursorStyleRawValue: defaults.string(forKey: TerminalDefaults.cursorStyleKey)
-                ?? TerminalDefaults.defaultCursorStyle.rawValue,
-            cursorBlink: defaults.object(forKey: TerminalDefaults.cursorBlinkKey) as? Bool
-                ?? TerminalDefaults.defaultCursorBlink,
-            optionAsAltModeRawValue: terminalOptionAsAltMode,
-            remoteClipboardPolicyRawValue: defaults.string(
-                forKey: TerminalRemoteClipboardPolicy.userDefaultsKey
-            ) ?? TerminalRemoteClipboardPolicy.defaultValue.rawValue
-        )
+        self.appLifecycleDependencies = platform.lifecycleDependencies
+        let ghosttyRuntimeConfiguration = Self.makeRuntimeConfiguration(defaults: defaults, terminalFontStore: terminalFontStore)
         let terminalNotificationNavigation = TerminalNotificationNavigationStore(
             tabManager: tabManager,
             serverProvider: { id in serverManager.servers.first { $0.id == id } },
@@ -407,7 +323,7 @@ struct AppComposition {
             ),
             autoStart: false
         )
-        let statsSecurityApprovalActions = Self.makeStatsSecurityApprovalActions(
+        self.statsSecurityApprovalActions = Self.makeStatsSecurityApprovalActions(
             knownHostsManager: knownHostsManager
         )
         let remoteFileBrowserStore = Self.makeRemoteFileBrowserStore(
@@ -426,7 +342,7 @@ struct AppComposition {
             statsTabs: statsTabs, statsRuntimeStore: statsRuntimeStore
         ))
         #if os(macOS)
-        let aboutWindowPresenter = AboutWindowPresenter()
+        self.aboutWindowPresenter = AboutWindowPresenter()
         let settingsWindowPresenter = SettingsWindowPresenter(
             appLockManager: appLockManager,
             serverManager: serverManager,
@@ -458,14 +374,7 @@ struct AppComposition {
         self.terminalFontStore = terminalFontStore
         self.terminalThemeManager = terminalThemeManager
         self.terminalAccessoryPreferencesManager = terminalAccessoryPreferencesManager
-        #if os(iOS)
-        self.terminalFloatingControlPreferencesStore = terminalFloatingControlPreferencesStore
-        #endif
         self.statsPreferencesStore = statsPreferencesStore
-        self.serverVolumeVisibilityStore = serverVolumeVisibilityStore
-        #if os(macOS)
-        self.workspaceSelectionStore = workspaceSelectionStore
-        #endif
         self.voiceInputRuntimeStore = voiceInputRuntimeStore
         self.viewTabConfigurationManager = viewTabConfigurationManager
         self.cloudDataSyncCoordinator = cloudDataSyncCoordinator
@@ -473,14 +382,8 @@ struct AppComposition {
         self.sshKeySettingsCoordinator = sshKeySettingsCoordinator
         self.knownHostSettingsCoordinator = knownHostSettingsCoordinator
         self.statsRuntimeStore = statsRuntimeStore
-        self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
-        self.serverFormDependencies = serverFormDependencies
         self.voiceModelManagers = voiceModelManagers
-        self.statsSecurityApprovalActions = statsSecurityApprovalActions
-        self.terminalSecurityActions = terminalSecurityActions
-        self.appLifecycleDependencies = appLifecycleDependencies
         #if os(macOS)
-        self.aboutWindowPresenter = aboutWindowPresenter
         self.settingsWindowPresenter = settingsWindowPresenter
         #endif
     }

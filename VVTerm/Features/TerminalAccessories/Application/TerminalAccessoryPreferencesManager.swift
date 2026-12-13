@@ -2,61 +2,6 @@ import Foundation
 import Combine
 import os.log
 
-nonisolated struct TerminalAccessoryObserverCleanupRequest: Sendable {
-    private let cleanup: @MainActor @Sendable () -> Void
-
-    init(cleanup: @escaping @MainActor @Sendable () -> Void) {
-        self.cleanup = cleanup
-    }
-
-    func perform() {
-        Task { @MainActor in
-            cleanup()
-        }
-    }
-}
-
-@MainActor
-private final class TerminalAccessoryObserverCleanup {
-    private let syncLifecycle: any TerminalAccessorySyncLifecycle
-    private let resolutionSource: any TerminalAccessoryResolutionSource
-    private var lifecycleObserverID: UUID?
-    private var resolutionObserverID: UUID?
-
-    init(
-        syncLifecycle: any TerminalAccessorySyncLifecycle,
-        resolutionSource: any TerminalAccessoryResolutionSource
-    ) {
-        self.syncLifecycle = syncLifecycle
-        self.resolutionSource = resolutionSource
-    }
-
-    var request: TerminalAccessoryObserverCleanupRequest {
-        TerminalAccessoryObserverCleanupRequest { [self] in
-            removeObservers()
-        }
-    }
-
-    func registerLifecycleObserver(_ id: UUID) {
-        lifecycleObserverID = id
-    }
-
-    func registerResolutionObserver(_ id: UUID) {
-        resolutionObserverID = id
-    }
-
-    private func removeObservers() {
-        if let lifecycleObserverID {
-            syncLifecycle.removeObserver(lifecycleObserverID)
-            self.lifecycleObserverID = nil
-        }
-        if let resolutionObserverID {
-            resolutionSource.removeTerminalAccessoryProfileObserver(resolutionObserverID)
-            self.resolutionObserverID = nil
-        }
-    }
-}
-
 @MainActor
 final class TerminalAccessoryPreferencesManager: ObservableObject {
     @Published private(set) var profile: TerminalAccessoryProfile
@@ -265,7 +210,7 @@ final class TerminalAccessoryPreferencesManager: ObservableObject {
         startupSyncTask = nil
         lifecycleSyncTask?.cancel()
         lifecycleSyncTask = nil
-        try await synchronizeWithCloud()
+        try await Self.synchronizeWithCloud { self }
     }
 
     private func updateLayoutItems(_ items: [TerminalAccessoryItemRef]) {
@@ -359,26 +304,25 @@ final class TerminalAccessoryPreferencesManager: ObservableObject {
 
     private func makeCloudSyncTask() -> Task<Void, Never> {
         Task { [weak self] in
-            guard let self else { return }
             do {
-                try await self.synchronizeWithCloud()
+                try await Self.synchronizeWithCloud { self }
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled, self.dependencies.isSyncEnabled() else { return }
+                guard !Task.isCancelled, let self, self.dependencies.isSyncEnabled() else { return }
                 self.logger.warning("Terminal accessory CloudKit sync failed: \(error.localizedDescription)")
             }
         }
     }
 
-    private func synchronizeWithCloud() async throws {
+    private static func synchronizeWithCloud(owner: () -> TerminalAccessoryPreferencesManager?) async throws {
         try Task.checkCancellation()
-        guard dependencies.isSyncEnabled() else { return }
-        let localSnapshot = profile
+        guard let dependencies = owner()?.dependencies, dependencies.isSyncEnabled() else { return }
+        guard let localSnapshot = owner()?.profile else { return }
         let cloudResolved = try await dependencies.cloud.syncTerminalAccessoryProfile(localSnapshot)
         try Task.checkCancellation()
         guard dependencies.isSyncEnabled() else { throw CancellationError() }
-        applyCloudResolution(cloudResolved)
+        owner()?.applyCloudResolution(cloudResolved)
         await dependencies.mutationQueue.drainPendingMutations()
     }
 

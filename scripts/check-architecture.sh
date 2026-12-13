@@ -3,11 +3,6 @@
 set -eu
 awk '
 BEGIN {
-    scope = ENVIRON["VVTERM_SIZE_CHANGES"]
-    if (scope) {
-        while ((getline item < scope) > 0) changed[item] = 1
-        close(scope)
-    }
     changes = ENVIRON["VVTERM_LINT_LINES"]
     if (changes) {
         while ((getline item < changes) > 0) added[item] = 1
@@ -21,7 +16,7 @@ function report(level, message) {
 }
 function finish() {
     if (platform && !guarded) report("error", "missing #if os(" platform ")")
-    if (lines > 400 && (!scope || file in changed || file ~ /\n/))
+    if (lines > 400)
         report("error", "Swift file has " lines " lines. Split it into files of at most 400 lines.")
     else if (lines > 300) report("warning", "review size of " lines " lines (limit 400)")
 }

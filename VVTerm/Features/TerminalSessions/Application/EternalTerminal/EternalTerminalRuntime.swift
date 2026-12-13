@@ -125,7 +125,7 @@ struct EternalTerminalRuntimeOwnerAccess {
 
 @MainActor
 final class EternalTerminalRuntime {
-    private struct ConnectedStateWork {
+    struct ConnectedStateWork {
         let recoveryProbeID: UUID?
         let cols: Int
         let rows: Int
@@ -135,23 +135,23 @@ final class EternalTerminalRuntime {
     let paneId: UUID
     let identityToken = UUID()
 
-    private let server: Server
+    let server: Server
     private let sessionRequest: EternalTerminalSessionRequest
-    private let dependencies: EternalTerminalRuntimeDependencies
-    private let ownerAccess: EternalTerminalRuntimeOwnerAccess
-    private var session: (any EternalTerminalSession)?
-    private weak var outputSink: (any TerminalOutputSink)?
-    private var outputTask: Task<Void, Never>?
-    private var stateTask: Task<Void, Never>?
-    private var connectTask: Task<Void, Never>?
-    private var connectAttemptID: UUID?
-    private var networkRecoveryProbe = EternalTerminalRecoveryProbe()
-    private var startupApplied = false
-    private var standaloneStartupActionAwaitingExit = false
-    private var remoteSessionLifecycle: RemoteSessionLifecycleContext?
-    private var remoteSessionLifecycleParser: RemoteSessionLifecycleStreamParser?
-    private var lastTerminalSize: (cols: Int, rows: Int, pixels: TerminalPixelSize?) = (0, 0, nil)
-    private let logger = Logger(
+    let dependencies: EternalTerminalRuntimeDependencies
+    let ownerAccess: EternalTerminalRuntimeOwnerAccess
+    var session: (any EternalTerminalSession)?
+    weak var outputSink: (any TerminalOutputSink)?
+    var outputTask: Task<Void, Never>?
+    var stateTask: Task<Void, Never>?
+    var connectTask: Task<Void, Never>?
+    var connectAttemptID: UUID?
+    var networkRecoveryProbe = EternalTerminalRecoveryProbe()
+    var startupApplied = false
+    var standaloneStartupActionAwaitingExit = false
+    var remoteSessionLifecycle: RemoteSessionLifecycleContext?
+    var remoteSessionLifecycleParser: RemoteSessionLifecycleStreamParser?
+    var lastTerminalSize: (cols: Int, rows: Int, pixels: TerminalPixelSize?) = (0, 0, nil)
+    let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "VVTerm",
         category: "EternalTerminal"
     )
@@ -176,7 +176,7 @@ final class EternalTerminalRuntime {
 
     var isStartInFlight: Bool { connectTask != nil }
 
-    private var isCurrentOwner: Bool {
+    var isCurrentOwner: Bool {
         ownerAccess.isCurrent(paneId, identityToken)
     }
 
@@ -324,355 +324,5 @@ final class EternalTerminalRuntime {
 
     func completedNetworkRecoveryProbe(_ probeID: UUID) -> Bool {
         isCurrentOwner && networkRecoveryProbe.didComplete(probeID)
-    }
-
-    func persistCheckpoint() async {
-        guard let session else { return }
-        do {
-            try await session.persistCheckpoint { [weak self] in
-                self?.isCurrentOwner == true
-            }
-        } catch EternalTerminalSessionFailure.connectionClosed {
-            return
-        } catch is CancellationError {
-            return
-        } catch {
-            logger.warning("Failed to save ET recovery checkpoint: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    func prepareForApplicationBackground() async {
-        guard let session else { return }
-        do {
-            try await session.prepareForApplicationBackground { [weak self] in
-                self?.isCurrentOwner == true
-            }
-        } catch EternalTerminalSessionFailure.connectionClosed {
-            return
-        } catch is CancellationError {
-            return
-        } catch {
-            logger.warning("Failed to save ET background checkpoint: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    func resumeFromApplicationBackground() async {
-        guard let session, isCurrentOwner else { return }
-        await session.resumeFromApplicationBackground()
-        guard isCurrentOwner else { return }
-        // Resume writes before checking a socket that may have become stale
-        // during suspension. ET restores the existing reliable byte stream.
-        await session.notifyNetworkPathChanged()
-    }
-
-    func prepareForReconnect() async throws {
-        guard let session else { return }
-        do {
-            // The last background snapshot can predate input, heartbeats, and
-            // output on this live session. Freeze writes and save before detach.
-            try await session.prepareForApplicationBackground { [weak self] in
-                self?.isCurrentOwner == true
-            }
-            try Task.checkCancellation()
-        } catch EternalTerminalSessionFailure.connectionClosed {
-            // An ended client no longer has protocol state to save.
-            return
-        } catch is CancellationError {
-            if isCurrentOwner {
-                await session.resumeFromApplicationBackground()
-            }
-            throw CancellationError()
-        } catch {
-            if isCurrentOwner {
-                await session.resumeFromApplicationBackground()
-            }
-            publishFailure(error, host: server.host, port: server.eternalTerminalPort)
-            throw error
-        }
-    }
-
-    func close() async {
-        let session = detachActiveSession()
-        outputSink = nil
-        await session?.close()
-    }
-
-    private func detachActiveSession() -> (any EternalTerminalSession)? {
-        connectTask?.cancel()
-        outputTask?.cancel()
-        stateTask?.cancel()
-        connectTask = nil
-        connectAttemptID = nil
-        outputTask = nil
-        stateTask = nil
-        networkRecoveryProbe.reset()
-        let activeSession = session
-        session = nil
-        return activeSession
-    }
-
-    private func acceptPreparedSession(
-        _ prepared: PreparedEternalTerminalSession,
-        attemptID: UUID,
-        host: String,
-        port: Int
-    ) -> Bool {
-        guard connectAttemptID == attemptID, isCurrentOwner else { return false }
-        session = prepared.session
-        configureLifecycle(for: prepared.origin)
-        observe(prepared.session, host: host, port: port)
-        return true
-    }
-
-    private func ownsConnectAttempt(
-        _ attemptID: UUID
-    ) -> Bool {
-        connectAttemptID == attemptID
-            && session != nil
-            && isCurrentOwner
-    }
-
-    private func finishConnectAttempt(_ attemptID: UUID) {
-        guard connectAttemptID == attemptID else { return }
-        connectAttemptID = nil
-        connectTask = nil
-    }
-
-    private func publishFailure(
-        _ error: Error,
-        forConnectAttempt attemptID: UUID,
-        host: String,
-        port: Int
-    ) {
-        guard connectAttemptID == attemptID else { return }
-        publishFailure(error, host: host, port: port)
-    }
-
-    private func observe(
-        _ session: any EternalTerminalSession,
-        host: String,
-        port: Int
-    ) {
-        outputTask = Task { [weak self] in
-            for await data in session.output {
-                guard !Task.isCancelled else { return }
-                await self?.consumeOutput(data)
-            }
-        }
-
-        stateTask = Task { [weak self] in
-            for await state in session.stateChanges {
-                if state == .sessionEnded {
-                    await self?.outputTask?.value
-                }
-                guard !Task.isCancelled else { return }
-                guard let work = self?.beginHandling(
-                    state,
-                    host: host,
-                    port: port
-                ) else { continue }
-                do {
-                    try await session.resize(
-                        rows: work.rows,
-                        cols: work.cols,
-                        pixelWidth: work.pixelSize?.width,
-                        pixelHeight: work.pixelSize?.height
-                    )
-                    self?.finishConnectedState(work)
-                } catch EternalTerminalSessionFailure.applicationSuspended {
-                    // Background preparation can pause writes after the
-                    // connected event. Foreground verification reapplies size.
-                } catch {
-                    self?.publishFailure(error, host: host, port: port)
-                }
-            }
-        }
-    }
-
-    private func configureLifecycle(for origin: EternalTerminalSessionOrigin) {
-        guard origin == .resumed else { return }
-        startupApplied = true
-        let context = ownerAccess.resumeContext(paneId)
-        standaloneStartupActionAwaitingExit = context == nil
-            && ownerAccess.startupActionReplayPending(paneId)
-        remoteSessionLifecycle = context
-        remoteSessionLifecycleParser = context.map {
-            RemoteSessionLifecycleStreamParser(observation: $0.observation)
-        }
-    }
-
-    private func beginHandling(
-        _ state: EternalTerminalSessionState,
-        host: String,
-        port: Int
-    ) -> ConnectedStateWork? {
-        guard isCurrentOwner else {
-            return nil
-        }
-        if state == .sessionEnded {
-            do {
-                try dependencies.sessionPreparer.discardResumeState(for: paneId)
-            } catch {
-                publishFailure(error, host: host, port: port)
-                return nil
-            }
-            let reason: TerminalShellEndReason = standaloneStartupActionAwaitingExit
-                ? .standaloneStartupActionCompleted : .sessionEnded
-            standaloneStartupActionAwaitingExit = false
-            ownerAccess.handleShellEnd(paneId, identityToken, reason)
-            return nil
-        }
-        if state == .closed, standaloneStartupActionAwaitingExit {
-            standaloneStartupActionAwaitingExit = false
-            ownerAccess.handleShellEnd(
-                paneId,
-                identityToken,
-                .standaloneStartupActionCompleted
-            )
-            return nil
-        }
-        let recoveryProbeIDAtEvent = networkRecoveryProbe.pendingID
-        if state == .connected {
-            guard lastTerminalSize.cols > 0, lastTerminalSize.rows > 0 else {
-                logger.error("ET connected without a valid terminal grid")
-                return nil
-            }
-            return ConnectedStateWork(
-                recoveryProbeID: recoveryProbeIDAtEvent,
-                cols: lastTerminalSize.cols,
-                rows: lastTerminalSize.rows,
-                pixelSize: lastTerminalSize.pixels
-            )
-        }
-
-        if case .failed(let error) = state {
-            publishFailure(error, host: host, port: port)
-            return nil
-        }
-
-        guard let connectionState = EternalTerminalStatePolicy.connectionState(
-            for: state,
-            host: host,
-            port: port
-        ) else { return nil }
-        guard isCurrentOwner else {
-            return nil
-        }
-        ownerAccess.updateConnectionState(paneId, connectionState)
-        ownerAccess.markEternalTerminalTransport(paneId)
-        return nil
-    }
-
-    private func finishConnectedState(_ work: ConnectedStateWork) {
-        guard isCurrentOwner else { return }
-        applyStartupPlanIfNeeded()
-        networkRecoveryProbe.recordConnected(eventProbeID: work.recoveryProbeID)
-        ownerAccess.updateConnectionState(paneId, .connected)
-        ownerAccess.markEternalTerminalTransport(paneId)
-    }
-
-    private func applyStartupPlanIfNeeded() {
-        guard !startupApplied else { return }
-        startupApplied = true
-        guard let session else { return }
-        let host = server.host
-        let port = server.eternalTerminalPort
-        Task { [weak self] in
-            let plan = await session.preparedStartupPlan()
-            guard let data = self?.acceptStartupPlan(plan) else { return }
-            do {
-                try await session.send(data)
-            } catch {
-                self?.handleStartupSendRejection(for: plan)
-                self?.publishFailure(error, host: host, port: port)
-            }
-        }
-    }
-
-    private func acceptStartupPlan(_ plan: TerminalShellStartupPlan) -> Data? {
-        guard isCurrentOwner else { return nil }
-        standaloneStartupActionAwaitingExit = plan.mayExecuteStandaloneUserStartupAction
-        ownerAccess.setStartupActionReplayPending(
-            paneId,
-            plan.mayExecuteUserStartupAction
-        )
-        let resumeContext = plan.remoteSessionLifecycle
-        remoteSessionLifecycle = resumeContext
-        remoteSessionLifecycleParser = resumeContext.map {
-            RemoteSessionLifecycleStreamParser(observation: $0.observation)
-        }
-        ownerAccess.setResumeContext(paneId, resumeContext)
-        guard let command = plan.command else { return nil }
-        return Data("\(command)\r".utf8)
-    }
-
-    private func handleStartupSendRejection(for plan: TerminalShellStartupPlan) {
-        guard isCurrentOwner else { return }
-        standaloneStartupActionAwaitingExit = false
-        if plan.mayExecuteUserStartupAction {
-            ownerAccess.setStartupActionReplayPending(paneId, false)
-        }
-        remoteSessionLifecycle = nil
-        remoteSessionLifecycleParser = nil
-        ownerAccess.setResumeContext(paneId, nil)
-    }
-
-    private func consumeOutput(_ data: Data) async {
-        guard isCurrentOwner else {
-            return
-        }
-        guard var parser = remoteSessionLifecycleParser else {
-            _ = await outputSink?.receiveTerminalOutput(data)
-            return
-        }
-        let result = parser.consume(data)
-        remoteSessionLifecycleParser = parser
-        if !result.output.isEmpty {
-            _ = await outputSink?.receiveTerminalOutput(result.output)
-        }
-        guard isCurrentOwner else { return }
-        if result.events.contains(.attached) {
-            ownerAccess.remoteSessionAttached(paneId)
-        }
-        guard let event = result.events.last,
-              event != .attached,
-              let remoteSessionLifecycle else { return }
-        let reason = TerminalShellEndReason.resolve(
-            lifecycle: remoteSessionLifecycle,
-            event: event,
-            sessionExists: nil
-        )
-        ownerAccess.handleShellEnd(paneId, identityToken, reason)
-        let runtimeToken = identityToken
-        let ownerAccess = ownerAccess
-        Task {
-            await ownerAccess.unregister(paneId, runtimeToken)
-        }
-    }
-
-    private func publishFailure(_ error: Error, host: String, port: Int) {
-        guard isCurrentOwner else {
-            logger.info(
-                "Ignoring failure from stale ET runtime for pane \(self.paneId.uuidString, privacy: .public)"
-            )
-            return
-        }
-        let failure = error as? EternalTerminalSessionFailure ?? .unknown
-        if EternalTerminalResumePolicy.shouldDiscardCredentials(after: failure) {
-            do {
-                try dependencies.sessionPreparer.discardResumeState(for: paneId)
-            } catch {
-                logger.error("Failed to invalidate ET resume credentials: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        ownerAccess.updateConnectionState(
-            paneId,
-            .failed(.eternalTerminal(
-                failure: failure,
-                host: host,
-                port: port
-            ))
-        )
-        ownerAccess.markEternalTerminalTransport(paneId)
     }
 }

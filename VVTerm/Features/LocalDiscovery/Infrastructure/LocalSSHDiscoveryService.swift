@@ -6,19 +6,19 @@ import Darwin
 final class LocalSSHDiscoveryService: NSObject {
     private let bonjourTypes = ["_ssh._tcp.", "_sftp-ssh._tcp."]
     private let scanDuration: TimeInterval = 6
-    private let serviceResolveTimeout: TimeInterval = 2
+    let serviceResolveTimeout: TimeInterval = 2
     private let portScanTimeout: TimeInterval = 0.35
     private let portScanConcurrency = 24
 
     private var streamContinuation: AsyncStream<LocalSSHDiscoveryEvent>.Continuation?
     private var browsers: [NetServiceBrowser] = []
-    private var servicesByName: [String: NetService] = [:]
-    private var seenServices: Set<String> = []
+    var servicesByName: [String: NetService] = [:]
+    var seenServices: Set<String> = []
     private var probeTask: Task<Void, Never>?
     private var timeoutTask: Task<Void, Never>?
-    private var runOwnership = LocalSSHDiscoveryRunOwnership()
-    private var browserRunIDs: [ObjectIdentifier: UUID] = [:]
-    private var serviceRunIDs: [ObjectIdentifier: UUID] = [:]
+    var runOwnership = LocalSSHDiscoveryRunOwnership()
+    var browserRunIDs: [ObjectIdentifier: UUID] = [:]
+    var serviceRunIDs: [ObjectIdentifier: UUID] = [:]
     private let makeRunID: () -> UUID
 
     init(makeRunID: @escaping () -> UUID = UUID.init) {
@@ -107,7 +107,7 @@ final class LocalSSHDiscoveryService: NSObject {
         stopScan(runID: runID)
     }
 
-    private func emit(_ event: LocalSSHDiscoveryEvent, runID: UUID) {
+    func emit(_ event: LocalSSHDiscoveryEvent, runID: UUID) {
         guard runOwnership.owns(runID: runID) else { return }
         streamContinuation?.yield(event)
     }
@@ -341,112 +341,12 @@ final class LocalSSHDiscoveryService: NSObject {
         return pointer == nil ? "" : String(cString: buffer)
     }
 
-    nonisolated private static func sanitizedLocalHostName(from serviceName: String) -> String {
+    nonisolated static func sanitizedLocalHostName(from serviceName: String) -> String {
         let normalized = serviceName
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\\s+", with: "-", options: .regularExpression)
             .lowercased()
         return normalized.isEmpty ? serviceName : normalized
-    }
-}
-
-// MARK: - NetServiceBrowserDelegate
-
-extension LocalSSHDiscoveryService: NetServiceBrowserDelegate {
-    func netServiceBrowserWillSearch(_ browser: NetServiceBrowser) {}
-
-    func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
-        guard let runID = browserRunIDs[ObjectIdentifier(browser)],
-              runOwnership.owns(runID: runID) else {
-            return
-        }
-        let errorCode = errorDict["NSNetServicesErrorCode"]?.intValue ?? 0
-        // Policy denied values seen from local-network restricted states.
-        if errorCode == -65570 || errorCode == -72008 {
-            emit(.permissionDenied, runID: runID)
-        }
-    }
-
-    func netServiceBrowser(
-        _ browser: NetServiceBrowser,
-        didFind service: NetService,
-        moreComing: Bool
-    ) {
-        guard let runID = browserRunIDs[ObjectIdentifier(browser)],
-              runOwnership.owns(runID: runID) else {
-            return
-        }
-        let key = "\(service.name)|\(service.type)|\(service.domain)"
-        guard seenServices.insert(key).inserted else { return }
-
-        service.delegate = self
-        servicesByName[key] = service
-        serviceRunIDs[ObjectIdentifier(service)] = runID
-        service.resolve(withTimeout: serviceResolveTimeout)
-    }
-}
-
-// MARK: - NetServiceDelegate
-
-extension LocalSSHDiscoveryService: NetServiceDelegate {
-    func netServiceDidResolveAddress(_ sender: NetService) {
-        guard let runID = serviceRunIDs[ObjectIdentifier(sender)],
-              runOwnership.owns(runID: runID) else {
-            sender.delegate = nil
-            sender.stop()
-            return
-        }
-        let hostName = sender.hostName?
-            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let resolvedHost: String
-        if let hostName, !hostName.isEmpty {
-            resolvedHost = hostName
-        } else {
-            let fallback = Self.sanitizedLocalHostName(from: sender.name)
-            resolvedHost = "\(fallback).local"
-        }
-
-        let port = sender.port > 0 ? sender.port : 22
-        let discovered = DiscoveredSSHHost(
-            displayName: sender.name.isEmpty ? resolvedHost : sender.name,
-            host: resolvedHost,
-            port: port,
-            sources: [.bonjour]
-        )
-        emit(.hostFound(discovered), runID: runID)
-
-        let key = "\(sender.name)|\(sender.type)|\(sender.domain)"
-        servicesByName[key] = nil
-        serviceRunIDs[ObjectIdentifier(sender)] = nil
-        sender.delegate = nil
-        sender.stop()
-    }
-
-    func netService(_ sender: NetService, didNotResolve errorDict: [String: NSNumber]) {
-        guard let runID = serviceRunIDs[ObjectIdentifier(sender)],
-              runOwnership.owns(runID: runID) else {
-            sender.delegate = nil
-            sender.stop()
-            return
-        }
-        let fallback = Self.sanitizedLocalHostName(from: sender.name)
-        let fallbackHost = "\(fallback).local"
-        let port = sender.port > 0 ? sender.port : 22
-        let discovered = DiscoveredSSHHost(
-            displayName: sender.name.isEmpty ? fallbackHost : sender.name,
-            host: fallbackHost,
-            port: port,
-            sources: [.bonjour]
-        )
-        emit(.hostFound(discovered), runID: runID)
-
-        let key = "\(sender.name)|\(sender.type)|\(sender.domain)"
-        servicesByName[key] = nil
-        serviceRunIDs[ObjectIdentifier(sender)] = nil
-        sender.delegate = nil
-        sender.stop()
     }
 }

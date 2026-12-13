@@ -38,6 +38,7 @@ final class ServerNavigationController: UINavigationController, UINavigationCont
         if isNavigationBarHidden != hidden {
             setNavigationBarHidden(hidden, animated: animated)
         }
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *), column == .primary {
             let hasToolbarItems = viewController?.toolbarItems?.isEmpty == false
             let hideToolbar = hidden || !hasToolbarItems || traitCollection.verticalBarEdge == .unspecified
@@ -45,6 +46,7 @@ final class ServerNavigationController: UINavigationController, UINavigationCont
                 setToolbarHidden(hideToolbar, animated: false)
             }
         }
+        #endif
     }
 }
 #endif

@@ -11,7 +11,7 @@ import UIKit
 // MARK: - Server Terminal Route
 
 struct ServerTerminalRoute: View {
-    private enum PresentedRouteSheet: Hashable, Identifiable {
+    enum PresentedRouteSheet: Hashable, Identifiable {
         case settings
         case sessions
 
@@ -33,23 +33,23 @@ struct ServerTerminalRoute: View {
     let onBack: () -> Void
     let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
 
-    private let keyboardCoordinator: TerminalKeyboardCoordinator
+    let keyboardCoordinator: TerminalKeyboardCoordinator
     @StateObject private var toolbarProjection: TerminalServerToolbarProjection
     @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
-    @EnvironmentObject private var appLockManager: AppLockManager
-    @EnvironmentObject private var screenAwakeCoordinator: TerminalScreenAwakeCoordinator
-    @EnvironmentObject private var storeManager: StoreManager
+    @EnvironmentObject var appLockManager: AppLockManager
+    @EnvironmentObject var screenAwakeCoordinator: TerminalScreenAwakeCoordinator
+    @EnvironmentObject var storeManager: StoreManager
 
-    @State private var isRouteVisible = false
-    @State private var screenAwakeRequestID = UUID()
-    @State private var presentedRouteSheet: PresentedRouteSheet?
-    @State private var isTerminalChildModalPresented = false
-    @State private var showingTabLimitAlert = false
-    @State private var showingFileTabLimitAlert = false
-    @SceneStorage("vvterm.zenMode.ios") private var isZenModeEnabled = false
-    @AppStorage(PrivacyModeSettings.enabledKey) private var privacyModeEnabled = false
-    @AppStorage(TerminalDefaults.keepScreenAwakeKey) private var keepScreenAwakeEnabled = TerminalDefaults.defaultKeepScreenAwake
-    @Environment(\.scenePhase) private var scenePhase
+    @State private(set) var isRouteVisible = false
+    @State private(set) var screenAwakeRequestID = UUID()
+    @State var presentedRouteSheet: PresentedRouteSheet?
+    @State var isTerminalChildModalPresented = false
+    @State var showingTabLimitAlert = false
+    @State var showingFileTabLimitAlert = false
+    @SceneStorage("vvterm.zenMode.ios") var isZenModeEnabled = false
+    @AppStorage(PrivacyModeSettings.enabledKey) var privacyModeEnabled = false
+    @AppStorage(TerminalDefaults.keepScreenAwakeKey) var keepScreenAwakeEnabled = TerminalDefaults.defaultKeepScreenAwake
+    @Environment(\.scenePhase) var scenePhase
 
     init(
         tabManager: TerminalTabManager,
@@ -97,38 +97,38 @@ struct ServerTerminalRoute: View {
         toolbarProjection.floatingControls
     }
 
-    private var selectedServer: Server? {
+    var selectedServer: Server? {
         if let server = serverManager.servers.first(where: { $0.id == route.serverId }) {
             return server
         }
         return route.connectingServer
     }
 
-    private var availableTabs: ConnectionViewTabConfiguration {
+    var availableTabs: ConnectionViewTabConfiguration {
         guard let selectedServer else { return viewTabConfig.configuration }
         return viewTabConfig.configuration.forConnection(selectedServer.connectionMode)
     }
 
-    private var selectedView: ConnectionViewTabID {
+    var selectedView: ConnectionViewTabID {
         availableTabs.effectiveView(for: selectedServer == nil ? nil : terminalContent.state.selectedView)
     }
 
-    private var selectedTab: TerminalTab? {
+    var selectedTab: TerminalTab? {
         guard let selectedTabId = terminalContent.state.selectedTabId else { return nil }
         return terminalContent.state.tabs.first { $0.id == selectedTabId }
     }
 
-    private var selectedFileTab: RemoteFileTab? {
+    var selectedFileTab: RemoteFileTab? {
         guard let server = selectedServer else { return nil }
         return fileTabs.selectedTab(for: server.id)
     }
 
-    private var focusedTerminal: GhosttyTerminalView? {
+    var focusedTerminal: GhosttyTerminalView? {
         guard let paneId = selectedTab?.focusedPaneId else { return nil }
         return tabManager.terminalSurfaceStore.ghosttySurface(for: paneId)
     }
 
-    private var focusedPaneId: UUID? {
+    var focusedPaneId: UUID? {
         selectedTab?.focusedPaneId
     }
 
@@ -139,14 +139,14 @@ struct ServerTerminalRoute: View {
         )
     }
 
-    private var hasNavigationContext: Bool {
+    var hasNavigationContext: Bool {
         route.isConnecting
             || (selectedServer != nil && selectedView == .stats && !availableTabs.visibleTabs.contains(.terminal))
             || !terminalContent.state.tabs.isEmpty
             || !fileTabs.tabs(for: route.serverId).isEmpty
     }
 
-    private var isFocusedTerminalFindNavigatorVisible: Bool {
+    var isFocusedTerminalFindNavigatorVisible: Bool {
         floatingControls.state.findNavigatorIsVisible
     }
 
@@ -366,339 +366,6 @@ struct ServerTerminalRoute: View {
             }
             .accessibilityIdentifier("vvterm.terminal.moreMenu")
         }
-    }
-
-    private func performSessionCommand(_ command: TerminalSessionCommand) {
-        switch command {
-        case .sessions:
-            presentRouteSheet(.sessions)
-        case .find:
-            focusedTerminal?.showFindNavigator()
-        case .keyboard:
-            performKeyboardCommandForFocusedTerminal()
-        case .toggleZen:
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
-                isZenModeEnabled.toggle()
-            }
-        case .settings:
-            presentRouteSheet(.settings)
-        case .disconnect:
-            if let server = selectedServer {
-                statsDependencies.runtimeStore.releaseCollector(for: server.id)
-                disconnect(server)
-            }
-        }
-    }
-
-    private func selectedViewBinding(for serverId: UUID) -> Binding<ConnectionViewTabID> {
-        Binding(
-            get: {
-                availableTabs.effectiveView(
-                    for: tabManager.connectionViewSelections.selection(for: serverId)
-                )
-            },
-            set: { newValue in
-                tabManager.sessionState.selectView(availableTabs.effectiveView(for: newValue), for: serverId)
-            }
-        )
-    }
-
-    /// Prefer the terminal's own UIKit scene because SwiftUI's scenePhase can
-    /// lag under iPhone Mirroring and another foreground scene must not make
-    /// this route appear active.
-    private var terminalSceneActivation: TerminalKeyboardRouteActivationPolicy.SceneActivation {
-        if let activationState = focusedTerminal?.window?.windowScene?.activationState {
-            switch activationState {
-            case .foregroundActive:
-                return .foregroundActive
-            case .foregroundInactive:
-                return .foregroundInactive
-            case .background, .unattached:
-                return .background
-            @unknown default:
-                return .background
-            }
-        }
-
-        switch scenePhase {
-        case .active:
-            return .foregroundActive
-        case .inactive:
-            return .foregroundInactive
-        case .background:
-            return .background
-        @unknown default:
-            return .background
-        }
-    }
-
-    private var isContentObscured: Bool {
-        let terminalSceneIsActive: Bool
-        switch terminalSceneActivation {
-        case .foregroundActive:
-            terminalSceneIsActive = true
-        case .foregroundInactive, .background:
-            terminalSceneIsActive = false
-        }
-        return AppContentProtectionPolicy.shouldObscureContent(
-            sceneIsActive: terminalSceneIsActive,
-            fullAppLockEnabled: appLockManager.fullAppLockEnabled,
-            privacyModeEnabled: privacyModeEnabled,
-            isAppLocked: appLockManager.isAppLocked
-        )
-    }
-
-    private var keyboardPresentationOwnership: TerminalKeyboardRouteActivationPolicy.PresentationOwnership {
-        presentedRouteSheet == nil && !isTerminalChildModalPresented
-            ? .terminal
-            : .routeModal
-    }
-
-    private func updateTerminalChildModalPresentation(_ isPresented: Bool) {
-        guard isTerminalChildModalPresented != isPresented else { return }
-        isTerminalChildModalPresented = isPresented
-        if isPresented {
-            keyboardCoordinator.deactivateInputImmediately(reason: .routeModal)
-        } else {
-            updateTerminalRouteActivation()
-        }
-    }
-
-    private var screenAwakeSceneIsInBackground: Bool {
-        switch terminalSceneActivation {
-        case .foregroundActive, .foregroundInactive:
-            false
-        case .background:
-            true
-        }
-    }
-
-    private func handleSceneWillDeactivate(_ notification: Notification) {
-        if let notifyingScene = notification.object as? UIScene,
-           let terminalScene = focusedTerminal?.window?.windowScene,
-           notifyingScene !== terminalScene {
-            return
-        }
-
-        // Freeze the current grid before UIKit removes the software keyboard
-        // and expands the terminal layout during the app-switch transition.
-        focusedTerminal?.pauseRendering(
-            preservingForegroundKeyboardGrid: keyboardCoordinator.softwareKeyboardEndFrame != nil
-        )
-
-        if keyboardCoordinator.activeInputMode == .chat,
-           !appLockManager.fullAppLockEnabled, !appLockManager.isAppLocked {
-            if let focusedPaneId {
-                keyboardCoordinator.activeTerminalSceneWillDeactivate(for: focusedPaneId)
-            }
-        } else if AppContentProtectionPolicy.shouldPrepareForSceneDeactivation(
-            fullAppLockEnabled: appLockManager.fullAppLockEnabled,
-            privacyModeEnabled: privacyModeEnabled,
-            isAppLocked: appLockManager.isAppLocked
-        ) {
-            keyboardCoordinator.deactivateInputImmediately()
-        } else {
-            if let focusedPaneId {
-                keyboardCoordinator.activeTerminalSceneWillDeactivate(for: focusedPaneId)
-            }
-            updateTerminalRouteActivation()
-        }
-    }
-
-    private func handleSceneDidActivate(_ notification: Notification) {
-        guard let notifyingScene = notification.object as? UIScene,
-              let terminal = focusedTerminal,
-              notifyingScene === terminal.window?.windowScene else {
-            return
-        }
-
-        updateTerminalRouteActivation()
-        guard let focusedPaneId else { return }
-        keyboardCoordinator.activeTerminalSceneDidActivate(for: focusedPaneId)
-    }
-
-    private func handleTerminalWindowKeyChange(_ notification: Notification) {
-        guard let notifyingWindow = notification.object as? UIWindow,
-              notifyingWindow === focusedTerminal?.window else {
-            return
-        }
-        updateTerminalRouteActivation()
-        if notifyingWindow.isKeyWindow,
-           notifyingWindow.windowScene?.activationState == .foregroundActive,
-           let focusedPaneId {
-            keyboardCoordinator.activeTerminalSceneDidActivate(for: focusedPaneId)
-        }
-    }
-
-    private func updateTerminalRouteActivation() {
-        let presentationOwnership = keyboardPresentationOwnership
-        let effect = TerminalKeyboardRouteActivationPolicy.effect(
-            routeVisible: isRouteVisible,
-            terminalSelected: selectedView == .terminal,
-            sceneActivation: terminalSceneActivation,
-            windowOwnership: focusedTerminal?.window.map {
-                $0.isKeyWindow ? .key : .notKey
-            } ?? .unknown,
-            presentationOwnership: presentationOwnership,
-            contentObscured: isContentObscured,
-            appLockRequired: appLockManager.fullAppLockEnabled || appLockManager.isAppLocked,
-            inputMode: keyboardCoordinator.activeInputMode
-        )
-
-        screenAwakeCoordinator.update(
-            isRequested: TerminalScreenAwakeCoordinator.shouldRequest(
-                preferenceEnabled: keepScreenAwakeEnabled,
-                routeVisible: isRouteVisible,
-                terminalSelected: selectedView == .terminal,
-                sceneIsInBackground: screenAwakeSceneIsInBackground
-            ),
-            for: screenAwakeRequestID
-        )
-
-        if effect == .suspend {
-            if let focusedPaneId {
-                keyboardCoordinator.activeTerminalSceneWillDeactivate(for: focusedPaneId)
-            }
-            return
-        }
-
-        if effect == .deactivate {
-            if isContentObscured {
-                keyboardCoordinator.deactivateInputImmediately()
-                return
-            }
-            if presentationOwnership == .routeModal {
-                keyboardCoordinator.deactivateInputImmediately(reason: .routeModal)
-                return
-            }
-        }
-
-        let activePaneId = effect == .activate ? focusedPaneId : nil
-
-        keyboardCoordinator.setActivePane(activePaneId)
-        keyboardCoordinator.setViewActive(effect == .activate)
-        if let activePaneId {
-            keyboardCoordinator.setFindNavigatorActive(
-                isFocusedTerminalFindNavigatorVisible,
-                for: activePaneId
-            )
-            if keyboardCoordinator.inputDeactivationRecoveryIsPending(for: activePaneId),
-               let terminal = focusedTerminal {
-                terminal.resumeRendering()
-                keyboardCoordinator.activeTerminalContentDidBecomeVisible(for: activePaneId)
-            }
-        }
-    }
-
-    private func dismissIfContextEnded() {
-        guard !hasNavigationContext else { return }
-        isZenModeEnabled = false
-        leaveRoute()
-    }
-
-    private func leaveRoute() {
-        isZenModeEnabled = false
-        tabManager.reconnectCoordinator.invalidatePreparations(forServer: route.serverId)
-        keyboardCoordinator.relinquishRouteOwnershipForNavigation()
-        onBack()
-    }
-
-    private func reconcileZenMode() {
-        isZenModeEnabled = TerminalZenModePolicy.resolvedEnabled(
-            requested: isZenModeEnabled,
-            hasRouteContext: hasNavigationContext
-        )
-    }
-
-    private func presentRouteSheet(_ sheet: PresentedRouteSheet) {
-        // Publish ownership first: resigning input can synchronously deliver
-        // window/focus callbacks which also evaluate route activation.
-        presentedRouteSheet = sheet
-        keyboardCoordinator.deactivateInputImmediately(reason: .routeModal)
-    }
-
-    private func performKeyboardCommandForFocusedTerminal() {
-        guard selectedView == .terminal else { return }
-        clearPendingVoiceReturnForFocusedPane()
-        keyboardCoordinator.userRequestedKeyboardCommand()
-        focusedTerminal?.dismissFindNavigator()
-    }
-
-    private func clearPendingVoiceReturnForFocusedPane() {
-        guard let focusedPaneId else { return }
-        tabManager.presentationState.applyVoiceEvent(.pendingReturnDismissed, for: focusedPaneId)
-    }
-
-    private func openNewTab(for server: Server, browseRex: Bool = false) {
-        guard availableTabs.visibleTabs.contains(.terminal) else { return }
-        Task {
-            do {
-                let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
-                tabManager.sessionState.selectView(availableTabs.effectiveView(for: .terminal), for: server.id)
-                tabManager.sessionState.selectTab(tab.id, for: server.id)
-            } catch SessionListActions.OpenError.tabLimit {
-                showingTabLimitAlert = true
-            } catch {
-                // No-op: user cancelled biometric auth or open failed.
-            }
-        }
-    }
-
-    private func openNewFileTab(for server: Server) {
-        guard fileTabs.canOpenNewTab(
-            for: server.id,
-            hasProAccess: storeManager.allowsProFeatures
-        ) else {
-            showingFileTabLimitAlert = true
-            return
-        }
-
-        let sourceTab = selectedFileTab
-        let seedPath = sourceTab.flatMap { fileBrowser.lastVisitedPath(for: $0) }
-            ?? selectedTab.flatMap {
-                tabManager.sessionState.paneState(for: $0.focusedPaneId)?.workingDirectory
-            }
-        let newTab = sourceTab.flatMap {
-            fileTabs.duplicateTab(
-                $0,
-                seedPath: seedPath,
-                hasProAccess: storeManager.allowsProFeatures
-            )
-        } ?? fileTabs.openTab(
-            for: server,
-            seedPath: seedPath,
-            hasProAccess: storeManager.allowsProFeatures
-        )
-
-        guard let newTab else { return }
-        fileBrowser.prepareNewTab(newTab, duplicating: sourceTab)
-        tabManager.sessionState.selectView(availableTabs.effectiveView(for: .files), for: server.id)
-    }
-
-    private func disconnect(_ server: Server) {
-        isZenModeEnabled = false
-        fileBrowser.disconnect(serverId: server.id)
-        fileTabs.disconnect(serverId: server.id)
-        tabManager.disconnectServer(server.id)
-        dismissIfContextEnded()
-    }
-
-    @ViewBuilder
-    private func connectingStateView(serverName: String) -> some View {
-        BlockingStatusView(showsScrim: false) {
-            VStack(spacing: 12) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .scaleEffect(1.1)
-                Text(String(format: String(localized: "Connecting to %@..."), serverName))
-                    .font(.headline)
-                Text(String(localized: "Preparing server details..."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 #endif

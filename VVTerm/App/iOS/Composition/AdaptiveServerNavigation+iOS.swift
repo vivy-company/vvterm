@@ -20,9 +20,11 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
         if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone {
             split.preferredSplitBehavior = .overlay
             split.preferredDisplayMode = hasSelection ? .secondaryOnly : .oneOverSecondary
+            #if compiler(>=6.4)
             split.view.addInteraction(UIHingeInteraction { [weak coordinator] _, update in
                 coordinator?.updateSidebarWidth(for: update.hinge?.status)
             })
+            #endif
         }
         // The detail toolbar provides the toggle in both expanded and collapsed layouts.
         split.displayModeButtonVisibility = .never
@@ -67,6 +69,7 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
         let detail = UIHostingController(rootView: AnyView(EmptyView().navigationBarBackButtonHidden(true)))
         var hasSelection = false
 
+        #if compiler(>=6.4)
         @available(iOS 27.1, *)
         func updateSidebarWidth(for hinge: UIHinge.Status?) {
             guard let split else { return }
@@ -76,6 +79,7 @@ struct AdaptiveServerNavigation<Sidebar: View, Detail: View>: UIViewControllerRe
                 split.preferredPrimaryColumnWidthFraction = fraction
             }
         }
+        #endif
 
         func updateLayout(prefersSingleColumn: Bool) {
             guard #available(iOS 27.1, *), let split else { return }

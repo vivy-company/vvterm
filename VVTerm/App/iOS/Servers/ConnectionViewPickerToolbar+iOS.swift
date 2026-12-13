@@ -6,10 +6,10 @@ import SwiftUI
 struct ConnectionViewPickerToolbar: ToolbarContent {
     @Binding var selection: ConnectionViewTabID
     let tabs: [ConnectionViewTabID]
-    @Environment(\.toolbarVerticalEdge) private var verticalEdge
+    @Environment(\.hasVerticalToolbar) private var hasVerticalToolbar
 
     var body: some ToolbarContent {
-        if verticalEdge != nil {
+        if hasVerticalToolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ForEach(tabs) { tab in
                     Button {

@@ -2,154 +2,6 @@ import Combine
 import Foundation
 import os.log
 
-nonisolated enum ServerStatsCollectionFailure: Equatable, Sendable {
-    case securityApprovalCancelled
-    case securityApprovalExpired
-    case securityApprovalUnavailable
-    case external(detail: String)
-}
-
-nonisolated struct ServerStatsCollectionState: Equatable, Sendable {
-    nonisolated enum Phase: Equatable, Sendable {
-        case idle
-        case starting(attemptID: UUID)
-        case startingPaused(attemptID: UUID)
-        case collecting(attemptID: UUID)
-        case paused(attemptID: UUID)
-        case approvalRequired(ServerStatsApprovalRequest)
-        case failed(ServerStatsCollectionFailure)
-
-        var attemptID: UUID? {
-            switch self {
-            case .starting(let attemptID),
-                 .startingPaused(let attemptID),
-                 .collecting(let attemptID),
-                 .paused(let attemptID):
-                return attemptID
-            case .idle, .approvalRequired, .failed:
-                return nil
-            }
-        }
-    }
-
-    private(set) var phase: Phase = .idle
-
-    var isCollecting: Bool {
-        switch phase {
-        case .starting, .collecting:
-            return true
-        case .idle, .startingPaused, .paused, .approvalRequired, .failed:
-            return false
-        }
-    }
-
-    var isPolling: Bool {
-        if case .collecting = phase { return true }
-        return false
-    }
-
-    var approvalRequest: ServerStatsApprovalRequest? {
-        guard case .approvalRequired(let request) = phase else { return nil }
-        return request
-    }
-
-    mutating func start(attemptID: UUID) {
-        phase = .starting(attemptID: attemptID)
-    }
-
-    @discardableResult
-    mutating func markConnected(attemptID: UUID) -> Bool {
-        switch phase {
-        case .starting(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .collecting(attemptID: attemptID)
-            return true
-        case .startingPaused(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .paused(attemptID: attemptID)
-            return true
-        default:
-            return false
-        }
-    }
-
-    @discardableResult
-    mutating func pause(attemptID: UUID) -> Bool {
-        switch phase {
-        case .starting(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .startingPaused(attemptID: attemptID)
-            return true
-        case .collecting(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .paused(attemptID: attemptID)
-            return true
-        case .startingPaused(let currentAttemptID) where currentAttemptID == attemptID:
-            return true
-        case .paused(let currentAttemptID) where currentAttemptID == attemptID:
-            return true
-        default:
-            return false
-        }
-    }
-
-    @discardableResult
-    mutating func resume(attemptID: UUID) -> Bool {
-        switch phase {
-        case .startingPaused(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .starting(attemptID: attemptID)
-            return true
-        case .paused(let currentAttemptID) where currentAttemptID == attemptID:
-            phase = .collecting(attemptID: attemptID)
-            return true
-        case .starting(let currentAttemptID) where currentAttemptID == attemptID:
-            return true
-        case .collecting(let currentAttemptID) where currentAttemptID == attemptID:
-            return true
-        default:
-            return false
-        }
-    }
-
-    @discardableResult
-    mutating func finish(
-        attemptID: UUID,
-        failure: ServerStatsCollectionFailure? = nil
-    ) -> Bool {
-        guard phase.attemptID == attemptID else { return false }
-        if let failure {
-            phase = .failed(failure)
-        } else {
-            phase = .idle
-        }
-        return true
-    }
-
-    mutating func stop() {
-        phase = .idle
-    }
-
-    @discardableResult
-    mutating func requireApproval(
-        attemptID: UUID,
-        request: ServerStatsApprovalRequest
-    ) -> Bool {
-        guard phase.attemptID == attemptID else { return false }
-        phase = .approvalRequired(request)
-        return true
-    }
-
-    @discardableResult
-    mutating func resolveApproval(
-        _ request: ServerStatsApprovalRequest,
-        failure: ServerStatsCollectionFailure? = nil
-    ) -> Bool {
-        guard phase == .approvalRequired(request) else { return false }
-        if let failure {
-            phase = .failed(failure)
-        } else {
-            phase = .idle
-        }
-        return true
-    }
-}
-
 /// Coordinates one stats collection attempt without owning transport details.
 @MainActor
 final class ServerStatsCollector: ObservableObject {
@@ -163,19 +15,19 @@ final class ServerStatsCollector: ObservableObject {
     @Published var dockerMemoryHistory: [StatsPoint] = []
     @Published private(set) var collectionState = ServerStatsCollectionState()
 
-    private let logger = Logger(subsystem: "app.vivy.vvterm", category: "Stats")
+    let logger = Logger(subsystem: "app.vivy.vvterm", category: "Stats")
     private let dependencies: ServerStatsCollectorDependencies
 
-    private struct CollectionIdentity: Equatable {
+    struct CollectionIdentity: Equatable {
         let serverID: UUID
         let connectionID: ServerStatsConnectionIdentity
         let ownership: ServerStatsClientOwnership
     }
 
-    private final class AttemptIdentity: Sendable {}
+    final class AttemptIdentity: Sendable {}
 
     @MainActor
-    private final class CollectionAttempt {
+    final class CollectionAttempt {
         let id: UUID
         let attemptIdentity = AttemptIdentity()
         let serverID: UUID
@@ -212,7 +64,7 @@ final class ServerStatsCollector: ObservableObject {
     }
 
     @MainActor
-    private final class TrackedOperationResult<Output> {
+    final class TrackedOperationResult<Output> {
         var value: Result<Output, Error>?
 
         #if compiler(<6.4)
@@ -223,9 +75,9 @@ final class ServerStatsCollector: ObservableObject {
         #endif
     }
 
-    private var activeAttempt: CollectionAttempt?
-    private var pendingApprovalReference: (any ServerStatsApprovalReference)?
-    private var cleanupTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    var activeAttempt: CollectionAttempt?
+    var pendingApprovalReference: (any ServerStatsApprovalReference)?
+    var cleanupTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
     var isCollecting: Bool { collectionState.isCollecting }
     var isDockerCollectionEnabled: Bool { activeAttempt?.collectDocker ?? false }
@@ -471,67 +323,7 @@ final class ServerStatsCollector: ObservableObject {
         return activeAttempt
     }
 
-    private func performTrackedOperation<Output>(
-        for attempt: CollectionAttempt,
-        operation: @MainActor @escaping (any ServerStatsCollectionSession) async throws -> Output
-    ) async throws -> Output {
-        guard isCurrentCollectionAttempt(attempt.attemptIdentity) else {
-            throw ProcessControlError.notConnected
-        }
-
-        let result = TrackedOperationResult<Output>()
-        let operationID = ObjectIdentifier(result)
-        let task = Task { @MainActor in
-            do {
-                result.value = .success(try await operation(attempt.session))
-            } catch {
-                result.value = .failure(error)
-            }
-        }
-        attempt.operationTasks[operationID] = task
-        defer { attempt.operationTasks.removeValue(forKey: operationID) }
-
-        await task.value
-        guard isCurrentCollectionAttempt(attempt.attemptIdentity) else {
-            throw ProcessControlError.notConnected
-        }
-        guard let value = result.value else {
-            throw CancellationError()
-        }
-        return try value.get()
-    }
-
-    private func supersedeActiveAttempt() {
-        guard let attempt = activeAttempt else { return }
-        activeAttempt = nil
-        cancel(attempt)
-    }
-
-    private func cancel(_ attempt: CollectionAttempt) {
-        attempt.cancelAllTasks()
-        guard attempt.identity.ownership == .owned else { return }
-
-        let cleanupID = ObjectIdentifier(attempt.attemptIdentity)
-        let session = attempt.session
-        let task = Task { @MainActor [weak self, session] in
-            await session.disconnect()
-            self?.cleanupTasks.removeValue(forKey: cleanupID)
-        }
-        cleanupTasks[cleanupID] = task
-    }
-
-    private func currentCollectionAttempt(
-        _ attemptIdentity: AttemptIdentity
-    ) -> CollectionAttempt? {
-        guard activeAttempt?.attemptIdentity === attemptIdentity else { return nil }
-        return activeAttempt
-    }
-
-    private func isCurrentCollectionAttempt(_ attemptIdentity: AttemptIdentity) -> Bool {
-        activeAttempt?.attemptIdentity === attemptIdentity
-    }
-
-    private func markCollectionConnected(
+    func markCollectionConnected(
         attemptID: UUID,
         attemptIdentity: AttemptIdentity
     ) -> Bool {
@@ -539,7 +331,7 @@ final class ServerStatsCollector: ObservableObject {
         return collectionState.markConnected(attemptID: attemptID)
     }
 
-    private func finishCollection(
+    func finishCollection(
         attemptID: UUID,
         attemptIdentity: AttemptIdentity,
         failure: ServerStatsCollectionFailure? = nil
@@ -550,7 +342,7 @@ final class ServerStatsCollector: ObservableObject {
         cancel(attempt)
     }
 
-    private func requireApproval(
+    func requireApproval(
         attemptID: UUID,
         attemptIdentity: AttemptIdentity? = nil,
         reference: any ServerStatsApprovalReference
@@ -570,123 +362,4 @@ final class ServerStatsCollector: ObservableObject {
         }
         pendingApprovalReference = reference
     }
-
-    // MARK: - Stats Collection
-
-    private func collectStats(attemptIdentity: AttemptIdentity) async {
-        guard let attempt = currentCollectionAttempt(attemptIdentity) else { return }
-
-        do {
-            if let preparation = await attempt.session.prepareIfNeeded() {
-                guard currentCollectionAttempt(attemptIdentity) != nil else { return }
-                logger.info("Detected remote platform: \(preparation.platformName)")
-                applyProfile(preparation.profile)
-            }
-
-            let collectedStats = try await attempt.session.collectStats(
-                collectDocker: attempt.collectDocker
-            )
-            guard currentCollectionAttempt(attemptIdentity) != nil else { return }
-            applyCollectedSnapshot(collectedStats)
-        } catch is CancellationError {
-            return
-        } catch {
-            guard currentCollectionAttempt(attemptIdentity) != nil else { return }
-            logger.error("Failed to collect stats: \(error.localizedDescription)")
-            finishCollection(
-                attemptID: attempt.id,
-                attemptIdentity: attemptIdentity,
-                failure: .external(detail: error.localizedDescription)
-            )
-        }
-    }
-
-    private func resetCollectionState() {
-        cpuHistory = []
-        memoryHistory = []
-        networkRxHistory = []
-        networkTxHistory = []
-        gpuUtilizationHistoryByDeviceID = [:]
-        dockerCPUHistory = []
-        dockerMemoryHistory = []
-    }
-
-    private func applyProfile(_ profile: HardwareProfile?) {
-        let hardwareProfile = profile ?? .empty
-        stats.hardware = hardwareProfile
-        stats.hostname = hardwareProfile.hostname
-        stats.osInfo = hardwareProfile.osInfo
-        let profileCPUCount = hardwareProfile.cpuThreads > 0
-            ? hardwareProfile.cpuThreads
-            : hardwareProfile.cpuCores
-        if profileCPUCount > 0 {
-            stats.cpuCores = profileCPUCount
-        }
-        if stats.memoryTotal == 0 {
-            stats.memoryTotal = hardwareProfile.memoryTotal
-        }
-    }
-
-    private func applyCollectedSnapshot(_ collectedStats: ServerStats) {
-        var newStats = collectedStats
-        let existingStats = stats
-        let collectedCPUCoreCount = newStats.cpuCores
-        newStats.hostname = existingStats.hostname
-        newStats.osInfo = existingStats.osInfo
-        newStats.cpuCores = Self.resolvedCPUCoreCount(
-            existing: existingStats.cpuCores,
-            collected: collectedCPUCoreCount
-        )
-        newStats.hardware = existingStats.hardware
-        if newStats.gpuSamples.isEmpty, !existingStats.gpuSamples.isEmpty {
-            newStats.gpuSamples = existingStats.gpuSamples
-        }
-        applyCollectedStats(newStats)
-    }
-
-    private func applyCollectedStats(_ newStats: ServerStats) {
-        stats = newStats
-
-        cpuHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.cpuUsage))
-        memoryHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.memoryPercent))
-        networkRxHistory.append(StatsPoint(timestamp: newStats.timestamp, value: Double(newStats.networkRxSpeed)))
-        networkTxHistory.append(StatsPoint(timestamp: newStats.timestamp, value: Double(newStats.networkTxSpeed)))
-        dockerCPUHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.docker.aggregateCPUPercent))
-        dockerMemoryHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.docker.memoryPercent))
-        appendGPUHistory(from: newStats)
-
-        if cpuHistory.count > 60 { cpuHistory.removeFirst() }
-        if memoryHistory.count > 60 { memoryHistory.removeFirst() }
-        if networkRxHistory.count > 60 { networkRxHistory.removeFirst() }
-        if networkTxHistory.count > 60 { networkTxHistory.removeFirst() }
-        if dockerCPUHistory.count > 60 { dockerCPUHistory.removeFirst() }
-        if dockerMemoryHistory.count > 60 { dockerMemoryHistory.removeFirst() }
-    }
-
-    private func appendGPUHistory(from newStats: ServerStats) {
-        for sample in newStats.gpuSamples {
-            guard let utilization = sample.utilizationPercent else { continue }
-            var history = gpuUtilizationHistoryByDeviceID[sample.deviceID] ?? []
-            history.append(StatsPoint(timestamp: newStats.timestamp, value: utilization))
-            if history.count > 60 {
-                history.removeFirst(history.count - 60)
-            }
-            gpuUtilizationHistoryByDeviceID[sample.deviceID] = history
-        }
-    }
-
-    nonisolated static func resolvedCPUCoreCount(existing: Int, collected: Int) -> Int {
-        if existing > 0, collected > 0 {
-            return max(existing, collected)
-        }
-        if existing > 0 {
-            return existing
-        }
-        return max(collected, 0)
-    }
-}
-
-nonisolated enum ProcessControlError: Error, Equatable, Sendable {
-    case notConnected
-    case protectedProcess
 }

@@ -31,7 +31,7 @@ jobs:
             base=$(git hash-object -t tree /dev/null)
           fi
           git diff --check "$base" HEAD
-          ./scripts/lint.sh --tree HEAD "$base"
+          ./scripts/lint.sh --all
       - name: Scan for secrets
         run: |
           brew install gitleaks
@@ -56,10 +56,15 @@ jobs:
           xcodebuild -project VVTerm.xcodeproj -scheme VVTermUnitTests \
             -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
+            'PRODUCT_BUNDLE_IDENTIFIER=app.vivy.vvterm.tests.$(TARGET_NAME:rfc1034identifier)' \
             -only-testing:VVTermTests/TerminalTabManagerDependencyIsolationTests \
             -only-testing:VVTermTests/MacSessionListStatsTabTests \
             -only-testing:VVTermTests/ServerFreeTierPolicyTests \
             -only-testing:VVTermTests/ServerCloudKitClientTests \
+            -only-testing:VVTermTests/ServerManagerMutationTransactionTests \
+            -only-testing:VVTermTests/PreferencesStoreTests \
+            -only-testing:VVTermTests/TerminalThemePersistenceTests \
+            -only-testing:VVTermTests/TerminalAccessoryPreferencesManagerTests \
             -only-testing:VVTermTests/SSHExecOutputBudgetTests \
             -only-testing:VVTermTests/KeychainManagerSyncTests \
             -only-testing:VVTermTests/RemoteFileSortTests \
@@ -74,6 +79,7 @@ jobs:
             -only-testing:VVTermTests/RemotePsmuxCommandBuilderTests \
             -only-testing:VVTermTests/RemoteTmuxUnixCommandBuilderTests \
             -only-testing:VVTermTests/RemoteTmuxAvailabilityTests \
+            -only-testing:VVTermTests/ZmxRemoteSessionBackendTests \
             -only-testing:VVTermTests/TerminalTabManagerLifecycleTests \
             test
       - name: Build and test iOS
@@ -81,6 +87,7 @@ jobs:
           device=$(xcrun simctl list devices available -j | jq -er '
             [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
               | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl bootstatus "$device" -b
           xcodebuild -project VVTerm.xcodeproj -scheme VVTerm \
             -destination "platform=iOS Simulator,id=$device" -onlyUsePackageVersionsFromResolvedFile \
             -parallel-testing-enabled NO \
