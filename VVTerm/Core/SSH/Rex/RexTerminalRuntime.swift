@@ -170,9 +170,12 @@ actor RexTerminalRuntime {
     }
 
     func terminateManagedBlock() async throws {
-        guard attachment.ownership == .managed else { return }
-        // Other clients may have added their own windows to this session.
+        guard attachment.ownership != .external else { return }
         try await client.closeBlock(block)
+        // Rex keeps empty sessions. Count detached blocks as well as visible windows.
+        guard attachment.ownership == .managed,
+              try await client.blocks(in: block.sessionID).isEmpty else { return }
+        try await client.destroy(block.sessionID)
     }
 
     func close() async {

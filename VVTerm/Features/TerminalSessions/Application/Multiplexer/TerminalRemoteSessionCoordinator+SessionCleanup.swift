@@ -8,7 +8,7 @@ extension TerminalRemoteSessionCoordinator {
     ) -> RemoteSessionIdentifier? {
         guard status == .foreground || status == .background,
               let state = resolver.attachment(for: paneID),
-              state.attachment.ownership == .managed else {
+              state.attachment.ownership != .external else {
             return nil
         }
         return state.attachment.identifier
@@ -17,7 +17,7 @@ extension TerminalRemoteSessionCoordinator {
     func killIfNeeded(for paneID: UUID) {
         guard let registration = transportLifetime.registry.shellRegistration(for: paneID),
               let state = resolver.attachment(for: paneID),
-              state.attachment.ownership == .managed else {
+              state.attachment.ownership != .external else {
             return
         }
         let identifier = state.attachment.identifier

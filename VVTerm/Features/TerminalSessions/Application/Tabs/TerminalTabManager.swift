@@ -1086,7 +1086,7 @@ final class TerminalTabManager {
         guard let paneState = sessionState.paneState(for: paneId) else { return }
 
         switch reason {
-        case .remoteSessionTerminated(.managed):
+        case .remoteSessionTerminated(.managed), .remoteSessionTerminated(.managedBlock):
             guard let tab = sessionState.tab(
                 id: paneState.tabId,
                 for: paneState.serverId

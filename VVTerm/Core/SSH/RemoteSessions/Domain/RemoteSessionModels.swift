@@ -276,6 +276,8 @@ nonisolated struct RemoteSessionIdentifier: Codable, Hashable, Sendable {
 
 nonisolated enum RemoteSessionOwnership: String, Codable, Hashable, Sendable {
     case managed
+    /// VVTerm created a terminal in an existing Rex session.
+    case managedBlock
     case external
 }
 

@@ -52,7 +52,7 @@ nonisolated enum RexRemoteSessionBackend {
     static func newWindow(in session: String, using client: RexClient, retryKey: UUID) async throws -> RexTerminalRuntime {
         try await client.attach(session)
         let block = try await client.newWindow(in: session, focus: false, retryKey: retryKey.uuidString).terminal
-        return try RexTerminalRuntime(client: client, block: block, ownership: .managed)
+        return try RexTerminalRuntime(client: client, block: block, ownership: .managedBlock)
     }
 
     static func create(using client: RexClient, directory: String?, retryKey: UUID) async throws -> RexTerminalRuntime {

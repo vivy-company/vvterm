@@ -163,6 +163,8 @@ final class RemoteSessionAttachResolver: ObservableObject {
         if let state = attachments[entityID],
            state.attachment.identifier.backendIdentifier == runtime.backendIdentifier {
             switch state.attachment.ownership {
+            case .managedBlock:
+                return .attachExisting(state.attachment)
             case .managed:
                 return .createManaged
             case .external:

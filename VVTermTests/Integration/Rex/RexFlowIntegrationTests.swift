@@ -8,6 +8,85 @@ import Testing
 /// Run with scripts/tests/rex_integration.sh and an isolated Rex server.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"] != nil))
 struct RexFlowIntegrationTests {
+    @Test @MainActor func closingTabRemovesItsEmptyRexSession() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let observer = try await RexEndpoint.connect(RexEndpoint.direct(host: path, port: 443))
+        let server = Server(workspaceId: UUID(), name: "Rex", host: path, port: 443, username: "",
+                            connectionMode: .rex, remoteSessionStartupBehaviorOverride: .createManaged)
+        let manager = TerminalTestComposition.makeManager(remoteSessions: RemoteSessionClient(
+            registry: .init(backends: [], nativeBackends: [RexRemoteSessionBackend.metadata])
+        ))
+        let tab = try await manager.openTab(for: server)
+        let route = SSHClient.testing()
+        let transport = manager.transportCoordinator
+        let token = try #require(transport.beginShellStart(for: tab.rootPaneId, client: route))
+        let plan = try await manager.remoteSessionCoordinator.rexStartupPlan(
+            paneID: tab.rootPaneId, server: server, client: route, requestID: token.id, isCurrent: { true }
+        )
+        let runtime = try #require(plan.rex)
+        let block = try RexTerminalRuntime.block(for: runtime.attachment.identifier)
+        let shell = try await runtime.start(columns: 80, rows: 24, pixelSize: nil)
+        let registered = await transport.registerSSHClient(
+            route, shellId: shell.id, startToken: token, for: tab.rootPaneId,
+            serverId: server.id, transportState: .rex
+        )
+        try #require(registered)
+        transport.finishShellStart(for: tab.rootPaneId, client: route, startToken: token)
+        #expect(try await observer.sessions().contains { $0.id == block.sessionID })
+        manager.closeTab(tab)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while try await observer.sessions().contains(where: { $0.id == block.sessionID }),
+              ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(try await !observer.sessions().contains { $0.id == block.sessionID })
+        await observer.close()
+    }
+
+    @Test func closingLastWindowPreservesDetachedBlocks() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let endpoint = try RexEndpoint.direct(host: path, port: 443)
+        let client = try await RexEndpoint.connect(endpoint)
+        let runtime = try await RexRemoteSessionBackend.create(using: client, directory: nil, retryKey: UUID())
+        let block = try RexTerminalRuntime.block(for: runtime.attachment.identifier)
+        _ = try await runtime.start(columns: 80, rows: 24, pixelSize: nil)
+        let other = try await RexEndpoint.connect(endpoint)
+        try await other.attach(block.sessionID)
+        let extra = try await other.newWindow(in: block.sessionID).terminal
+        try await other.call(.sessionDetachBlock, [
+            "session_id": .string(block.sessionID), "block_id": .string(extra.blockID)
+        ])
+        try await runtime.terminateManagedBlock()
+        await runtime.close()
+        #expect(try await other.blocks(in: block.sessionID).map(\.id) == [extra.blockID])
+        try await other.destroy(block.sessionID)
+        await other.close()
+    }
+
+    @Test func restoredWindowLeavesAnExistingSessionIntact() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let endpoint = try RexEndpoint.direct(host: path, port: 443)
+        let other = try await RexEndpoint.connect(endpoint)
+        let block = try await other.create(label: "VVTerm").terminal
+        try await other.attach(block.sessionID)
+        try await other.closeBlock(block)
+        let window = try await RexRemoteSessionBackend.newWindow(
+            in: block.sessionID, using: RexEndpoint.connect(endpoint), retryKey: UUID()
+        )
+        let saved = try JSONEncoder().encode(window.attachment)
+        await window.close()
+        let restored = try await RexRemoteSessionBackend.restore(
+            using: RexEndpoint.connect(endpoint),
+            attachment: JSONDecoder().decode(RemoteSessionAttachment.self, from: saved)
+        )
+        _ = try await restored.start(columns: 80, rows: 24, pixelSize: nil)
+        try await restored.terminateManagedBlock()
+        await restored.close()
+        #expect(try await other.blocks(in: block.sessionID).isEmpty)
+        try await other.destroy(block.sessionID)
+        await other.close()
+    }
+
     @Test func createWriteResizeDetachAndRestore() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
         let endpoint = try RexEndpoint.direct(host: path, port: 443)
@@ -33,6 +112,7 @@ struct RexFlowIntegrationTests {
         let reopened = try await restored.start(columns: 97, rows: 32, pixelSize: nil)
         try await readMarker(reopened.stream)
         try await restored.terminateManagedBlock()
+        #expect(try await !next.sessions().contains { $0.id == block.sessionID })
         await restored.close()
     }
 
@@ -198,6 +278,8 @@ extension RexFlowIntegrationTests {
             try await runtime.resize(columns: 96, rows: 28, pixelSize: nil)
             #expect(await runtime.probe())
             try await runtime.terminateManagedBlock()
+            let block = try RexTerminalRuntime.block(for: runtime.attachment.identifier)
+            #expect(try await !control.sessions().contains { $0.id == block.sessionID })
             await runtime.close()
             await session.disconnect()
         } catch {

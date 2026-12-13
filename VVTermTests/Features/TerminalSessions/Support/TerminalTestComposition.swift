@@ -5,12 +5,15 @@ import Foundation
 
 @MainActor
 enum TerminalTestComposition {
-    static func makeManager() -> TerminalTabManager {
+    static func makeManager(
+        remoteSessions: any TerminalRemoteSessionServicing = UnavailableTerminalRemoteSessionService()
+    ) -> TerminalTabManager {
         TerminalTabManager(
             snapshotStore: SnapshotStore(),
             networkReadinessPublisher: Empty<TerminalNetworkReadiness, Never>()
                 .eraseToAnyPublisher(),
             liveActivityRefresh: { _ in },
+            remoteSessions: remoteSessions,
             terminalSurfaceStore: GhosttyTerminalSurfaceStore(),
             eternalTerminalResumeStore: ResumeStore(),
             moshRecovery: UnavailableTerminalMoshRecoveryService()
