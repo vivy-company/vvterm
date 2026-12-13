@@ -80,15 +80,15 @@ struct RemoteFileBrowserScreenTests {
             if let sheet = window.attachedSheet {
                 window.endSheet(sheet, returnCode: .cancel)
             }
-            for openPanel in NSApp.windows.compactMap({ $0 as? NSOpenPanel }) {
-                openPanel.cancel(nil)
-            }
             window.orderOut(nil)
         }
 
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(100))
 
+        let other = NSWindow(contentRect: window.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        other.makeKeyAndOrderFront(nil)
+        defer { other.orderOut(nil) }
         browser.requestUploadPicker(for: tab, destinationPath: "/")
 
         var panelPresented = false
@@ -98,16 +98,17 @@ struct RemoteFileBrowserScreenTests {
                 window.endSheet(sheet, returnCode: .cancel)
                 break
             }
-            if let openPanel = NSApp.windows.compactMap({ $0 as? NSOpenPanel }).first(where: { $0.isVisible }) {
-                panelPresented = true
-                openPanel.cancel(nil)
-                break
-            }
             try await Task.sleep(for: .milliseconds(50))
         }
 
         #expect(browser.pendingToolbarCommand == nil)
         #expect(panelPresented)
+        let original = browser.operationCoordinator(for: tab, server: server)
+        browser.disconnect(serverId: server.id)
+        #expect(!browser.owns(original, for: tab.id))
+        let replacement = browser.operationCoordinator(for: tab, server: server)
+        #expect(browser.owns(replacement, for: tab.id))
+        #expect(!browser.owns(original, for: tab.id))
     }
     #endif
 }

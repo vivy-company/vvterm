@@ -358,17 +358,24 @@ final class RemoteFileBrowserStore: ObservableObject {
     }
 
     func disconnect(serverId: UUID) {
-        let affectedTabIDs = Set(
+        var affectedTabIDs = Set(
             states.compactMap { tabId, state in
                 state.serverId == serverId ? tabId : nil
             }
         )
 
+        for (id, coordinator) in operationCoordinatorsByTabID where coordinator.serverID == serverId {
+            affectedTabIDs.insert(id)
+        }
         for tabId in affectedTabIDs {
             removeRuntimeState(for: tabId)
         }
 
         remoteFileServiceAdapter?.disconnect(serverId: serverId)
+    }
+
+    func owns(_ coordinator: RemoteFileOperationCoordinator, for tabID: UUID) -> Bool {
+        operationCoordinatorsByTabID[tabID] === coordinator
     }
 
     func operationCoordinator(

@@ -68,6 +68,7 @@ final class RemoteFileOperationCoordinator: ObservableObject {
     @Published private(set) var operations: [Operation] = []
     @Published private var pendingApproval: PendingApproval?
 
+    var serverID: UUID { server.id }
     private let server: Server
     private let securityApprovalActions: RemoteFileSecurityApprovalActions
     private var tasksByID: [UUID: Task<Void, Never>] = [:]

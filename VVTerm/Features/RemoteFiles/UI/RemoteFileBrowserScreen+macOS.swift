@@ -5,6 +5,27 @@ import UniformTypeIdentifiers
 import AppKit
 import Combine
 
+private struct FilePanelAnchor: NSViewRepresentable {
+    let state: RemoteFileBrowserPlatformState
+
+    final class View: NSView {
+        weak var panel: NSSavePanel?
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow !== window { panel?.cancel(nil) }
+            super.viewWillMove(toWindow: newWindow)
+        }
+    }
+
+    func makeNSView(context: Context) -> View {
+        let view = View()
+        state.panelAnchor = view
+        return view
+    }
+
+    func updateNSView(_ view: View, context: Context) {}
+}
+
 @MainActor
 final class RemoteFileBrowserPlatformState: ObservableObject {
     enum InlineEditor: Equatable {
@@ -37,6 +58,7 @@ final class RemoteFileBrowserPlatformState: ObservableObject {
             return entryPath
         }
     }
+    fileprivate weak var panelAnchor: FilePanelAnchor.View?
     @Published var inlineEditor: InlineEditor?
     @Published var selectedPaths: Set<String> = []
 }
@@ -53,6 +75,7 @@ extension RemoteFileBrowserScreen {
 
     func platformPresentation<Content: View>(_ content: Content) -> some View {
         content
+            .background(FilePanelAnchor(state: platformState).frame(width: 0, height: 0))
             .overlay(alignment: .topTrailing) {
                 if case .share(let item) = presentation {
                     RemoteFileSharePicker(item: item) {
@@ -595,12 +618,7 @@ extension RemoteFileBrowserScreen {
     }
 
     func presentUploadPanel(for remotePath: String) {
-        let operationCoordinator = operationCoordinator
-        let browser = browser
-        let fileTab = fileTab
-        let server = server
-
-        DispatchQueue.main.async {
+        presentPanel { () -> NSOpenPanel in
             let panel = NSOpenPanel()
             panel.title = String(localized: "Upload to Remote Folder")
             panel.message = String(localized: "Choose files or folders to upload.")
@@ -609,71 +627,51 @@ extension RemoteFileBrowserScreen {
             panel.canChooseDirectories = true
             panel.allowsMultipleSelection = true
             panel.resolvesAliases = true
-
-            let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
-                guard response == .OK else { return }
-                let urls = panel.urls
-                guard !urls.isEmpty else { return }
-
-                Task { @MainActor in
-                    operationCoordinator.upload(
-                        urls: urls,
-                        to: remotePath,
-                        initialMessage: String(localized: "Preparing files for upload."),
-                        browser: browser,
-                        tab: fileTab,
-                        server: server
-                    )
-                }
-            }
-
-            if let hostWindow = Self.activePanelHostWindow() {
-                panel.beginSheetModal(for: hostWindow, completionHandler: handleResponse)
-            } else {
-                panel.begin(completionHandler: handleResponse)
-            }
+            return panel
+        } accept: { [browser, fileTab, server] panel, coordinator in
+            guard !panel.urls.isEmpty else { return }
+            coordinator.upload(
+                urls: panel.urls,
+                to: remotePath,
+                initialMessage: String(localized: "Preparing files for upload."),
+                browser: browser, tab: fileTab, server: server
+            )
         }
     }
 
     func presentDownloadPanel(for entry: RemoteFileEntry) {
-        let operationCoordinator = operationCoordinator
-        let browser = browser
-        let server = server
-
-        DispatchQueue.main.async {
+        presentPanel {
             let panel = NSSavePanel()
             panel.title = String(localized: "Download Remote File")
             panel.message = String(localized: "Choose where to save the downloaded file.")
             panel.nameFieldStringValue = entry.name.isEmpty ? "download" : entry.name
             panel.canCreateDirectories = true
             panel.isExtensionHidden = false
-
-            let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
-                guard response == .OK, let destinationURL = panel.url else { return }
-                Task { @MainActor in
-                    operationCoordinator.download(
-                        entry,
-                        to: destinationURL,
-                        browser: browser,
-                        server: server
-                    )
-                }
-            }
-
-            if let hostWindow = Self.activePanelHostWindow() {
-                panel.beginSheetModal(for: hostWindow, completionHandler: handleResponse)
-            } else {
-                panel.begin(completionHandler: handleResponse)
-            }
+            return panel
+        } accept: { [browser, server] panel, coordinator in
+            guard let destination = panel.url else { return }
+            coordinator.download(entry, to: destination, browser: browser, server: server)
         }
     }
 
-    private static func activePanelHostWindow() -> NSWindow? {
-        let candidate = NSApp.keyWindow ?? NSApp.mainWindow
-        guard let candidate, candidate.isVisible, candidate.attachedSheet == nil else {
-            return nil
+    private func presentPanel<Panel: NSSavePanel>(
+        make: @escaping @MainActor () -> Panel,
+        accept: @escaping @MainActor (Panel, RemoteFileOperationCoordinator) -> Void
+    ) {
+        // SwiftUI may still be updating the view when it consumes the toolbar command.
+        DispatchQueue.main.async { [weak platformState, weak operationCoordinator, browser, id = fileTab.id] in
+            guard let anchor = platformState?.panelAnchor, let window = anchor.window, anchor.panel == nil,
+                  let operationCoordinator, browser.owns(operationCoordinator, for: id) else { return }
+            let panel = make()
+            anchor.panel = panel
+            panel.beginSheetModal(for: window) { [weak anchor, weak operationCoordinator, weak window] response in
+                guard let anchor, anchor.panel === panel else { return }
+                anchor.panel = nil
+                guard response == .OK, let window, anchor.window === window,
+                      let operationCoordinator, browser.owns(operationCoordinator, for: id) else { return }
+                accept(panel, operationCoordinator)
+            }
         }
-        return candidate
     }
 
     func presentDeleteConfirmation(for entries: [RemoteFileEntry]) {
