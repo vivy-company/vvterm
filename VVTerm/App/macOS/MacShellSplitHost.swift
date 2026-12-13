@@ -261,19 +261,27 @@ final class ShellSplitViewController: NSSplitViewController {
     var onSidebarCollapsedDidChange: ((Bool) -> Void)?
     private var didApplyInitialWidth = false
     private var isUpdatingCollapseProgrammatically = false
+    private var programmaticCollapseGeneration: UInt64 = 0
 
     func applySidebarCollapsed(_ collapsed: Bool, completion: (@MainActor () -> Void)? = nil) {
         guard let item = splitViewItems.first, item.isCollapsed != collapsed else {
             completion?()
             return
         }
+        programmaticCollapseGeneration &+= 1
+        let generation = programmaticCollapseGeneration
         isUpdatingCollapseProgrammatically = true
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.2
+            context.duration = 0.22
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            context.allowsImplicitAnimation = true
             item.animator().isCollapsed = collapsed
         }, completionHandler: { [weak self] in
             Task { @MainActor [weak self] in
-                self?.isUpdatingCollapseProgrammatically = false
+                guard let self else { return }
+                if self.programmaticCollapseGeneration == generation {
+                    self.isUpdatingCollapseProgrammatically = false
+                }
                 completion?()
             }
         })
@@ -304,13 +312,15 @@ final class ShellSplitViewController: NSSplitViewController {
         if let window = view.window {
             MainWindowChromeBridge.configure(window)
         }
-        guard !didApplyInitialWidth else { return }
-        didApplyInitialWidth = true
-        // Only set the initial position when autosave did not already restore one.
-        guard splitView.subviews.count >= 2 else { return }
-        let current = splitView.subviews[0].frame.width
-        if current < 1 || current.isNaN {
-            splitView.setPosition(initialSidebarWidth, ofDividerAt: 0)
+        if !didApplyInitialWidth {
+            didApplyInitialWidth = true
+            // Only set the initial position when autosave did not already restore one.
+            if splitView.arrangedSubviews.count >= 2 {
+                let current = splitView.arrangedSubviews[0].frame.width
+                if current < 1 || current.isNaN {
+                    splitView.setPosition(initialSidebarWidth, ofDividerAt: 0)
+                }
+            }
         }
     }
 }

@@ -39,12 +39,7 @@ struct MacConnectionHeaderBar: View {
 
                 trailingControls
             }
-            .padding(
-                .leading,
-                windowChrome.isSidebarCollapsed
-                    ? windowChrome.metrics.collapsedDetailLeadingInset
-                    : 12
-            )
+            .macDetailHeaderLeadingPadding(windowChrome: windowChrome, base: 12)
             .padding(.trailing, 10)
             .frame(height: windowChrome.metrics.headerHeight)
 

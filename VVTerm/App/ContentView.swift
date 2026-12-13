@@ -203,9 +203,7 @@ struct ContentView: View {
     }
 
     private func toggleSidebar() {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            windowChrome.toggleSidebar()
-        }
+        windowChrome.toggleSidebar()
     }
 
     /// Keeps workspace selection in sync with the shell.
@@ -338,12 +336,7 @@ private struct MacEmptyDetailShell<Content: View>: View {
                         .allowsHitTesting(false)
                 }
             }
-            .padding(
-                .leading,
-                windowChrome.isSidebarCollapsed
-                    ? windowChrome.metrics.collapsedDetailLeadingInset
-                    : 12
-            )
+            .macDetailHeaderLeadingPadding(windowChrome: windowChrome, base: 12)
             .padding(.trailing, 10)
             .frame(maxWidth: .infinity)
             .frame(height: windowChrome.metrics.headerHeight)
@@ -397,19 +390,35 @@ struct MainWindowChromeBridge: NSViewRepresentable {
             toolbar.allowsUserCustomization = false
             window.toolbar = toolbar
         }
-        window.toolbarStyle = .unifiedCompact
+        if window.toolbarStyle != .unifiedCompact {
+            window.toolbarStyle = .unifiedCompact
+        }
         if !window.title.isEmpty {
             window.title = ""
         }
-        window.subtitle = ""
-        window.backgroundColor = .windowBackgroundColor
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.titlebarSeparatorStyle = .none
+        if !window.subtitle.isEmpty {
+            window.subtitle = ""
+        }
+        if window.backgroundColor != .windowBackgroundColor {
+            window.backgroundColor = .windowBackgroundColor
+        }
+        if window.titleVisibility != .hidden {
+            window.titleVisibility = .hidden
+        }
+        if !window.titlebarAppearsTransparent {
+            window.titlebarAppearsTransparent = true
+        }
+        if window.titlebarSeparatorStyle != .none {
+            window.titlebarSeparatorStyle = .none
+        }
         // Keep the content area interactive. Enabling background dragging here
         // causes terminal clicks and drag-to-select gestures to start moving the window.
-        window.isMovableByWindowBackground = false
-        window.styleMask.insert(.fullSizeContentView)
+        if window.isMovableByWindowBackground {
+            window.isMovableByWindowBackground = false
+        }
+        if !window.styleMask.contains(.fullSizeContentView) {
+            window.styleMask.insert(.fullSizeContentView)
+        }
     }
 
     final class WindowObserverView: NSView {

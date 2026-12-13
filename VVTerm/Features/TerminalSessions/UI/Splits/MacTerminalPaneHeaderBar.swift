@@ -81,10 +81,6 @@ struct MacTerminalPaneHeaderBar: View {
 
     @EnvironmentObject private var windowChrome: MacWindowChromeState
 
-    private var needsTrafficLightAndToggleClearance: Bool {
-        position.isTopLeft && windowChrome.isSidebarCollapsed
-    }
-
     private var isInactiveSplit: Bool {
         position.hasSplits && !isFocused
     }
@@ -125,11 +121,10 @@ struct MacTerminalPaneHeaderBar: View {
                 actionButtons
             }
         }
-        .padding(
-            .leading,
-            needsTrafficLightAndToggleClearance
-                ? windowChrome.metrics.collapsedDetailLeadingInset
-                : 10
+        .macDetailHeaderLeadingPadding(
+            windowChrome: windowChrome,
+            base: 10,
+            applies: position.isTopLeft
         )
         .padding(.trailing, 8)
         .frame(height: windowChrome.metrics.headerHeight)

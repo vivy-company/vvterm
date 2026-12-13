@@ -19,6 +19,14 @@ nonisolated struct MacWindowChromeMetrics: Equatable, Sendable {
         leadingTrafficLightInset + Self.sidebarToggleSize + Self.sidebarToggleTrailingSpacing
     }
 
+    /// Leading padding for a top-left detail header so its title glides smoothly
+    /// alongside the sidebar divider and parks cleanly beside the pinned sidebar
+    /// toggle as the sidebar slides behind the traffic lights.
+    func detailLeadingPadding(base: CGFloat, detailOriginX: CGFloat) -> CGFloat {
+        let effectiveOrigin = detailOriginX.isFinite ? max(0, detailOriginX) : 0
+        return max(base, collapsedDetailLeadingInset - effectiveOrigin)
+    }
+
     static let `default` = MacWindowChromeMetrics(
         headerHeight: defaultHeaderHeight,
         leadingTrafficLightInset: defaultTrafficLightInset,
@@ -221,6 +229,162 @@ private struct OptionalAccessibilityIdentifier: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct MacDetailHeaderLeadingPaddingModifier: ViewModifier {
+    let metrics: MacWindowChromeMetrics
+    let base: CGFloat
+    let applies: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if applies {
+            MacDetailHeaderInsetHost(
+                metrics: metrics,
+                baseLeading: base,
+                content: content
+            )
+        } else {
+            content.padding(.leading, base)
+        }
+    }
+}
+
+private struct MacDetailHeaderInsetRoot<Content: View>: View {
+    let content: Content
+    let locale: Locale
+    let colorScheme: ColorScheme
+
+    var body: some View {
+        content
+            .environment(\.locale, locale)
+            .environment(\.colorScheme, colorScheme)
+    }
+}
+
+/// Positions top-left detail header content inside AppKit's layout pass using the
+/// view's live window-space origin, avoiding the 1-frame lag of routing AppKit split
+/// animation geometry back through SwiftUI `@Published` state.
+private struct MacDetailHeaderInsetHost<Content: View>: NSViewRepresentable {
+    let metrics: MacWindowChromeMetrics
+    let baseLeading: CGFloat
+    let content: Content
+
+    func makeNSView(context: Context) -> MacDetailHeaderInsetNSView<MacDetailHeaderInsetRoot<Content>> {
+        MacDetailHeaderInsetNSView(
+            rootView: makeRoot(context: context),
+            metrics: metrics,
+            baseLeading: baseLeading
+        )
+    }
+
+    func updateNSView(
+        _ nsView: MacDetailHeaderInsetNSView<MacDetailHeaderInsetRoot<Content>>,
+        context: Context
+    ) {
+        nsView.metrics = metrics
+        nsView.baseLeading = baseLeading
+        nsView.hostingView.rootView = makeRoot(context: context)
+        nsView.needsLayout = true
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsView: MacDetailHeaderInsetNSView<MacDetailHeaderInsetRoot<Content>>,
+        context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, width.isFinite,
+              let height = proposal.height, height.isFinite else { return nil }
+        return CGSize(width: width, height: height)
+    }
+
+    private func makeRoot(context: Context) -> MacDetailHeaderInsetRoot<Content> {
+        MacDetailHeaderInsetRoot(
+            content: content,
+            locale: context.environment.locale,
+            colorScheme: context.environment.colorScheme
+        )
+    }
+}
+
+private final class MacDetailHeaderContentHostingView<Root: View>: NSHostingView<Root> {
+    // Keep buttons in the compact titlebar band interactive so AppKit's titlebar
+    // does not treat button clicks as window drags. `MacWindowDragArea` opts back
+    // in explicitly for empty header space.
+    override var mouseDownCanMoveWindow: Bool { false }
+}
+
+private final class MacDetailHeaderInsetNSView<Root: View>: NSView {
+    let hostingView: MacDetailHeaderContentHostingView<Root>
+    var metrics: MacWindowChromeMetrics
+    var baseLeading: CGFloat
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(rootView: Root, metrics: MacWindowChromeMetrics, baseLeading: CGFloat) {
+        self.hostingView = MacDetailHeaderContentHostingView(rootView: rootView)
+        self.metrics = metrics
+        self.baseLeading = baseLeading
+        super.init(frame: .zero)
+        hostingView.safeAreaRegions = []
+        hostingView.sizingOptions = []
+        hostingView.translatesAutoresizingMaskIntoConstraints = true
+        hostingView.autoresizingMask = []
+        addSubview(hostingView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateHostedFrame()
+    }
+
+    override func layout() {
+        super.layout()
+        updateHostedFrame()
+    }
+
+    func updateHostedFrame() {
+        let originInWindow: CGFloat
+        if window != nil {
+            originInWindow = convert(bounds, to: nil).minX
+        } else {
+            originInWindow = 0
+        }
+        let leadingInset = metrics.detailLeadingPadding(
+            base: baseLeading,
+            detailOriginX: originInWindow
+        )
+        let targetFrame = NSRect(
+            x: leadingInset,
+            y: 0,
+            width: max(0, bounds.width - leadingInset),
+            height: bounds.height
+        )
+        if !hostingView.frame.equalTo(targetFrame) {
+            hostingView.frame = targetFrame
+        }
+    }
+}
+
+extension View {
+    func macDetailHeaderLeadingPadding(
+        windowChrome: MacWindowChromeState,
+        base: CGFloat,
+        applies: Bool = true
+    ) -> some View {
+        modifier(
+            MacDetailHeaderLeadingPaddingModifier(
+                metrics: windowChrome.metrics,
+                base: base,
+                applies: applies
+            )
+        )
     }
 }
 #endif
