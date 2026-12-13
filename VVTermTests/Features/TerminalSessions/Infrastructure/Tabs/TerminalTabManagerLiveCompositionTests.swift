@@ -285,6 +285,7 @@ struct TerminalTabManagerLiveCompositionTests {
             networkMonitor: .shared,
             appLockManager: appLockManager,
             serverManager: serverManager,
+            validateTabAccess: { _, _ in },
             prepareInitialConnection: { _ in },
             engagementTracker: EngagementTracker(
                 dependencies: .live(

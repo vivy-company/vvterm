@@ -326,6 +326,7 @@ struct ServerSidebarView: View {
             source: .customEnvironment,
             isPresented: $showingCustomEnvironmentAlert
         )
+        .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
         .onChange(of: selectedWorkspace?.id) { _ in
             reconcileEnvironmentFilters()
         }
@@ -538,40 +539,23 @@ struct ServerSidebarView: View {
         }
     }
 
+    @State private var showingTabLimit = false
+
     private func connectToServer(_ server: Server) {
+        let actions = SessionListActions(
+            tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser, statsTabs: statsTabs
+        )
         Task {
-            guard await appLockManager.ensureServerUnlocked(server) else { return }
-            let defaultView = viewTabConfig.configuration.defaultTab
-            switch defaultView {
-            case .terminal:
-                do {
-                    let tab = try await tabManager.openTab(for: server)
-                    await MainActor.run {
-                        selectedServer = server
-                        tabManager.sessionState.selectView(.terminal, for: server.id)
-                        tabManager.sessionState.selectTab(tab.id, for: server.id)
-                    }
-                } catch {
-                    // No-op: user cancelled biometric auth or the tab limit blocked the open.
-                }
-            case .files:
-                await MainActor.run {
-                    guard let fileTab = fileTabs.openTab(
-                        for: server,
-                        seedPath: nil,
-                        hasProAccess: storeManager.allowsProFeatures
-                    ) else { return }
-                    fileBrowser.prepareNewTab(fileTab, duplicating: nil)
-                    selectedServer = server
-                    tabManager.sessionState.selectView(.files, for: server.id)
-                    fileTabs.selectTab(fileTab)
-                }
-            case .stats:
-                await MainActor.run {
-                    _ = statsTabs.openTab(for: server.id)
-                    selectedServer = server
-                    tabManager.sessionState.selectView(.stats, for: server.id)
-                }
+            do {
+                guard try await actions.perform(
+                    .open(server.id, viewTabConfig.configuration.defaultTab), for: server,
+                    appLock: appLockManager, store: storeManager, servers: serverManager
+                ) else { return }
+                selectedServer = server
+            } catch is SessionListActions.OpenError {
+                showingTabLimit = true
+            } catch {
+                // Unlock cancelled or another request owns this server.
             }
         }
     }

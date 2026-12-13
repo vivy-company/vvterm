@@ -335,6 +335,7 @@ final class TerminalTabManager {
             throw VVTermError.authenticationFailed
         }
 
+        try dependencies.effects.validateTabAccess(server, sessionState)
         if sessionState.tabs(for: server.id).isEmpty {
             dependencies.effects.prepareInitialConnection(server)
         }

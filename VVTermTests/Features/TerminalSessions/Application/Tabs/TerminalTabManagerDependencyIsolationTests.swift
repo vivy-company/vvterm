@@ -58,6 +58,7 @@ private actor TerminalAuthorizationGate {
 @MainActor
 private final class TerminalEffectRecorder {
     var authorizeResult = true
+    var allowNewTab = true
     var authorizationGate: TerminalAuthorizationGate?
     private(set) var authorizationRequests: [UUID] = []
     private(set) var initialConnectionPreparations: [UUID] = []
@@ -74,6 +75,9 @@ private final class TerminalEffectRecorder {
                     return await authorizationGate.wait()
                 }
                 return authorizeResult
+            },
+            validateTabAccess: { [self] _, _ in
+                guard allowNewTab else { throw SessionListActions.OpenError.tabLimit }
             },
             prepareInitialConnection: { [self] server in
                 initialConnectionPreparations.append(server.id)
@@ -427,6 +431,29 @@ struct TerminalTabManagerDependencyIsolationTests {
             #expect(await remoteSessions.lastCleanupKeepSet() == [firstIdentifier, secondIdentifier])
             #expect(await remoteSessions.directoryRequestCount() == (failFirstAttempt ? 2 : 1))
         }
+        await manager.resetForTesting()
+    }
+
+    @Test
+    func accessIsCheckedAgainAfterUnlockBeforeAnyConnectionWork() async throws {
+        let effects = TerminalEffectRecorder()
+        let gate = TerminalAuthorizationGate()
+        effects.authorizationGate = gate
+        let manager = makeManager(
+            network: PassthroughSubject<TerminalNetworkReadiness, Never>(),
+            effects: effects,
+            remoteSessions: RecordingTerminalRemoteTmuxService(),
+            remoteMosh: RecordingTerminalRemoteMoshService(),
+            deviceID: "access"
+        )
+        let server = makeServer()
+        let pending = Task { try await manager.openTab(for: server) }
+        #expect(await gate.waitUntilBlocked())
+        effects.allowNewTab = false
+        await gate.resolve(true)
+        await #expect(throws: SessionListActions.OpenError.tabLimit) { try await pending.value }
+        #expect(effects.initialConnectionPreparations.isEmpty)
+        #expect(manager.sessionState.tabs(for: server.id).isEmpty)
         await manager.resetForTesting()
     }
 

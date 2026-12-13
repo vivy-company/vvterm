@@ -453,6 +453,9 @@ struct ConnectionTerminalContainer: View {
     }
 
     func openNewTab(selectTerminalViewOnSuccess: Bool = false) {
+        #if os(iOS)
+        guard viewTabConfig.isTabVisible(.terminal) else { return }
+        #endif
         guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
             showingTabLimitAlert = true
             return

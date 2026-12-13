@@ -9,6 +9,99 @@ struct SessionListActions {
     var statsTabs: StatsTabManager? = nil
     var statsRuntimeStore: ServerStatsRuntimeStore? = nil
 
+    enum OpenError: Error, Equatable {
+        case tabLimit
+        case fileTabLimit
+    }
+
+    enum Request: Equatable {
+        case select(SessionDestination)
+        case open(UUID, ConnectionViewTabID)
+        case duplicateFile(UUID, UUID)
+
+        var serverID: UUID {
+            switch self {
+            case .select(let destination): destination.serverID
+            case .open(let id, _), .duplicateFile(let id, _): id
+            }
+        }
+    }
+
+    static func validateAccess(
+        to id: UUID, view: ConnectionViewTabID, state: TerminalSessionStateStore,
+        files: RemoteFileTabManager, stats: StatsTabManager?, available: Set<UUID>, hasProAccess: Bool
+    ) throws {
+        guard !hasProAccess else { return }
+        // Old snapshots can reference deleted servers. Do not discard data during sync.
+        let others = available.subtracting([id])
+        guard state.serverIdsWithTabs.isDisjoint(with: others),
+              !files.tabsByServer.contains(where: { others.contains($0.key) && !$0.value.isEmpty }),
+              stats?.serverIdsWithOpenTabs.isDisjoint(with: others) != false else {
+            throw OpenError.tabLimit
+        }
+        if view == .terminal && state.tabs(for: id).count >= FreeTierLimits.maxTabs {
+            throw OpenError.tabLimit
+        }
+        if view == .files && !files.canOpenNewTab(for: id, hasProAccess: false) {
+            throw OpenError.fileTabLimit
+        }
+    }
+
+    @discardableResult
+    func perform(
+        _ request: Request, for server: Server, appLock: AppLockManager,
+        store: StoreManager, servers: ServerManager
+    ) async throws -> Bool {
+        let id = server.id
+        guard request.serverID == id else { return false }
+        // TerminalTabManager checks access after it finishes its own unlock.
+        if request != .open(id, .terminal) {
+            guard await appLock.ensureServerUnlocked(server), !Task.isCancelled,
+                  let current = servers.stateStore.server(withID: id),
+                  !servers.isServerLocked(current, hasProAccess: store.allowsProFeatures) else { return false }
+        }
+        let pro = store.allowsProFeatures
+        func check(_ view: ConnectionViewTabID) throws {
+            try Self.validateAccess(
+                to: id, view: view, state: tabManager.sessionState, files: fileTabs, stats: statsTabs,
+                available: Set(servers.servers.map(\.id)), hasProAccess: pro
+            )
+        }
+        let source: RemoteFileTab?
+        switch request {
+        case .select(let destination): return select(destination)
+        case .open(_, .terminal):
+            let tab = try await tabManager.openTab(for: server)
+            return select(.terminal(serverID: id, tabID: tab.id))
+        case .open(_, .stats):
+            if let tab = statsTabs?.tab(for: id) { return select(.stats(serverID: id, tabID: tab.id)) }
+            try check(.stats)
+            #if os(iOS)
+            tabManager.sessionState.selectView(.stats, for: id)
+            return true
+            #else
+            guard let tab = statsTabs?.openTab(for: id) else { return false }
+            return select(.stats(serverID: id, tabID: tab.id))
+            #endif
+        case .open(_, .files): source = nil
+        case .duplicateFile(_, let tabID):
+            guard let tab = fileTabs.tabs(for: id).first(where: { $0.id == tabID }) else { return false }
+            source = tab
+        }
+        let state = tabManager.sessionState
+        try check(.files)
+        let tab: RemoteFileTab?
+        if let source {
+            tab = fileTabs.duplicateTab(source, hasProAccess: pro)
+        } else {
+            let path = state.selectedTab(for: id).flatMap { state.paneState(for: $0.focusedPaneId)?.workingDirectory }
+            tab = fileTabs.openTab(for: server, seedPath: path, hasProAccess: pro)
+        }
+        guard let tab else { throw OpenError.fileTabLimit }
+        fileBrowser.prepareNewTab(tab, duplicating: source)
+        return select(.files(serverID: id, tabID: tab.id))
+    }
+
     /// Select existing state only. Stale list rows must never create a replacement session.
     @discardableResult
     func select(_ destination: SessionDestination) -> Bool {

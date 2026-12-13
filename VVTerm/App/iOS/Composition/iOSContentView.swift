@@ -10,7 +10,7 @@ struct iOSContentView: View {
     /// Keeps one tab-open operation alive if its navigation route is popped and retried.
     private struct PendingConnection {
         let operationID: UUID
-        let task: Task<TerminalTab, Error>
+        let task: Task<Bool, Error>
     }
 
     let fileTabs: RemoteFileTabManager
@@ -267,7 +267,6 @@ struct iOSContentView: View {
 
         let attemptID = UUID()
         terminalRoute = .connecting(server: server, attemptID: attemptID)
-        tabManager.sessionState.selectView(preferredConnectView, for: server.id)
         let pendingConnection = pendingConnection(for: server)
 
         Task {
@@ -276,12 +275,13 @@ struct iOSContentView: View {
             }
 
             do {
-                let tab = try await pendingConnection.task.value
+                guard try await pendingConnection.task.value else { throw CancellationError() }
                 guard resolveConnection(for: attemptID, as: .succeeded) else {
                     return
                 }
                 tabManager.sessionState.selectView(preferredConnectView, for: server.id)
-                tabManager.sessionState.selectTab(tab.id, for: server.id)
+            } catch is SessionListActions.OpenError {
+                if resolveConnection(for: attemptID, as: .failed) { showingTabLimitAlert = true }
             } catch {
                 guard resolveConnection(for: attemptID, as: .failed) else { return }
                 guard let error = error as? VVTermError else { return }
@@ -321,7 +321,13 @@ struct iOSContentView: View {
         let pendingConnection = PendingConnection(
             operationID: UUID(),
             task: Task {
-                try await tabManager.openTab(for: server)
+                let view: ConnectionViewTabID = viewTabConfig.isTabVisible(.terminal) ? .terminal : preferredConnectView
+                return try await SessionListActions(
+                    tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser
+                ).perform(
+                    .open(server.id, view), for: server, appLock: hostedEnvironment.appLockManager,
+                    store: hostedEnvironment.storeManager, servers: serverManager
+                )
             }
         )
         pendingConnections[server.id] = pendingConnection

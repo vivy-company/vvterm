@@ -90,10 +90,7 @@ struct ContentView: View {
 
     /// Whether any server has an open terminal, file, or stats tab.
     private var hasOpenConnectionSurfaces: Bool {
-        !terminalNavigation.state.serverIdsWithTabs.isEmpty
-            || fileTabs.tabsByServer.values.contains { !$0.isEmpty }
-            || !statsTabs.serverIdsWithOpenTabs.isEmpty
-            || !terminalNavigation.state.connectedServerIds.isEmpty
+        serverManager.servers.contains { hasOpenConnectionSurface(for: $0.id) }
     }
 
     private var macSidebarContentIdentity: String {
@@ -168,36 +165,22 @@ struct ContentView: View {
             || terminalNavigation.state.connectedServerIds.contains(serverId)
     }
 
+    @State private var showingTabLimit = false
+
     private func connectToServer(_ server: Server) {
+        let actions = SessionListActions(
+            tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser, statsTabs: statsTabs
+        )
         Task {
-            guard await appLockManager.ensureServerUnlocked(server) else { return }
-            switch viewTabConfigurationManager.configuration.defaultTab {
-            case .terminal:
-                do {
-                    let tab = try await tabManager.openTab(for: server)
-                    await MainActor.run {
-                        tabManager.sessionState.selectView(.terminal, for: server.id)
-                        tabManager.sessionState.selectTab(tab.id, for: server.id)
-                    }
-                } catch {
-                    // No-op: user cancelled biometric auth or the tab limit blocked the open.
-                }
-            case .files:
-                await MainActor.run {
-                    guard let fileTab = fileTabs.openTab(
-                        for: server,
-                        seedPath: nil,
-                        hasProAccess: storeManager.allowsProFeatures
-                    ) else { return }
-                    fileBrowser.prepareNewTab(fileTab, duplicating: nil)
-                    tabManager.sessionState.selectView(.files, for: server.id)
-                    fileTabs.selectTab(fileTab)
-                }
-            case .stats:
-                await MainActor.run {
-                    _ = statsTabs.openTab(for: server.id)
-                    tabManager.sessionState.selectView(.stats, for: server.id)
-                }
+            do {
+                guard try await actions.perform(
+                    .open(server.id, viewTabConfigurationManager.configuration.defaultTab), for: server,
+                    appLock: appLockManager, store: storeManager, servers: serverManager
+                ) else { return }
+            } catch is SessionListActions.OpenError {
+                showingTabLimit = true
+            } catch {
+                // Unlock cancelled or another request owns this server.
             }
         }
     }
@@ -292,7 +275,8 @@ struct ContentView: View {
             .environmentObject(windowChrome)
             .environment(\.locale, locale)
             .environment(\.privacyModeEnabled, privacyModeEnabled)
-            .installLiveServerIconArtwork()
+            .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
+        .installLiveServerIconArtwork()
     }
 
     private var platformContent: some View {
@@ -318,6 +302,7 @@ struct ContentView: View {
         ServerWakeNoticeHost(coordinator: serverWakeCoordinator) {
             platformContent
         }
+        .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
         .installLiveServerIconArtwork()
     }
 }

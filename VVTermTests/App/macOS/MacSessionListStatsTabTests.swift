@@ -6,6 +6,36 @@ import Testing
 @MainActor
 struct MacSessionListStatsTabTests {
     @Test
+    func freeAccessAllowsOneServerAcrossAllViewsAndOneTabPerKind() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let files = RemoteFileTabManager(defaults: defaults)
+        let stats = StatsTabManager(defaults: defaults)
+        let state = TerminalTestComposition.makeManager().sessionState
+        let server = Server(workspaceId: UUID(), name: "Test", host: "test.example", username: "user")
+        let other = UUID()
+        func check(_ id: UUID, _ view: ConnectionViewTabID, pro: Bool = false) throws {
+            try SessionListActions.validateAccess(to: id, view: view, state: state, files: files,
+                                                  stats: stats, available: [server.id, other], hasProAccess: pro)
+        }
+        _ = stats.openTab(for: server.id)
+        try check(server.id, .terminal)
+        #expect(throws: SessionListActions.OpenError.tabLimit) { try check(other, .files) }
+        stats.disconnect(serverId: server.id)
+        _ = files.openTab(for: server, hasProAccess: false)
+        try check(server.id, .terminal)
+        #expect(throws: SessionListActions.OpenError.fileTabLimit) { try check(server.id, .files) }
+        #expect(throws: SessionListActions.OpenError.tabLimit) { try check(other, .terminal) }
+        #expect(throws: SessionListActions.OpenError.tabLimit) { try check(other, .stats) }
+        try check(other, .terminal, pro: true)
+        try SessionListActions.validateAccess(
+            to: other, view: .terminal, state: state, files: files, stats: stats,
+            available: [other], hasProAccess: false
+        )
+    }
+
+    @Test
     func statsTabAppearsInSidebarEntriesSelectsClosesAndReconcilesView() throws {
         let manager = TerminalTestComposition.makeManager()
         let suite = "mac-sessions-stats-" + UUID().uuidString

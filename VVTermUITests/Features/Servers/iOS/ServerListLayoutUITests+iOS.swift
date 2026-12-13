@@ -203,6 +203,25 @@ final class ServerListLayoutUITests: XCTestCase {
         }
     }
 
+    func testHiddenTerminalHasNoNewTabAction() throws {
+        let app = XCUIApplication()
+        let serverID = UUID().uuidString
+        try configure(app, serverID: serverID, otherID: UUID().uuidString, withFileTab: true)
+        app.launchArguments += [
+            "-serverListLayout", "grouped",
+            "-connectionViewTabConfiguration", try dataArgument([
+                "order": ["terminal", "files", "stats"],
+                "visibleTabs": ["files", "stats"], "defaultTab": "files"
+            ])
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let file = sessionTabs(in: app).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 8))
+        XCTAssertEqual(file.label, filePath)
+        XCTAssertFalse(app.buttons["vvterm.sessions.addTab.\(serverID)"].exists)
+    }
+
     func testGroupedLayoutPersistsAndOpensTheServerTab() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -139,6 +139,7 @@ struct ServerTerminalRoute: View {
 
     private var hasNavigationContext: Bool {
         route.isConnecting
+            || (selectedServer != nil && selectedView == .stats && !viewTabConfig.isTabVisible(.terminal))
             || !terminalContent.state.tabs.isEmpty
             || !fileTabs.tabs(for: route.serverId).isEmpty
     }
@@ -249,7 +250,9 @@ struct ServerTerminalRoute: View {
 
     @ViewBuilder
     private var content: some View {
-        if let server = selectedServer {
+        if route.isConnecting {
+            connectingStateView(serverName: route.connectingServer?.name ?? String(localized: "Server"))
+        } else if let server = selectedServer {
             ConnectionTerminalContainer(
                 tabManager: tabManager,
                 terminalToolbarProjection: toolbarProjection,
@@ -270,10 +273,6 @@ struct ServerTerminalRoute: View {
                 onDisconnectRoute: { disconnect(server) },
                 canOpenSessions: onSessionServerSelected != nil,
                 onSessionCommand: performSessionCommand
-            )
-        } else if route.isConnecting {
-            connectingStateView(
-                serverName: route.connectingServer?.name ?? String(localized: "Server")
             )
         } else {
             TerminalEmptyStateView(server: nil) {
@@ -620,6 +619,7 @@ struct ServerTerminalRoute: View {
     }
 
     private func openNewTab(for server: Server) {
+        guard viewTabConfig.isTabVisible(.terminal) else { return }
         guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
             showingTabLimitAlert = true
             return

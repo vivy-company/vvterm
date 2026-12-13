@@ -89,6 +89,7 @@ struct TerminalAppLockSource {
 @MainActor
 struct TerminalSessionApplicationEffects {
     let authorizeServer: (Server) async -> Bool
+    let validateTabAccess: (Server, TerminalSessionStateStore) throws -> Void
     let prepareInitialConnection: (Server) -> Void
     let refreshLiveActivity: ([ConnectionState]) -> Void
     let recordSuccessfulConnection: (UUID) -> Void
@@ -146,6 +147,7 @@ extension TerminalTabManagerDependencies {
             ),
             effects: TerminalSessionApplicationEffects(
                 authorizeServer: { _ in true },
+                validateTabAccess: { _, _ in },
                 prepareInitialConnection: { _ in },
                 refreshLiveActivity: liveActivityRefresh,
                 recordSuccessfulConnection: { _ in },

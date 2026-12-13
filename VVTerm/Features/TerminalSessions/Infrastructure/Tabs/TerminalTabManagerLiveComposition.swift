@@ -11,6 +11,7 @@ enum TerminalTabManagerLiveComposition {
         networkMonitor: NetworkMonitor,
         appLockManager: AppLockManager,
         serverManager: ServerManager,
+        validateTabAccess: @escaping @MainActor (Server, TerminalSessionStateStore) throws -> Void,
         prepareInitialConnection: @escaping @MainActor (Server) -> Void,
         engagementTracker: EngagementTracker,
         liveActivityManager: LiveActivityManager,
@@ -50,6 +51,7 @@ enum TerminalTabManagerLiveComposition {
                 authorizeServer: { server in
                     await appLockManager.ensureServerUnlocked(server)
                 },
+                validateTabAccess: validateTabAccess,
                 prepareInitialConnection: prepareInitialConnection,
                 refreshLiveActivity: { connectionStates in
                     liveActivityManager.refresh(with: connectionStates)

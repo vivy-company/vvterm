@@ -51,17 +51,8 @@ struct SessionListSection<ServerMenu: View>: View {
         reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.86)
     }
     #endif
-    @State private var request: TabRequest?
-
-    private enum TabRequest: Equatable {
-        case select(SessionDestination)
-        case createTerminal(UUID)
-        #if os(macOS)
-        case createFiles(UUID)
-        case openStats(UUID)
-        #endif
-    }
-
+    @State private var request: SessionListActions.Request?
+    @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
     @State private var presentation: Presentation?
     #if os(iOS)
     @ScaledMetric(relativeTo: .subheadline) private var sectionIconSize = 16
@@ -297,58 +288,21 @@ struct SessionListSection<ServerMenu: View>: View {
         .task(id: request) {
             guard let request else { return }
             defer { if self.request == request { self.request = nil } }
-            switch request {
-            case .select(let destination):
-                guard let server = servers.first(where: { $0.id == destination.serverID }),
-                      !isLocked(server), await appLock.ensureServerUnlocked(server), !Task.isCancelled,
-                      actions.select(destination) else { return }
-                onOpen(server)
-            case .createTerminal(let id):
-                guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
-                guard canConnect(to: server) else { presentation = .tabLimit; return }
-                // openTab checks the server lock before creating a tab.
-                guard let tab = try? await tabManager.openTab(for: server), !Task.isCancelled,
-                      actions.select(.terminal(serverID: id, tabID: tab.id)) else { return }
+            guard let server = servers.first(where: { $0.id == request.serverID }), !isLocked(server) else { return }
+            do {
+                guard try await actions.perform(
+                    request, for: server, appLock: appLock, store: storeManager, servers: serverManager
+                ), !Task.isCancelled else { return }
                 #if os(macOS)
-                collapsed.remove(id)
+                collapsed.remove(server.id)
                 #endif
                 onOpen(server)
-            #if os(macOS)
-            case .createFiles(let id):
-                guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
-                guard canOpenAnotherSurface(on: server) else { presentation = .tabLimit; return }
-                guard fileTabs.canOpenNewTab(for: server.id, hasProAccess: storeManager.allowsProFeatures) else {
-                    presentation = .fileTabLimit
-                    return
-                }
-                guard await appLock.ensureServerUnlocked(server), !Task.isCancelled else { return }
-                let seedPath = sessionState.selectedTab(for: server.id).flatMap {
-                    sessionState.paneState(for: $0.focusedPaneId)?.workingDirectory
-                }
-                guard let fileTab = fileTabs.openTab(
-                    for: server,
-                    seedPath: seedPath,
-                    hasProAccess: storeManager.allowsProFeatures
-                ) else {
-                    presentation = .fileTabLimit
-                    return
-                }
-                fileBrowser.prepareNewTab(fileTab, duplicating: nil)
-                guard actions.select(.files(serverID: id, tabID: fileTab.id)) else { return }
-                collapsed.remove(id)
-                onOpen(server)
-            case .openStats(let id):
-                guard let server = servers.first(where: { $0.id == id }), !isLocked(server) else { return }
-                guard statsTabs.hasOpenTab(for: id) || canOpenAnotherSurface(on: server) else {
-                    presentation = .tabLimit
-                    return
-                }
-                guard await appLock.ensureServerUnlocked(server), !Task.isCancelled else { return }
-                let statsTab = statsTabs.openTab(for: id)
-                guard actions.select(.stats(serverID: id, tabID: statsTab.id)) else { return }
-                collapsed.remove(id)
-                onOpen(server)
-            #endif
+            } catch SessionListActions.OpenError.fileTabLimit {
+                presentation = .fileTabLimit
+            } catch SessionListActions.OpenError.tabLimit {
+                presentation = .tabLimit
+            } catch {
+                // Unlock cancelled or another request owns this server.
             }
         }
         .limitReachedAlert(.tabs, isPresented: Binding(
@@ -447,9 +401,9 @@ struct SessionListSection<ServerMenu: View>: View {
                     statusIndicator: SessionListEntry.serverStatusIndicator(for: entries),
                     showsTabButtons: !isLocked(server),
                     hasStatsTab: statsTabs.hasOpenTab(for: server.id),
-                    onOpenStats: { request = .openStats(server.id) },
-                    onNewFiles: { request = .createFiles(server.id) },
-                    onNewTerminal: { request = .createTerminal(server.id) },
+                    onOpenStats: { request = .open(server.id, .stats) },
+                    onNewFiles: { request = .open(server.id, .files) },
+                    onNewTerminal: { request = .open(server.id, .terminal) },
                     options: {
                         if !isLocked(server) {
                             newTabMenuItems(for: server)
@@ -548,8 +502,7 @@ struct SessionListSection<ServerMenu: View>: View {
             Group {
                 if entries.isEmpty {
                     Button {
-                        if locked || canConnect(to: server) { onConnect(server) }
-                        else { presentation = .tabLimit }
+                        onConnect(server)
                     } label: {
                         Group {
                             if locked {
@@ -573,8 +526,8 @@ struct SessionListSection<ServerMenu: View>: View {
                     .accessibilityIdentifier("vvterm.serverList.connect.\(server.id)")
                 }
                 #if os(iOS)
-                if !entries.isEmpty {
-                    Button { request = .createTerminal(server.id) } label: {
+                if !entries.isEmpty && viewTabConfig.isTabVisible(.terminal) {
+                    Button { request = .open(server.id, .terminal) } label: {
                         Text("New Tab")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.blue)
@@ -602,41 +555,23 @@ struct SessionListSection<ServerMenu: View>: View {
         }
     }
 
-    private func canConnect(to server: Server) -> Bool {
-        if storeManager.allowsProFeatures { return true }
-        return sessionState.canOpenNewTab(hasProAccess: false)
-            && canOpenAnotherSurface(on: server)
-    }
-
-    private func canOpenAnotherSurface(on server: Server) -> Bool {
-        if storeManager.allowsProFeatures { return true }
-        let otherTerminalOpen = sessionState.serverIdsWithTabs.contains { $0 != server.id }
-        let otherFilesOpen = fileTabs.tabsByServer.contains { $0.key != server.id && !$0.value.isEmpty }
-        #if os(macOS)
-        let otherStatsOpen = statsTabs.serverIdsWithOpenTabs.contains { $0 != server.id }
-        return !otherTerminalOpen && !otherFilesOpen && !otherStatsOpen
-        #else
-        return !otherTerminalOpen && !otherFilesOpen
-        #endif
-    }
-
     #if os(macOS)
     @ViewBuilder
     private func newTabMenuItems(for server: Server) -> some View {
         Button {
-            request = .createTerminal(server.id)
+            request = .open(server.id, .terminal)
         } label: {
             Label("New Terminal", systemImage: "terminal")
         }
 
         Button {
-            request = .createFiles(server.id)
+            request = .open(server.id, .files)
         } label: {
             Label("New Files", systemImage: "folder")
         }
 
         Button {
-            request = .openStats(server.id)
+            request = .open(server.id, .stats)
         } label: {
             Label(
                 statsTabs.hasOpenTab(for: server.id) ? "Show Activity Monitor" : "Open Activity Monitor",

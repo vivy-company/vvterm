@@ -220,6 +220,10 @@ struct AppComposition {
                 now: now
             )
         )
+        let storeManager = StoreManager(
+            client: AppStoreKitClient(),
+            effects: .live(engagementTracker: engagementTracker)
+        )
         let fileTabs = RemoteFileTabManager(defaults: defaults)
         #if os(macOS)
         let statsTabs = StatsTabManager(defaults: defaults)
@@ -234,6 +238,15 @@ struct AppComposition {
             networkMonitor: networkMonitor,
             appLockManager: appLockManager,
             serverManager: serverManager,
+            validateTabAccess: { server, state in
+                if serverManager.isServerLocked(server, hasProAccess: storeManager.allowsProFeatures) {
+                    throw VVTermError.serverLocked(server.name)
+                }
+                try SessionListActions.validateAccess(
+                    to: server.id, view: .terminal, state: state, files: fileTabs, stats: statsTabs,
+                    available: Set(serverManager.servers.map(\.id)), hasProAccess: storeManager.allowsProFeatures
+                )
+            },
             prepareInitialConnection: { server in
                 serverWakeCoordinator.startAutomaticallyIfEnabled(for: server)
             },
@@ -251,10 +264,6 @@ struct AppComposition {
                 )
             },
             applicationIsActive: applicationIsActive
-        )
-        let storeManager = StoreManager(
-            client: AppStoreKitClient(),
-            effects: .live(engagementTracker: engagementTracker)
         )
         let terminalAccessoryPreferencesManager = TerminalAccessoryPreferencesManager(
             dependencies: .live(
