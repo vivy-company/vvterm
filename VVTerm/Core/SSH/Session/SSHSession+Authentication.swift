@@ -245,55 +245,11 @@ extension SSHSession {
                 logger.error("No private key provided")
                 throw SSHError.authenticationFailed
             }
-            let passphrase = config.credentials.passphrase
-            let publicKeyData = config.credentials.publicKey
             logger.info("Attempting publickey auth for user: \(username)")
-
-            if let file = try SSHKeyGenerator.openSSHFile(keyData),
-               let seeds = try SSHKeyGenerator.compositeSeeds(file, passphrase: passphrase) {
-                authResult = file.publicBlob.withUnsafeBytes { blob in
-                    seeds.withUnsafeBytes { secret in
-                        vvssh_composite_auth(session, username, blob.bindMemory(to: UInt8.self).baseAddress,
-                                             blob.count, secret.bindMemory(to: UInt8.self).baseAddress)
-                    }
-                }
-                break
-            }
-
-            authResult = keyData.withUnsafeBytes { rawBuffer -> Int32 in
-                guard let baseAddress = rawBuffer.bindMemory(to: CChar.self).baseAddress else {
-                    return LIBSSH2_ERROR_ALLOC
-                }
-
-                if let publicKeyData, !publicKeyData.isEmpty {
-                    return publicKeyData.withUnsafeBytes { publicBuffer -> Int32 in
-                        guard let publicBase = publicBuffer.bindMemory(to: CChar.self).baseAddress else {
-                            return LIBSSH2_ERROR_ALLOC
-                        }
-                        return libssh2_userauth_publickey_frommemory(
-                            session,
-                            username,
-                            Int(username.utf8.count),
-                            publicBase,
-                            Int(publicKeyData.count),
-                            baseAddress,
-                            Int(keyData.count),
-                            passphrase
-                        )
-                    }
-                }
-
-                return libssh2_userauth_publickey_frommemory(
-                    session,
-                    username,
-                    Int(username.utf8.count),
-                    nil,
-                    0,
-                    baseAddress,
-                    Int(keyData.count),
-                    passphrase
-                )
-            }
+            authResult = try SSHKeyGenerator.authenticate(
+                session: session, username: username, privateKey: keyData,
+                publicKey: config.credentials.publicKey, passphrase: config.credentials.passphrase
+            )
         }
 
         if authResult != 0 {

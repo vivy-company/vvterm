@@ -147,6 +147,12 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
 OF SUCH DAMAGE.
 
+## OpenSSH Portable
+
+VVTerm uses key components from [OpenSSH Portable 10.6p2](https://github.com/openssh/openssh-portable/tree/V_10_6_P2),
+including the bundled libcrux code. The local patch limits bcrypt work and
+disables external key providers. See the [licenses and copyright notices](VVTerm/Resources/OpenSource/Licenses/OpenSSH.txt).
+
 ## OpenSSL
 Source: https://github.com/openssl/openssl
 Version: 3.5.10

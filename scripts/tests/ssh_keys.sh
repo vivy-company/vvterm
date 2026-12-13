@@ -5,8 +5,8 @@ umask 077
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 swiftc -Xcc -include -Xcc libssh2_sftp.h -import-objc-header scripts/ssh/VVSSHKeys.h -I Vendor/libssh2/include \
-    -L Vendor/libssh2/macos/lib -lssh2 -lcrypto -lz \
-    VVTerm/Core/SSH/Security/{OpenSSHPrivateKey,SSHKeyGenerator}.swift \
+    -L Vendor/libssh2/macos/lib -Xlinker -dead_strip -lvvsshkeys -lssh2 -lcrypto -lz \
+    VVTerm/Core/SSH/Security/SSHKeyGenerator.swift \
     VVTerm/Core/SSH/Environment/{LibSSH2Runtime,SSHKeyExchangePolicy}.swift \
     scripts/tests/ssh_keys.swift -o "$work/check"
 cd "$work"
@@ -14,12 +14,14 @@ export VVTEST_PASS="$(uuidgen)"
 ssh-keygen -q -t rsa -b 4096 -m PEM -N '' -f legacy
 ./check create
 ssh-keygen -q -t ed25519 -N '' -f host
-ssh-keygen -q -t mldsa44-ed25519 -N "$VVTEST_PASS" -f imported
+ssh-keygen -q -t mldsa44-ed25519 -Z aes256-gcm@openssh.com -N "$VVTEST_PASS" -f imported
+ssh-keygen -q -t ecdsa -b 256 -m PEM -N "$VVTEST_PASS" -f ecdsa
+ssh-keygen -q -t rsa -b 2048 -m PKCS8 -N "$VVTEST_PASS" -f pkcs8
 for key in composite ed25519 rsa4096 repaired; do
     ssh-keygen -y -P "$VVTEST_PASS" -f "$key" | cmp - "$key.pub"
     if ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1; then exit 1; fi
 done
-cat repaired.pub composite.pub ed25519.pub rsa4096.pub imported.pub > authorized
+cat repaired.pub composite.pub ed25519.pub rsa4096.pub imported.pub ecdsa.pub pkcs8.pub > authorized
 cat > config <<CFG
 LogLevel ERROR
 HostKey $work/host
@@ -48,7 +50,7 @@ def check(key, policy, kex, expected):
             daemon.terminate()
 hybrid = "mlkem768x25519-sha256"
 classic = "curve25519-sha256"
-for key in ["composite", "imported", "ed25519", "rsa4096", "repaired"]:
+for key in ["composite", "imported", "ed25519", "rsa4096", "repaired", "ecdsa", "pkcs8"]:
     check(key, "automatic", classic + "," + hybrid, hybrid)
 check("composite", "requirePostQuantum", hybrid, hybrid)
 check("ed25519", "automatic", classic, classic)

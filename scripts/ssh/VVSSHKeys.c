@@ -1,126 +1,188 @@
-#include "libssh2_priv.h"
+#include "includes.h"
+#include "log.h"
+#include "sshbuf.h"
+#include "ssherr.h"
+#include "sshkey.h"
 #include "VVSSHKeys.h"
-#include <openssl/core_names.h>
-#include <openssl/evp.h>
-#include <openssl/sha.h>
 
-int vvssh_crypt(uint8_t *bytes, size_t length, const char *passphrase,
-                const uint8_t *salt, size_t salt_len, uint32_t rounds)
+#include <stdlib.h>
+#include <string.h>
+
+// OpenSSH logging is process-wide. Return errors to the caller and keep key
+// material and library diagnostics out of system logs.
+void sshlog(const char *file, const char *function, int line, int show_function,
+            LogLevel level, const char *suffix, const char *format, ...) {}
+
+// The upstream allocator requires a non-returning handler for fatal errors.
+void sshfatal(const char *file, const char *function, int line, int show_function,
+              LogLevel level, const char *suffix, const char *format, ...)
 {
-    uint8_t material[48] = {0};
-    int n = 0;
-    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-    // CTR uses the same operation in both directions.
-    int ok = ctx && bytes && length && length <= INT_MAX && passphrase && salt &&
-        rounds <= 1024 &&
-        !ssh2_bcrypt_pbkdf(passphrase, strlen(passphrase), salt, salt_len,
-                           material, sizeof(material), rounds) &&
-        EVP_EncryptInit_ex(ctx, EVP_aes_256_ctr(), NULL, material, material + 32) == 1 &&
-        EVP_EncryptUpdate(ctx, bytes, &n, bytes, (int)length) == 1 && n == (int)length;
-    OPENSSL_cleanse(material, sizeof(material));
-    EVP_CIPHER_CTX_free(ctx);
-    return ok;
+    abort();
 }
 
-size_t vvssh_public(const void *pem, size_t length, const char *passphrase,
-                    uint8_t *out, size_t capacity)
+struct vvssh_key {
+    struct sshkey *value;
+    char *comment;
+    struct sshbuf *output;
+};
+
+void vvssh_free(VVSSHKey *key)
 {
-    if(!pem || !length || length > INT_MAX || !out)
-        return 0;
-    LIBSSH2_SESSION *session = libssh2_session_init();
-    if(!session)
-        return 0;
-    char *method = NULL;
-    unsigned char *pub = NULL;
-    size_t len = 0;
-    if(ssh2_pub_privkey(session, &method, &pub, &len, NULL, pem, length,
-                        passphrase ? passphrase : "") || !pub || len > capacity)
-        len = 0;
-    else
-        memcpy(out, pub, len);
-    if(pub)
-        libssh2_free(session, pub);
-    if(method)
-        libssh2_free(session, method);
-    libssh2_session_free(session);
-    return len;
+    if (!key)
+        return;
+    sshkey_free(key->value);
+    sshbuf_free(key->output);
+    free(key->comment);
+    free(key);
 }
 
-static EVP_PKEY *ml_key(const uint8_t *seed)
+VVSSHKey *vvssh_generate(const char *algorithm, const char *comment)
 {
-    OSSL_PARAM params[] = {
-        OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_ML_DSA_SEED, (void *)seed, 32),
-        OSSL_PARAM_END
-    };
-    EVP_PKEY *key = NULL;
-    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_from_name(NULL, "ML-DSA-44", NULL);
-    if(ctx && EVP_PKEY_fromdata_init(ctx) == 1 &&
-       EVP_PKEY_fromdata(ctx, &key, EVP_PKEY_KEYPAIR, params) != 1) {
-        EVP_PKEY_free(key);
-        key = NULL;
+    int type = sshkey_type_from_name(algorithm);
+    if (type != KEY_MLDSA44_ED25519 && type != KEY_ED25519 && type != KEY_RSA)
+        return NULL;
+    VVSSHKey *key = calloc(1, sizeof(*key));
+    if (!key || !(key->comment = strdup(comment)) ||
+        sshkey_generate(type, type == KEY_RSA ? 4096 : 0, &key->value) != 0) {
+        vvssh_free(key);
+        return NULL;
     }
-    EVP_PKEY_CTX_free(ctx);
     return key;
 }
 
-int vvssh_composite_public(const uint8_t seeds[64], uint8_t public_key[1344])
+// The public fields in a file can agree even when the private seed is wrong.
+// Prove the pair matches without accessing algorithm-specific key fields.
+static bool valid_pair(struct sshkey *key)
 {
-    EVP_PKEY *ml = ml_key(seeds);
-    EVP_PKEY *ed = EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, NULL, seeds + 32, 32);
-    size_t m = 1312, e = 32;
-    int ok = ml && ed &&
-        EVP_PKEY_get_octet_string_param(ml, OSSL_PKEY_PARAM_PUB_KEY, public_key, m, &m) == 1 &&
-        m == 1312 && EVP_PKEY_get_raw_public_key(ed, public_key + m, &e) == 1 && e == 32;
-    EVP_PKEY_free(ml);
-    EVP_PKEY_free(ed);
-    return ok;
+    unsigned char challenge[32], *signature = NULL;
+    size_t length = 0;
+    const char *algorithm = key->type == KEY_RSA ? "rsa-sha2-512" : sshkey_ssh_name(key);
+    arc4random_buf(challenge, sizeof(challenge));
+    bool valid = sshkey_sign(key, &signature, &length, challenge, sizeof(challenge),
+                             algorithm, NULL, NULL, 0) == 0 &&
+                 sshkey_verify(key, signature, length, challenge, sizeof(challenge),
+                               algorithm, 0, NULL) == 0;
+    free(signature);
+    return valid;
 }
 
-// OpenSSH 10.6 ssh-mldsa44-ed25519. Both signatures cover the same
-// domain-separated digest, with an empty SSH application context.
-static int composite_sign(LIBSSH2_SESSION *session, unsigned char **sig,
-                          size_t *sig_len, const unsigned char *data,
-                          size_t len, void **abstract)
+VVSSHKey *vvssh_read(const void *pem, size_t length, const char *passphrase,
+                     bool importing, bool *locked)
 {
-    static const char label[] = "COMPSIG-MLDSA44-Ed25519-SHA512";
-    static const char prefix[] = "CompositeAlgorithmSignatures2025";
-    unsigned char input[sizeof(prefix) - 1 + sizeof(label) + SHA512_DIGEST_LENGTH];
-    memcpy(input, prefix, sizeof(prefix) - 1);
-    memcpy(input + sizeof(prefix) - 1, label, sizeof(label)); // includes zero context length
-    if(!SHA512(data, len, input + sizeof(input) - SHA512_DIGEST_LENGTH))
-        return LIBSSH2_ERROR_PUBLICKEY_UNVERIFIED;
-    OSSL_PARAM params[] = {
-        OSSL_PARAM_octet_string(OSSL_SIGNATURE_PARAM_CONTEXT_STRING, (void *)label, sizeof(label) - 1),
-        OSSL_PARAM_END
-    };
-    const uint8_t *seeds = *abstract;
-    EVP_PKEY *ml = ml_key(seeds);
-    EVP_PKEY *ed = EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, NULL, seeds + 32, 32);
-    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
-    size_t m = 2420, e = 64;
-    unsigned char *result = SSH2_ALLOC(session, m + e);
-    int ok = ml && ed && ctx && result &&
-        EVP_DigestSignInit_ex(ctx, NULL, NULL, NULL, NULL, ml, params) == 1 &&
-        EVP_DigestSign(ctx, result, &m, input, sizeof(input)) == 1 && m == 2420 &&
-        EVP_MD_CTX_reset(ctx) == 1 &&
-        EVP_DigestSignInit(ctx, NULL, NULL, NULL, ed) == 1 &&
-        EVP_DigestSign(ctx, result + m, &e, input, sizeof(input)) == 1 && e == 64;
-    EVP_MD_CTX_free(ctx);
-    EVP_PKEY_free(ml);
-    EVP_PKEY_free(ed);
-    if(!ok) {
-        if(result)
-            SSH2_FREE(session, result);
-        return LIBSSH2_ERROR_PUBLICKEY_UNVERIFIED;
+    struct sshbuf *file = sshbuf_from(pem, length);
+    VVSSHKey *key = calloc(1, sizeof(*key));
+    if (locked)
+        *locked = false;
+    if (!file || !key)
+        goto fail;
+    // Both OpenSSH and PEM readers accept extra passwords for plaintext keys.
+    // Older saved credentials may have one, but new imports must be accurate.
+    if (importing && *passphrase && sshkey_parse_private_fileblob(file, "", NULL, NULL) == 0)
+        goto fail;
+    int result = sshkey_parse_private_fileblob(file, passphrase, &key->value, &key->comment);
+    if (locked)
+        *locked = result == SSH_ERR_KEY_WRONG_PASSPHRASE;
+    if (result != 0 || sshkey_is_cert(key->value) || !valid_pair(key->value))
+        goto fail;
+    sshbuf_free(file);
+    return key;
+fail:
+    sshbuf_free(file);
+    vvssh_free(key);
+    return NULL;
+}
+
+const char *vvssh_algorithm(const void *pem, size_t length)
+{
+    struct sshbuf *file = sshbuf_from(pem, length);
+    struct sshkey *key = NULL;
+    const char *name = NULL;
+    if (file && sshkey_parse_pubkey_from_private_fileblob_type(file, KEY_UNSPEC, &key) == 0)
+        name = sshkey_ssh_name(key); // Static OpenSSH algorithm table.
+    sshkey_free(key);
+    sshbuf_free(file);
+    return name;
+}
+
+char *vvssh_public(const VVSSHKey *key)
+{
+    struct sshbuf *text = sshbuf_new();
+    char *line = NULL;
+    if (text && sshkey_format_text(key->value, text) == 0)
+        line = sshbuf_dup_string(text);
+    sshbuf_free(text);
+    return line;
+}
+
+const uint8_t *vvssh_export(VVSSHKey *key, const char *passphrase, size_t *length)
+{
+    sshbuf_free(key->output);
+    key->output = sshbuf_new();
+    if (!key->output || sshkey_private_to_fileblob(key->value, key->output, passphrase,
+            key->comment ? key->comment : "", SSHKEY_PRIVATE_OPENSSH, "aes256-ctr", 24) != 0)
+        return NULL;
+    *length = sshbuf_len(key->output);
+    return sshbuf_ptr(key->output);
+}
+
+// libssh2 negotiates the algorithm (including RSA SHA-2) and supplies the
+// RFC 4252 section 7 request. It needs only the signature string contents.
+static int sign_request(LIBSSH2_SESSION *session, unsigned char **signature, size_t *length,
+                        const unsigned char *data, size_t count, void **context)
+{
+    struct sshbuf *request = sshbuf_from(data, count), *signed_data = NULL;
+    unsigned char *encoded = NULL, *raw = NULL;
+    char *method = NULL;
+    const char *algorithm;
+    size_t size = 0;
+    uint8_t message, signing;
+    int result = LIBSSH2_ERROR_PUBLICKEY_UNVERIFIED;
+    if (!request || sshbuf_skip_string(request) != 0 || // session ID
+        sshbuf_get_u8(request, &message) != 0 || message != 50 ||
+        sshbuf_skip_string(request) != 0 || // username
+        sshbuf_skip_string(request) != 0 || // service
+        sshbuf_skip_string(request) != 0 || // publickey
+        sshbuf_get_u8(request, &signing) != 0 || signing != 1 ||
+        sshbuf_get_cstring(request, &method, NULL) != 0 ||
+        !(algorithm = sshkey_sigalg_by_name(method)) ||
+        sshkey_sign(*context, &encoded, &size, data, count, algorithm, NULL, NULL, 0) != 0 ||
+        sshkey_check_sigtype(encoded, size, method) != 0 ||
+        !(signed_data = sshbuf_from(encoded, size)) || sshbuf_skip_string(signed_data) != 0 ||
+        sshbuf_get_string(signed_data, &raw, length) != 0 || sshbuf_len(signed_data) != 0)
+        goto done;
+    *signature = raw; // VVTerm sessions use libssh2's default malloc/free.
+    raw = NULL;
+    result = 0;
+done:
+    free(raw);
+    free(encoded);
+    free(method);
+    sshbuf_free(signed_data);
+    sshbuf_free(request);
+    return result;
+}
+
+int vvssh_authenticate(VVSSHKey *key, LIBSSH2_SESSION *session, const char *username,
+                       const char *public_line)
+{
+    struct sshkey *identity = NULL;
+    unsigned char *blob = NULL;
+    char *copy = NULL, *cursor;
+    size_t length = 0;
+    void *context = key->value;
+    int result = LIBSSH2_ERROR_PUBLICKEY_UNVERIFIED;
+    if (public_line && *public_line) {
+        cursor = copy = strdup(public_line);
+        identity = sshkey_new(KEY_UNSPEC);
+        if (!copy || !identity || sshkey_read(identity, &cursor) != 0 ||
+            !sshkey_equal_public(identity, key->value))
+            goto done;
     }
-    *sig = result;
-    *sig_len = m + e;
-    return 0;
-}
-
-int vvssh_composite_auth(LIBSSH2_SESSION *session, const char *username,
-                         const uint8_t *blob, size_t length, const uint8_t seeds[64])
-{
-    void *context = (void *)seeds;
-    return libssh2_userauth_publickey(session, username, blob, length, composite_sign, &context);
+    if (sshkey_to_blob(identity ? identity : key->value, &blob, &length) == 0)
+        result = libssh2_userauth_publickey(session, username, blob, length, sign_request, &context);
+done:
+    free(copy);
+    free(blob);
+    sshkey_free(identity);
+    return result;
 }

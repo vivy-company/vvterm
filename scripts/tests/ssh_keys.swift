@@ -40,22 +40,12 @@ struct SSHKeysCheck {
         let kex = String(cString: libssh2_session_methods(session, LIBSSH2_METHOD_KEX))
         precondition(kex == args[3])
         _ = try policy.isHybrid(kex)
-        let result: Int32
-        if let file = try SSHKeyGenerator.openSSHFile(key),
-           let seeds = try SSHKeyGenerator.compositeSeeds(file, passphrase: passphrase) {
-            result = file.publicBlob.withUnsafeBytes { pub in
-                seeds.withUnsafeBytes { secret in
-                    vvssh_composite_auth(session, NSUserName(), pub.bindMemory(to: UInt8.self).baseAddress,
-                                         pub.count, secret.bindMemory(to: UInt8.self).baseAddress)
-                }
-            }
-        } else {
-            let publicLine = try SSHKeyGenerator.inspect(key, passphrase: passphrase).publicKey
-            result = key.withUnsafeBytes { pem in
-                libssh2_userauth_publickey_frommemory(session, NSUserName(), NSUserName().utf8.count,
-                    publicLine, publicLine.utf8.count, pem.bindMemory(to: CChar.self).baseAddress, pem.count, passphrase)
-            }
-        }
+        let line = try SSHKeyGenerator.inspect(key, passphrase: passphrase).publicKey
+        let supplied = args[1] == "ecdsa" ? nil : Data(line.utf8)
+        let result = try SSHKeyGenerator.authenticate(
+            session: session, username: NSUserName(), privateKey: key,
+            publicKey: supplied, passphrase: passphrase
+        )
         precondition(result == 0, "SSH login failed \(result)")
         guard let sftp = libssh2_sftp_init(session) else { fatalError("SFTP failed") }
         libssh2_sftp_shutdown(sftp)

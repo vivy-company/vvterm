@@ -1,5 +1,5 @@
 #!/bin/bash
-# VVTerm vendor build (GhosttyKit + libssh2/OpenSSL)
+# VVTerm vendor build (GhosttyKit + OpenSSH keys + libssh2/OpenSSL)
 
 set -euo pipefail
 
@@ -10,6 +10,8 @@ VENDOR_GHOSTTY="$PROJECT_ROOT/Vendor/libghostty"
 VENDOR_SSH="$PROJECT_ROOT/Vendor/libssh2"
 BUILD_DIR_SSH="$PROJECT_ROOT/.build/ssh"
 
+OPENSSH_VERSION="10.6p2"
+OPENSSH_SHA256="9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b"
 OPENSSL_VERSION="3.5.10"
 OPENSSL_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 LIBSSH2_VERSION="3bfcaac57ec2d9f57f8bb2b4c39092c5caae54ae"
@@ -41,9 +43,9 @@ VVTerm Build Script
 Usage: $0 [command]
 
 Commands:
-  all       Build GhosttyKit + libssh2/OpenSSL (default)
+  all       Build GhosttyKit + OpenSSH keys + libssh2/OpenSSL (default)
   ghostty   Build GhosttyKit.xcframework
-  ssh       Build libssh2 + OpenSSL (macOS + iOS + simulator)
+  ssh       Build OpenSSH keys + libssh2 + OpenSSL (macOS + iOS + simulator)
   verify    Verify pinned sources and committed native artifact hashes
   clean     Remove .build + Vendor libraries
   help      Show this help message
@@ -70,6 +72,7 @@ check_deps_ghostty() {
 }
 
 check_deps_ssh() {
+    require_cmd patch
     require_cmd curl
     require_cmd tar
     require_cmd cmake
@@ -132,14 +135,32 @@ write_native_artifact_manifest() {
     )
 }
 
+verify_ssh_symbols() {
+    local libs="$VENDOR_SSH/$1/lib"
+    local collisions
+    # Darwin can silently bind a call to an incompatible function in another archive.
+    collisions="$(xcrun nm -gjU "$libs"/{libvvsshkeys,libssh2,libcrypto,libssl}.a \
+        | LC_ALL=C sort | uniq -d | sed '/^$/d')"
+    if [ -n "$collisions" ]; then
+        log_error "Duplicate SSH symbols for $1: $collisions"
+        return 1
+    fi
+}
+
 verify_native_sources() {
     validate_git_commit "${GHOSTTY_COMMIT}" || {
         log_error "GHOSTTY_COMMIT must be a full 40-character lowercase commit SHA"
         return 1
     }
+    validate_sha256 "${OPENSSH_SHA256}" || return 1
     validate_sha256 "${OPENSSL_SHA256}" || return 1
     validate_git_commit "${LIBSSH2_VERSION}" || return 1
     validate_sha256 "${LIBSSH2_SHA256}" || return 1
+
+    local platform
+    for platform in macos ios ios-simulator; do
+        verify_ssh_symbols "$platform"
+    done
 
     local vendored_ghostty_commit
     vendored_ghostty_commit="$(tr -d '[:space:]' < "${VENDOR_GHOSTTY}/VERSION")"
@@ -297,11 +318,20 @@ build_ghosttykit() (
     log_info "  iOS Simulator: $(ls -lh "${sim_lib}" | awk '{print $5}')"
 )
 
-# ---------- libssh2 / OpenSSL ----------
+# ---------- OpenSSH keys / libssh2 / OpenSSL ----------
 
 download_sources() {
     mkdir -p "${BUILD_DIR_SSH}"
     cd "${BUILD_DIR_SSH}"
+
+    log_info "Downloading and verifying OpenSSH ${OPENSSH_VERSION}..."
+    download_verified_archive \
+        "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-${OPENSSH_VERSION}.tar.gz" \
+        "openssh-${OPENSSH_VERSION}.tar.gz" \
+        "${OPENSSH_SHA256}"
+    rm -rf "openssh-${OPENSSH_VERSION}"
+    tar xzf "openssh-${OPENSSH_VERSION}.tar.gz"
+    patch -d "openssh-${OPENSSH_VERSION}" -p1 -F0 < "${SCRIPT_DIR}/ssh/openssh-keys.patch"
 
     log_info "Downloading and verifying OpenSSL ${OPENSSL_VERSION}..."
     download_verified_archive \
@@ -494,17 +524,49 @@ build_libssh2_simulator() {
 
 build_ssh_keys() {
     local platform="$1" sdk="$2" target="$3" build="$4"
-    local source="${BUILD_DIR_SSH}/libssh2-${LIBSSH2_VERSION}"
-    local output="${source}/build-${build}/VVSSHKeys.o"
-    xcrun --sdk "$sdk" clang -target "$target" -Os -Wall -Werror \
-        -DLIBSSH2_OPENSSL -DHAVE_CONFIG_H \
-        -I"$source/include" -I"$source/src" -I"$source/build-$build/src" \
-        -I"${BUILD_DIR_SSH}/openssl-$build/include" \
-        -c "${SCRIPT_DIR}/ssh/VVSSHKeys.c" -o "$output"
-    xcrun ar -rs "${VENDOR_SSH}/$platform/lib/libssh2.a" "$output"
+    local source="${BUILD_DIR_SSH}/openssh-${OPENSSH_VERSION}"
+    local output="${VENDOR_SSH}/$platform/lib/libvvsshkeys.a"
+    local units=(
+        sshkey sshbuf sshbuf-getput-basic sshbuf-getput-crypto sshbuf-misc
+        ssherr ssherr-libcrypto ssh-rsa ssh-ecdsa ssh-ed25519 ssh-mldsa-eddsa
+        libcrux-mlkem-mldsa ed25519-openssl digest-openssl cipher
+        cipher-chachapoly-libcrypto poly1305 match xmalloc
+        openbsd-compat/bcrypt_pbkdf openbsd-compat/blowfish openbsd-compat/explicit_bzero
+        openbsd-compat/freezero openbsd-compat/recallocarray
+        openbsd-compat/reallocarray openbsd-compat/base64 openbsd-compat/sha2
+    )
+    local flags=(
+        -target "$target" -Os -fvisibility=hidden -fno-strict-aliasing
+        -fstack-protector-strong -ftrivial-auto-var-init=zero -fno-builtin-memset
+        # libssh2 has different implementations with the same symbol names.
+        -Dchachapoly_crypt=vvopenssh_chachapoly_crypt
+        -Dchachapoly_get_length=vvopenssh_chachapoly_get_length
+        -Dpoly1305_auth=vvopenssh_poly1305_auth
+        -DOPENSSL_API_COMPAT=0x10100000L -I"$source"
+        -I"${BUILD_DIR_SSH}/openssl-$build/include" -I"${VENDOR_SSH}/$platform/include"
+    )
+    log_info "Building OpenSSH keys for $platform..."
+    mkdir -p "$source/$build-keys"
+    cd "$source/$build-keys"
+    local unit objects=()
+    for unit in "${units[@]}"; do
+        objects+=("${unit##*/}.o")
+        xcrun --sdk "$sdk" clang "${flags[@]}" -Wno-pointer-sign -Dssh_signal=signal -c "$source/$unit.c"
+    done
+    xcrun --sdk "$sdk" clang "${flags[@]}" -Wall -Werror -c "${SCRIPT_DIR}/ssh/VVSSHKeys.c"
+    xcrun libtool -static -o "$output" VVSSHKeys.o "${objects[@]}"
+    verify_ssh_symbols "$platform"
 }
 
 build_ssh_key_bridges() {
+    cd "${BUILD_DIR_SSH}/openssh-${OPENSSH_VERSION}"
+    # The key code uses the same arm64 Darwin ABI on all three targets.
+    # Disable login accounting headers absent from the iOS SDK.
+    CC=clang CFLAGS="-target arm64-apple-macos${MACOS_DEPLOYMENT_TARGET} -Os" \
+        CPPFLAGS="-I${BUILD_DIR_SSH}/openssl-macos/include" \
+        LDFLAGS="-L${VENDOR_SSH}/macos/lib" \
+        ./configure --disable-security-key --disable-pkcs11 --without-zlib
+    echo '#undef HAVE_UTMP_H' >> config.h
     build_ssh_keys macos macosx "arm64-apple-macos${MACOS_DEPLOYMENT_TARGET}" macos
     build_ssh_keys ios iphoneos "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}" ios
     build_ssh_keys ios-simulator iphonesimulator "arm64-apple-ios${IOS_DEPLOYMENT_TARGET}-simulator" simulator
@@ -529,7 +591,7 @@ EOF_MODULE
 }
 
 build_ssh() {
-    log_section "libssh2 + OpenSSL"
+    log_section "OpenSSH keys + libssh2 + OpenSSL"
     download_sources
     build_openssl_macos
     build_libssh2_macos

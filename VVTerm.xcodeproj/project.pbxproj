@@ -591,6 +591,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
 				MARKETING_VERSION = 3.3.4;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",
@@ -604,6 +605,7 @@
 					UIKit,
 				);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",
@@ -617,6 +619,7 @@
 					UIKit,
 				);
 				"OTHER_LDFLAGS[sdk=macosx*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",
@@ -712,6 +715,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
 				MARKETING_VERSION = 3.3.4;
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",
@@ -725,6 +729,7 @@
 					UIKit,
 				);
 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",
@@ -738,6 +743,7 @@
 					UIKit,
 				);
 				"OTHER_LDFLAGS[sdk=macosx*]" = (
+					"-lvvsshkeys",
 					"-lssh2",
 					"-lssl",
 					"-lcrypto",

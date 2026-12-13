@@ -1,12 +1,17 @@
 #pragma once
 #include <libssh2.h>
+#include <stdbool.h>
 #include <stdint.h>
 
-// Private libssh2 APIs stay inside the pinned native build.
-int vvssh_crypt(uint8_t *bytes, size_t length, const char *passphrase,
-                const uint8_t *salt, size_t salt_len, uint32_t rounds);
-size_t vvssh_public(const void *pem, size_t length, const char *passphrase,
-                    uint8_t *out, size_t capacity);
-int vvssh_composite_public(const uint8_t seeds[64], uint8_t public_key[1344]);
-int vvssh_composite_auth(LIBSSH2_SESSION *session, const char *username,
-                         const uint8_t *blob, size_t length, const uint8_t seeds[64]);
+// Keep OpenSSH types private to the native archive. Release each key after use.
+typedef struct vvssh_key VVSSHKey;
+VVSSHKey *vvssh_generate(const char *algorithm, const char *comment);
+VVSSHKey *vvssh_read(const void *pem, size_t length, const char *passphrase,
+                     bool importing, bool *locked);
+void vvssh_free(VVSSHKey *key);
+const char *vvssh_algorithm(const void *pem, size_t length);
+// Free the public line with free(). Exported bytes are owned by the key.
+char *vvssh_public(const VVSSHKey *key);
+const uint8_t *vvssh_export(VVSSHKey *key, const char *passphrase, size_t *length);
+int vvssh_authenticate(VVSSHKey *key, LIBSSH2_SESSION *session, const char *username,
+                       const char *public_line);

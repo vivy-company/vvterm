@@ -13,11 +13,12 @@ struct OpenSourceAttributionCatalogTests {
                 .appendingPathComponent("VVTerm/Resources/OpenSource/Licenses")
         )
 
-        #expect(documents.count == 19)
+        #expect(documents.count == 20)
         #expect(Set(documents.map(\.id)).count == documents.count)
         #expect(documents.allSatisfy { !$0.legalText.isEmpty })
         #expect(documents.allSatisfy { $0.attribution.projectURL.scheme == "https" })
         #expect(documents.contains { $0.id == "ghostty" })
+        #expect(documents.contains { $0.id == "openssh" && $0.legalText.contains("Cryspen") })
         #expect(documents.contains { $0.id == "nvidia-parakeet" })
         #expect(documents.contains { $0.id == "nerd-fonts" })
     }

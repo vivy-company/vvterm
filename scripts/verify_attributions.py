@@ -188,6 +188,12 @@ def verify_native_dependencies(
             "sourceSHA256": shell_value(source, "LIBSSH2_SHA256"),
         },
         {
+            "id": "openssh",
+            "sourceURL": "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/",
+            "version": shell_value(source, "OPENSSH_VERSION"),
+            "sourceSHA256": shell_value(source, "OPENSSH_SHA256"),
+        },
+        {
             "id": "openssl",
             "sourceURL": "https://www.openssl.org/source/",
             "version": shell_value(source, "OPENSSL_VERSION"),

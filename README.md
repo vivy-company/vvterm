@@ -11,7 +11,7 @@ Your servers, always with you.
 
 ![VVTerm macOS](/web/src/preview.png)
 
-VVTerm is an SSH terminal app for iOS and macOS. It uses Ghostty for terminal rendering, libssh2 and OpenSSL for SSH transport, CloudKit for sync, and Keychain for local credential storage.
+VVTerm is an SSH terminal app for iOS and macOS. It uses Ghostty for terminal rendering, libssh2 and OpenSSL for SSH transport, OpenSSH for key files and signing, CloudKit for sync, and Keychain for local credential storage.
 
 ## Installation
 
@@ -52,6 +52,12 @@ stops the build. The script replaces the macOS, iOS, and iOS Simulator libraries
 and the bundled terminfo files. Run `./scripts/build.sh verify` and
 `python3 scripts/verify_attributions.py` to check the result.
 
+Run `./scripts/build.sh ssh` to rebuild the SSH libraries. The build uses
+the key components of OpenSSH Portable and the [VVTerm patch](scripts/ssh/openssh-keys.patch).
+It limits bcrypt to 1,024 rounds and disables external key providers.
+The app uses libssh2 for SSH transport. On a Mac with OpenSSH 10.6 or later,
+run `bash scripts/tests/ssh_keys.sh` to test keys and SFTP with a local server.
+
 ## Project Structure
 
 ```text
@@ -83,6 +89,7 @@ Feature code uses four boundaries:
 
 - [libghostty](https://github.com/ghostty-org/ghostty) for terminal emulation and rendering
 - [libssh2](https://github.com/libssh2/libssh2) for SSH transport
+- [OpenSSH Portable](https://www.openssh.org/portable.html) for SSH key files and signatures
 - [OpenSSL](https://github.com/openssl/openssl) for cryptography
 
 Xcode resolves the Swift package dependencies in the project.

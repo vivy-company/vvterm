@@ -13,7 +13,9 @@ struct KeychainManagerSyncTests {
         let saved = await coordinator.generateAndStoreKey(name: "New", passphrase: pass, keyType: .composite)
         let entry = try #require(saved)
         let stored = try #require(try fixture.manager.getStoredSSHKeyData(for: entry.id))
-        #expect(try OpenSSHPrivateKey(stored.key).isEncrypted)
+        #expect(throws: SSHKeyGeneratorError.self) {
+            _ = try SSHKeyGenerator.inspect(stored.key, passphrase: nil)
+        }
         let invalid = await coordinator.storeImportedKey(
             name: "Wrong", privateKey: stored.key, passphrase: UUID().uuidString
         )

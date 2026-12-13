@@ -1,0 +1,25 @@
+--- a/sshkey.c
++++ b/sshkey.c
+@@ -76 +76 @@
+-#define	MAX_KDF_ROUNDS		(1<<20)
++#define	MAX_KDF_ROUNDS		1024
+@@ -773,2 +772,0 @@
+-	if ((k->flags & SSHKEY_FLAG_EXT) != 0)
+-		pkcs11_key_free(k);
+@@ -2231,6 +2229,2 @@
+-	if (sshkey_is_sk(key)) {
+-		r = sshsk_sign(sk_provider, key, sigp, lenp, data,
+-		    datalen, compat, sk_pin);
+-	} else if ((key->flags & SSHKEY_FLAG_EXT) != 0) {
+-		r = pkcs11_sign(key, sigp, lenp, data, datalen,
+-		    alg, sk_provider, sk_pin, compat);
++	if (sshkey_is_sk(key) || (key->flags & SSHKEY_FLAG_EXT) != 0) {
++		r = SSH_ERR_SIGN_ALG_UNSUPPORTED;
+@@ -3104 +3098,2 @@
+-	if (strcmp(kdfname, "none") == 0 && strcmp(ciphername, "none") != 0) {
++	if ((strcmp(kdfname, "none") == 0) != (strcmp(ciphername, "none") == 0) ||
++	    (strcmp(kdfname, "none") == 0 && sshbuf_len(kdf) != 0)) {
+@@ -3134 +3129,2 @@
+-		if (rounds > MAX_KDF_ROUNDS) {
++		if (rounds == 0 || rounds > MAX_KDF_ROUNDS || slen == 0 ||
++		    slen > 1024 || sshbuf_len(kdf) != 0) {
