@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Открыть VVTerm";
 "Open VVTerm from the Lock Screen." = "Открывайте VVTerm с экрана блокировки.";
+
+/* Server widgets */
+"Server" = "Сервер";
+"Servers" = "Серверы";
+"System Monitor" = "Монитор системы";
+"Terminal" = "Терминал";
+"Files" = "Файлы";
+"Stats" = "Статистика";
+"CPU" = "CPU";
+"Memory" = "Память";
+"Uptime" = "Время работы";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Ярлыки серверов";
+"Open Terminal, Files or Stats for a saved server." = "Откройте терминал, файлы или статистику сервера.";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro показывает загрузку ЦП, память и время последней проверки.";
+"Choose servers" = "Выбрать серверы";
+"Locked" = "Заблокировано";
+"Stats unavailable" = "Статистика недоступна";
+"Pro access expired" = "Срок Pro истёк";
+"Verify Pro in VVTerm" = "Проверьте Pro в VVTerm";
+"Open Stats to update" = "Откройте статистику для обновления";
+
+/* Widget setup */
+"View Plans" = "Посмотреть планы";
+"Edit Widget" = "Изменить виджет";
+"Tap to view plans or restore." = "Нажмите для выбора или восстановления.";
+"Edit the Lock Screen, then tap this widget." = "При настройке экрана блокировки нажмите на виджет.";
+"System Monitor requires Pro." = "Для мониторинга нужен Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Удерживайте виджет, нажмите «Изменить виджет» и выберите сервер.";
+"View plans or restore" = "Тарифы и восстановление";
+"Touch and hold this widget." = "Удерживайте этот виджет.";
+"Tap Edit Widget." = "Нажмите «Изменить виджет».";
+"Add Server" = "Добавить сервер";
+"Open VVTerm and save a server first." = "Откройте VVTerm и сохраните сервер.";
+"Metric" = "Показатель";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Хранилище";
+"Unavailable" = "Недоступно";

@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "VVTerm öffnen";
 "Open VVTerm from the Lock Screen." = "Öffne VVTerm vom Sperrbildschirm.";
+
+/* Server widgets */
+"Server" = "Server";
+"Servers" = "Server";
+"System Monitor" = "Systemmonitor";
+"Terminal" = "Terminal";
+"Files" = "Dateien";
+"Stats" = "Statistiken";
+"CPU" = "CPU";
+"Memory" = "Speicher";
+"Uptime" = "Laufzeit";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Serverkurzbefehle";
+"Open Terminal, Files or Stats for a saved server." = "Terminal, Dateien oder Statistiken eines Servers öffnen.";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro zeigt CPU, Speicher und die letzte Prüfung an.";
+"Choose servers" = "Server auswählen";
+"Locked" = "Gesperrt";
+"Stats unavailable" = "Keine Statistiken";
+"Pro access expired" = "Pro abgelaufen";
+"Verify Pro in VVTerm" = "Pro in VVTerm prüfen";
+"Open Stats to update" = "Zum Aktualisieren Statistiken öffnen";
+
+/* Widget setup */
+"View Plans" = "Pläne ansehen";
+"Edit Widget" = "Widget bearbeiten";
+"Tap to view plans or restore." = "Tippen für Tarife oder Wiederherstellung.";
+"Edit the Lock Screen, then tap this widget." = "Sperrbildschirm bearbeiten und auf das Widget tippen.";
+"System Monitor requires Pro." = "Systemmonitor erfordert Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Widget gedrückt halten, „Widget bearbeiten“ antippen und Server auswählen.";
+"View plans or restore" = "Tarife oder Wiederherstellung";
+"Touch and hold this widget." = "Dieses Widget gedrückt halten.";
+"Tap Edit Widget." = "Auf „Widget bearbeiten“ tippen.";
+"Add Server" = "Server hinzufügen";
+"Open VVTerm and save a server first." = "Zuerst VVTerm öffnen und einen Server speichern.";
+"Metric" = "Messwert";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Speicher";
+"Unavailable" = "Nicht verfügbar";

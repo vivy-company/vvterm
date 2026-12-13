@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "打开 VVTerm";
 "Open VVTerm from the Lock Screen." = "从锁定屏幕打开 VVTerm。";
+
+/* Server widgets */
+"Server" = "服务器";
+"Servers" = "服务器";
+"System Monitor" = "系统监视器";
+"Terminal" = "终端";
+"Files" = "文件";
+"Stats" = "统计";
+"CPU" = "CPU";
+"Memory" = "内存";
+"Uptime" = "运行时间";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "服务器快捷方式";
+"Open Terminal, Files or Stats for a saved server." = "打开已保存服务器的终端、文件或统计信息。";
+"See CPU, memory and the last check time with VVTerm Pro." = "使用 VVTerm Pro 查看 CPU、内存和上次检查时间。";
+"Choose servers" = "选择服务器";
+"Locked" = "已锁定";
+"Stats unavailable" = "统计信息不可用";
+"Pro access expired" = "Pro 已过期";
+"Verify Pro in VVTerm" = "在 VVTerm 中验证 Pro";
+"Open Stats to update" = "打开统计信息以更新";
+
+/* Widget setup */
+"View Plans" = "查看方案";
+"Edit Widget" = "编辑小组件";
+"Tap to view plans or restore." = "轻点查看方案或恢复购买。";
+"Edit the Lock Screen, then tap this widget." = "编辑锁定屏幕，然后轻点此小组件。";
+"System Monitor requires Pro." = "系统监视器需要 Pro。";
+"Hold this widget, tap Edit Widget, then choose a server." = "长按小组件，轻点“编辑小组件”，然后选择服务器。";
+"View plans or restore" = "查看方案或恢复购买";
+"Touch and hold this widget." = "长按此小组件。";
+"Tap Edit Widget." = "轻点“编辑小组件”。";
+"Add Server" = "添加服务器";
+"Open VVTerm and save a server first." = "请先打开 VVTerm 并保存服务器。";
+"Metric" = "指标";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "存储";
+"Unavailable" = "不可用";

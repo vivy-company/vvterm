@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Abrir VVTerm";
 "Open VVTerm from the Lock Screen." = "Abre VVTerm desde la pantalla bloqueada.";
+
+/* Server widgets */
+"Server" = "Servidor";
+"Servers" = "Servidores";
+"System Monitor" = "Monitor del sistema";
+"Terminal" = "Terminal";
+"Files" = "Archivos";
+"Stats" = "Estadísticas";
+"CPU" = "CPU";
+"Memory" = "Memoria";
+"Uptime" = "Tiempo activo";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Atajos de servidores";
+"Open Terminal, Files or Stats for a saved server." = "Abre la terminal, los archivos o las estadísticas del servidor.";
+"See CPU, memory and the last check time with VVTerm Pro." = "Consulta CPU, memoria y hora de la última revisión con VVTerm Pro.";
+"Choose servers" = "Elegir servidores";
+"Locked" = "Bloqueado";
+"Stats unavailable" = "Sin estadísticas";
+"Pro access expired" = "Pro ha caducado";
+"Verify Pro in VVTerm" = "Verifica Pro en VVTerm";
+"Open Stats to update" = "Abre Estadísticas para actualizar";
+
+/* Widget setup */
+"View Plans" = "Ver planes";
+"Edit Widget" = "Editar widget";
+"Tap to view plans or restore." = "Toca para ver planes o restaurar.";
+"Edit the Lock Screen, then tap this widget." = "Edita la pantalla de bloqueo y toca el widget.";
+"System Monitor requires Pro." = "El monitor requiere Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Mantén pulsado el widget, toca Editar widget y elige un servidor.";
+"View plans or restore" = "Ver planes o restaurar";
+"Touch and hold this widget." = "Mantén pulsado este widget.";
+"Tap Edit Widget." = "Toca Editar widget.";
+"Add Server" = "Añadir servidor";
+"Open VVTerm and save a server first." = "Primero abre VVTerm y guarda un servidor.";
+"Metric" = "Métrica";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Almacenamiento";
+"Unavailable" = "No disponible";

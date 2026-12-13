@@ -315,7 +315,7 @@ extension ServerTerminalRoute {
         fileBrowser.disconnect(serverId: server.id)
         fileTabs.disconnect(serverId: server.id)
         tabManager.disconnectServer(server.id)
-        dismissIfContextEnded()
+        leaveRoute()
     }
 
     @ViewBuilder

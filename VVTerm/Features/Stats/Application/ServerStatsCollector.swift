@@ -99,7 +99,13 @@ final class ServerStatsCollector: ObservableObject {
         pendingApprovalReference
     }
 
-    init(dependencies: ServerStatsCollectorDependencies) {
+    let onSample: @MainActor (ServerStats, UUID) -> Void
+
+    init(
+        dependencies: ServerStatsCollectorDependencies,
+        onSample: @escaping @MainActor (ServerStats, UUID) -> Void = { _, _ in }
+    ) {
+        self.onSample = onSample
         self.dependencies = dependencies
     }
 

@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "VVTerm 열기";
 "Open VVTerm from the Lock Screen." = "잠금 화면에서 VVTerm을 엽니다.";
+
+/* Server widgets */
+"Server" = "서버";
+"Servers" = "서버";
+"System Monitor" = "시스템 모니터";
+"Terminal" = "터미널";
+"Files" = "파일";
+"Stats" = "통계";
+"CPU" = "CPU";
+"Memory" = "메모리";
+"Uptime" = "가동 시간";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "서버 단축키";
+"Open Terminal, Files or Stats for a saved server." = "서버의 터미널, 파일 또는 통계를 엽니다.";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro에서 CPU, 메모리 및 마지막 확인 시간을 봅니다.";
+"Choose servers" = "서버 선택";
+"Locked" = "잠김";
+"Stats unavailable" = "통계 사용 불가";
+"Pro access expired" = "Pro 만료";
+"Verify Pro in VVTerm" = "VVTerm에서 Pro 확인";
+"Open Stats to update" = "통계를 열어 업데이트";
+
+/* Widget setup */
+"View Plans" = "플랜 보기";
+"Edit Widget" = "위젯 편집";
+"Tap to view plans or restore." = "탭하여 요금제 보기 또는 복원";
+"Edit the Lock Screen, then tap this widget." = "잠금 화면을 편집한 후 이 위젯을 탭하세요.";
+"System Monitor requires Pro." = "시스템 모니터는 Pro가 필요합니다.";
+"Hold this widget, tap Edit Widget, then choose a server." = "위젯을 길게 누르고 위젯 편집을 탭한 후 서버를 선택하세요.";
+"View plans or restore" = "요금제 보기 또는 복원";
+"Touch and hold this widget." = "이 위젯을 길게 누르세요.";
+"Tap Edit Widget." = "위젯 편집을 탭하세요.";
+"Add Server" = "서버 추가";
+"Open VVTerm and save a server first." = "먼저 VVTerm에서 서버를 저장하세요.";
+"Metric" = "측정 항목";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "저장소";
+"Unavailable" = "사용 불가";

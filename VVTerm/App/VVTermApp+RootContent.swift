@@ -227,6 +227,10 @@ extension VVTermApp {
         #endif
     }
 
+    private var monitorsWidgets: Bool {
+        scenePhase == .active && storeManager.isPro && !appLockManager.fullAppLockEnabled
+    }
+
     private var iOSAppContent: some View {
         iOSContentView(
             serverManager: serverManager,
@@ -280,6 +284,13 @@ extension VVTermApp {
             }
             #if os(iOS)
             iOSHostedEnvironmentBag.apply(to: root, locale: appLocale, privacyModeEnabled: privacyModeEnabled)
+                .onChange(of: privacyModeEnabled) { widgetRefresh.sync.privacyMode = $0 }
+                .onChange(of: scenePhase) { phase in
+                    if phase == .background { statsRuntimeStore.stopForBackground() }
+                }
+                .task(id: monitorsWidgets) {
+                    if monitorsWidgets { await widgetRefresh.monitor(using: statsRuntimeStore) }
+                }
             #else
             root
                 .environment(\.locale, appLocale)
@@ -295,7 +306,11 @@ extension VVTermApp {
                 .environmentObject(knownHostSettingsCoordinator)
             #endif
         }
-        #if os(macOS)
+        #if os(iOS)
+        .backgroundTask(.appRefresh(ServerWidgetData.taskID)) { [widgetRefresh, statsRuntimeStore] in
+            await widgetRefresh.run(using: statsRuntimeStore)
+        }
+        #elseif os(macOS)
         .onChange(of: terminalNotificationNavigation.pending) { destination in
             guard destination != nil else { return }
             if !MainWindowChromeBridge.bringMainWindowForward(in: NSApp.orderedWindows + NSApp.windows) {

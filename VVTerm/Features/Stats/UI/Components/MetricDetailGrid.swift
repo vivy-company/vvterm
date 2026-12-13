@@ -265,7 +265,7 @@ struct ProcessBadge: View {
             .lineLimit(1)
             .minimumScaleFactor(0.68)
 
-            MiniMeter(value: min(value / 100, 1), color: color, style: style)
+            MiniMeter(value: min(value / 100, 1), color: color, track: style.meterTrack)
                 .frame(width: 54)
         }
         .frame(width: 62, alignment: .trailing)

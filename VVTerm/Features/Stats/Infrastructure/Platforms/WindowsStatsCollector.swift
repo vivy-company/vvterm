@@ -12,6 +12,7 @@ nonisolated struct WindowsStatsCollector: PlatformStatsCollector {
     private let processCountTimeout: Duration = .seconds(6)
     let networkTimeout: Duration = .seconds(6)
     let topProcessesTimeout: Duration = .seconds(8)
+    static let volumesScript = "Get-PSDrive -PSProvider FileSystem | Where-Object {$_.Used -gt 0} | ForEach-Object { Write-Output ('{0}|{1}|{2}' -f $_.Name, $_.Used, ($_.Used + $_.Free)) }"
     let volumesTimeout: Duration = .seconds(6)
     let gpuTimeout: Duration = .seconds(8)
     private let periodicProcessLimit = 24
@@ -289,7 +290,7 @@ nonisolated struct WindowsStatsCollector: PlatformStatsCollector {
             }
         } else if let volumeOutput = try? await executePowerShell(
             using: client,
-            script: "Get-PSDrive -PSProvider FileSystem | Where-Object {$_.Used -gt 0} | ForEach-Object { Write-Output ('{0}|{1}|{2}' -f $_.Name, $_.Used, ($_.Used + $_.Free)) }",
+            script: Self.volumesScript,
             timeout: volumesTimeout,
             probeName: "volumes"
         ) {

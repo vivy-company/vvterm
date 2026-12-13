@@ -41,7 +41,8 @@ extension AppComposition {
         keychainManager: KeychainManager,
         knownHostsManager: KnownHostsManager,
         connectionOperations: SSHConnectionOperationService,
-        sshClientFactory: SSHClientFactory
+        sshClientFactory: SSHClientFactory,
+        onSample: @escaping @MainActor (ServerStats, UUID) -> Void = { _, _ in }
     ) -> @MainActor () -> ServerStatsCollector {
         let dependencies = ServerStatsCollectorDependencies.live(
             keychainManager: keychainManager,
@@ -50,7 +51,7 @@ extension AppComposition {
             sshClientFactory: sshClientFactory
         )
         return {
-            ServerStatsCollector(dependencies: dependencies)
+            ServerStatsCollector(dependencies: dependencies, onSample: onSample)
         }
     }
 

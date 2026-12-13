@@ -22,6 +22,7 @@ struct AppComposition {
     let terminalThemeManager: TerminalThemeManager
     let terminalAccessoryPreferencesManager: TerminalAccessoryPreferencesManager
     #if os(iOS)
+    let widgetRefresh: ServerWidgetRefresh
     let terminalFloatingControlPreferencesStore: TerminalFloatingControlPreferencesStore
     #endif
     let statsPreferencesStore: PreferencesStore
@@ -261,15 +262,23 @@ struct AppComposition {
         #endif
         let viewTabConfigurationManager = ViewTabConfigurationManager(defaults: defaults)
         let (voiceModelManagers, voiceInputRuntimeStore) = Self.makeVoiceServices(defaults: defaults)
+        #if os(iOS)
+        widgetRefresh = ServerWidgetRefresh(
+            servers: serverManager, lock: appLockManager, store: storeManager, defaults: defaults,
+            probe: WidgetStatsProbe(keychain: keychainManager, hosts: knownHostsManager,
+                                    factory: sshClientFactory, connections: connectionOperations)
+        )
+        let onSample = widgetRefresh.sync.publish
+        #else
+        let onSample: @MainActor (ServerStats, UUID) -> Void = { _, _ in }
+        #endif
         let makeStatsCollector = Self.makeStatsCollectorFactory(
             keychainManager: keychainManager,
             knownHostsManager: knownHostsManager,
             connectionOperations: connectionOperations,
-            sshClientFactory: sshClientFactory
+            sshClientFactory: sshClientFactory, onSample: onSample
         )
-        let statsRuntimeStore = ServerStatsRuntimeStore(
-            makeCollector: makeStatsCollector
-        )
+        let statsRuntimeStore = ServerStatsRuntimeStore(makeCollector: makeStatsCollector)
         self.terminalSecurityActions = Self.makeTerminalSecurityActions(
             keychainManager: keychainManager,
             knownHostsManager: knownHostsManager

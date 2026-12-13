@@ -69,6 +69,7 @@ struct VVTermApp: App {
             wrappedValue: composition.terminalAccessoryPreferencesManager
         )
         #if os(iOS)
+        widgetRefresh = composition.widgetRefresh
         _terminalFloatingControlPreferencesStore = StateObject(
             wrappedValue: composition.terminalFloatingControlPreferencesStore
         )
@@ -118,6 +119,8 @@ struct VVTermApp: App {
     @StateObject var ghosttyApp: GhosttyRuntime
     @StateObject var terminalNotificationNavigation: TerminalNotificationNavigationStore
     #if os(iOS)
+    @Environment(\.scenePhase) var scenePhase
+    let widgetRefresh: ServerWidgetRefresh
     @StateObject var screenAwakeCoordinator = TerminalScreenAwakeCoordinator()
     #endif
     @StateObject var appLockManager: AppLockManager
@@ -149,7 +152,7 @@ struct VVTermApp: App {
     @StateObject var syncSettingsCoordinator: SyncSettingsCoordinator
     @StateObject var sshKeySettingsCoordinator: SSHKeySettingsCoordinator
     @StateObject var knownHostSettingsCoordinator: KnownHostSettingsCoordinator
-    private let statsRuntimeStore: ServerStatsRuntimeStore
+    let statsRuntimeStore: ServerStatsRuntimeStore
     let makeLocalDiscoveryManager: LocalSSHDiscoveryManagerFactory
     let serverFormDependencies: ServerFormDependencies
     let voiceModelManagers: VoiceSettingsModelManagerOwner

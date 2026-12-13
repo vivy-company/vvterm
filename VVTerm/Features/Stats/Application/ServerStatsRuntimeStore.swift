@@ -23,6 +23,17 @@ final class ServerStatsRuntimeStore {
         return collector
     }
 
+    func isCollecting(for id: UUID) -> Bool {
+        collectorsByServerID[id]?.isCollecting == true
+    }
+
+    func stopForBackground() {
+        // Cancel suspended polls, including those retained by a previously selected tab.
+        for collector in collectorsByServerID.values where collector.activeAttempt != nil {
+            collector.stopCollecting()
+        }
+    }
+
     func releaseCollector(for serverID: UUID) {
         collectorsByServerID.removeValue(forKey: serverID)?.stopCollecting()
     }

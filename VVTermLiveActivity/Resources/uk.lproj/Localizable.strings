@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Відкрити VVTerm";
 "Open VVTerm from the Lock Screen." = "Відкривайте VVTerm з екрана блокування.";
+
+/* Server widgets */
+"Server" = "Сервер";
+"Servers" = "Сервери";
+"System Monitor" = "Системний монітор";
+"Terminal" = "Термінал";
+"Files" = "Файли";
+"Stats" = "Статистика";
+"CPU" = "CPU";
+"Memory" = "Пам'ять";
+"Uptime" = "Час роботи";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Ярлики серверів";
+"Open Terminal, Files or Stats for a saved server." = "Відкрийте термінал, файли або статистику сервера.";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro показує завантаження ЦП, пам’ять і час останньої перевірки.";
+"Choose servers" = "Вибрати сервери";
+"Locked" = "Заблоковано";
+"Stats unavailable" = "Статистика недоступна";
+"Pro access expired" = "Термін дії Pro минув";
+"Verify Pro in VVTerm" = "Перевірте Pro у VVTerm";
+"Open Stats to update" = "Відкрийте статистику для оновлення";
+
+/* Widget setup */
+"View Plans" = "Переглянути плани";
+"Edit Widget" = "Змінити віджет";
+"Tap to view plans or restore." = "Торкніться для вибору чи відновлення.";
+"Edit the Lock Screen, then tap this widget." = "Під час зміни замкненого екрана торкніться віджета.";
+"System Monitor requires Pro." = "Для моніторингу потрібен Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Утримуйте віджет, торкніться «Змінити віджет» і виберіть сервер.";
+"View plans or restore" = "Плани й відновлення";
+"Touch and hold this widget." = "Утримуйте цей віджет.";
+"Tap Edit Widget." = "Торкніться «Змінити віджет».";
+"Add Server" = "Додати сервер";
+"Open VVTerm and save a server first." = "Відкрийте VVTerm і збережіть сервер.";
+"Metric" = "Показник";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Сховище";
+"Unavailable" = "Недоступно";

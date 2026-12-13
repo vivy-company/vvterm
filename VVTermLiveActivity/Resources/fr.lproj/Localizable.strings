@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Ouvrir VVTerm";
 "Open VVTerm from the Lock Screen." = "Ouvrez VVTerm depuis l’écran verrouillé.";
+
+/* Server widgets */
+"Server" = "Serveur";
+"Servers" = "Serveurs";
+"System Monitor" = "Moniteur système";
+"Terminal" = "Terminal";
+"Files" = "Fichiers";
+"Stats" = "Statistiques";
+"CPU" = "CPU";
+"Memory" = "Mémoire";
+"Uptime" = "Temps de service";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Raccourcis de serveurs";
+"Open Terminal, Files or Stats for a saved server." = "Ouvrez le terminal, les fichiers ou les statistiques d’un serveur.";
+"See CPU, memory and the last check time with VVTerm Pro." = "Consultez le processeur, la mémoire et la dernière vérification avec VVTerm Pro.";
+"Choose servers" = "Choisir les serveurs";
+"Locked" = "Verrouillé";
+"Stats unavailable" = "Statistiques indisponibles";
+"Pro access expired" = "Accès Pro expiré";
+"Verify Pro in VVTerm" = "Vérifiez Pro dans VVTerm";
+"Open Stats to update" = "Ouvrez Statistiques pour actualiser";
+
+/* Widget setup */
+"View Plans" = "Voir les offres";
+"Edit Widget" = "Modifier le widget";
+"Tap to view plans or restore." = "Touchez pour voir les offres ou restaurer.";
+"Edit the Lock Screen, then tap this widget." = "Modifiez l’écran verrouillé et touchez le widget.";
+"System Monitor requires Pro." = "Le moniteur nécessite Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Maintenez le widget, touchez Modifier le widget et choisissez un serveur.";
+"View plans or restore" = "Offres ou restauration";
+"Touch and hold this widget." = "Appuyez longuement sur le widget.";
+"Tap Edit Widget." = "Touchez Modifier le widget.";
+"Add Server" = "Ajouter un serveur";
+"Open VVTerm and save a server first." = "Ouvrez VVTerm et enregistrez un serveur.";
+"Metric" = "Indicateur";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Stockage";
+"Unavailable" = "Indisponible";

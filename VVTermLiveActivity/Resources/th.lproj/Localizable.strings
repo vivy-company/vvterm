@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "เปิด VVTerm";
 "Open VVTerm from the Lock Screen." = "เปิด VVTerm จากหน้าจอล็อค";
+
+/* Server widgets */
+"Server" = "เซิร์ฟเวอร์";
+"Servers" = "เซิร์ฟเวอร์";
+"System Monitor" = "ตัวตรวจสอบระบบ";
+"Terminal" = "เทอร์มินัล";
+"Files" = "ไฟล์";
+"Stats" = "สถิติ";
+"CPU" = "CPU";
+"Memory" = "หน่วยความจำ";
+"Uptime" = "เวลาทำงาน";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "ทางลัดเซิร์ฟเวอร์";
+"Open Terminal, Files or Stats for a saved server." = "เปิดเทอร์มินัล ไฟล์ หรือสถิติของเซิร์ฟเวอร์";
+"See CPU, memory and the last check time with VVTerm Pro." = "ดู CPU หน่วยความจำ และเวลาตรวจสอบล่าสุดด้วย VVTerm Pro";
+"Choose servers" = "เลือกเซิร์ฟเวอร์";
+"Locked" = "ล็อกอยู่";
+"Stats unavailable" = "ไม่มีสถิติ";
+"Pro access expired" = "Pro หมดอายุ";
+"Verify Pro in VVTerm" = "ตรวจสอบ Pro ใน VVTerm";
+"Open Stats to update" = "เปิดสถิติเพื่ออัปเดต";
+
+/* Widget setup */
+"View Plans" = "ดูแพ็กเกจ";
+"Edit Widget" = "แก้ไขวิดเจ็ต";
+"Tap to view plans or restore." = "แตะเพื่อดูแผนหรือกู้คืน";
+"Edit the Lock Screen, then tap this widget." = "แก้ไขหน้าจอล็อคแล้วแตะวิดเจ็ตนี้";
+"System Monitor requires Pro." = "ตัวตรวจสอบระบบต้องใช้ Pro";
+"Hold this widget, tap Edit Widget, then choose a server." = "แตะวิดเจ็ตค้างไว้ แตะแก้ไขวิดเจ็ต แล้วเลือกเซิร์ฟเวอร์";
+"View plans or restore" = "ดูแผนหรือกู้คืน";
+"Touch and hold this widget." = "แตะวิดเจ็ตนี้ค้างไว้";
+"Tap Edit Widget." = "แตะแก้ไขวิดเจ็ต";
+"Add Server" = "เพิ่มเซิร์ฟเวอร์";
+"Open VVTerm and save a server first." = "เปิด VVTerm และบันทึกเซิร์ฟเวอร์ก่อน";
+"Metric" = "ตัวชี้วัด";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "ที่เก็บข้อมูล";
+"Unavailable" = "ไม่พร้อมใช้งาน";

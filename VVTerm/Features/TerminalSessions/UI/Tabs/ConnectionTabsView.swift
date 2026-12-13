@@ -64,6 +64,7 @@ struct ConnectionTerminalContainer: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var viewTabConfig: ViewTabConfigurationManager
     #if os(iOS)
+    @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var floatingControlPreferencesStore:
         TerminalFloatingControlPreferencesStore
     #endif

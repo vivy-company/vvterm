@@ -219,6 +219,27 @@ final class ServerStatsCollectorLifecycleTests: XCTestCase {
     }
 
     @MainActor
+    func testBackgroundStopsPausedStatsAndResumeUsesANewConnection() async throws {
+        let factory = StatsTestSessionFactory(behaviors: [])
+        let store = ServerStatsRuntimeStore { self.makeCollector(factory: factory) }
+        let target = StatsTestTarget()
+        let collector = store.collector(for: target.serverID)
+        await collector.startCollecting(for: target)
+        let first = try XCTUnwrap(factory.sessions.first)
+        await first.runStarted.wait()
+        XCTAssertTrue(store.isCollecting(for: target.serverID))
+        collector.pauseCollecting()
+        store.stopForBackground()
+        XCTAssertNil(collector.activeAttempt)
+        await first.disconnected.wait()
+        await collector.startCollecting(for: target)
+        XCTAssertEqual(factory.sessions.count, 2)
+        XCTAssertTrue(store.isCollecting(for: target.serverID))
+        store.stopForBackground()
+        XCTAssertFalse(store.isCollecting(for: target.serverID))
+    }
+
+    @MainActor
     func testRuntimeStoreReleaseStopsOwnedSessionExactlyOnce() async throws {
         let runGate = StatsTestGate<Void>()
         let factory = StatsTestSessionFactory(behaviors: [.suspended(runGate)])

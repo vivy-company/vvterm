@@ -20,6 +20,14 @@
   <array>
     <dict>
       <key>CFBundleURLName</key>
+      <string>app.vivy.VivyTerm.widget</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>vvterm-widget</string>
+      </array>
+    </dict>
+    <dict>
+      <key>CFBundleURLName</key>
       <string>app.vivy.VivyTerm.cloudflare</string>
       <key>CFBundleURLSchemes</key>
       <array>
@@ -86,8 +94,13 @@
     <true/>
 
     <!-- Background modes -->
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>app.vivy.VivyTerm.widgetStats</string>
+    </array>
     <key>UIBackgroundModes</key>
     <array>
+        <string>fetch</string>
         <string>remote-notification</string>
     </array>
 

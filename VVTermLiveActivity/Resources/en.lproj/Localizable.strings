@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Open VVTerm";
 "Open VVTerm from the Lock Screen." = "Open VVTerm from the Lock Screen.";
+
+/* Server widgets */
+"Server" = "Server";
+"Servers" = "Servers";
+"System Monitor" = "System Monitor";
+"Terminal" = "Terminal";
+"Files" = "Files";
+"Stats" = "Stats";
+"CPU" = "CPU";
+"Memory" = "Memory";
+"Uptime" = "Uptime";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Server Shortcuts";
+"Open Terminal, Files or Stats for a saved server." = "Open Terminal, Files or Stats for a saved server.";
+"See CPU, memory and the last check time with VVTerm Pro." = "See CPU, memory and the last check time with VVTerm Pro.";
+"Choose servers" = "Choose servers";
+"Locked" = "Locked";
+"Stats unavailable" = "Stats unavailable";
+"Pro access expired" = "Pro access expired";
+"Verify Pro in VVTerm" = "Verify Pro in VVTerm";
+"Open Stats to update" = "Open Stats to update";
+
+/* Widget setup */
+"View Plans" = "View Plans";
+"Edit Widget" = "Edit Widget";
+"Tap to view plans or restore." = "Tap to view plans or restore.";
+"Edit the Lock Screen, then tap this widget." = "Edit the Lock Screen, then tap this widget.";
+"System Monitor requires Pro." = "System Monitor requires Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Hold this widget, tap Edit Widget, then choose a server.";
+"View plans or restore" = "View plans or restore";
+"Touch and hold this widget." = "Touch and hold this widget.";
+"Tap Edit Widget." = "Tap Edit Widget.";
+"Add Server" = "Add Server";
+"Open VVTerm and save a server first." = "Open VVTerm and save a server first.";
+"Metric" = "Metric";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Storage";
+"Unavailable" = "Unavailable";

@@ -111,7 +111,8 @@ extension ConnectionTerminalContainer {
                 backgroundColor: backgroundColor,
                 sharedClientProvider: { tabManager.transportCoordinator.sharedStatsClient(for: server.id) },
                 dependencies: statsDependencies,
-                isDockerUnlocked: storeManager.allowsProFeatures
+                isDockerUnlocked: storeManager.allowsProFeatures,
+                isActive: scenePhase == .active
             )
             .zIndex(1)
         }

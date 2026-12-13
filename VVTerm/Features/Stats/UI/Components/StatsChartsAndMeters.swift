@@ -89,14 +89,14 @@ struct NetworkLineChart: View {
                             .frame(height: 1)
                             .frame(maxHeight: .infinity, alignment: .center)
 
-                        NetworkAreaShape(points: txPoints)
+                        StatsAreaShape(points: txPoints)
                             .fill(networkGradient(.orange, opacity: 0.14))
-                        NetworkAreaShape(points: rxPoints)
+                        StatsAreaShape(points: rxPoints)
                             .fill(networkGradient(.cyan, opacity: 0.22))
 
-                        NetworkLineShape(points: txPoints)
+                        StatsLineShape(points: txPoints)
                             .stroke(Color.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                        NetworkLineShape(points: rxPoints)
+                        StatsLineShape(points: rxPoints)
                             .stroke(Color.cyan, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     }
                 } else {
@@ -133,75 +133,6 @@ struct NetworkLineChart: View {
             colors: [color.opacity(opacity), color.opacity(0.02)],
             startPoint: .top,
             endPoint: .bottom
-        )
-    }
-}
-
-private nonisolated struct NetworkLineShape: Shape {
-    let points: [CGPoint]
-
-    func path(in rect: CGRect) -> Path {
-        NetworkPath.smoothLine(points)
-    }
-}
-
-private nonisolated struct NetworkAreaShape: Shape {
-    let points: [CGPoint]
-
-    func path(in rect: CGRect) -> Path {
-        guard points.count >= 2 else { return Path() }
-        var path = NetworkPath.smoothLine(points)
-        if let first = points.first, let last = points.last {
-            path.addLine(to: CGPoint(x: last.x, y: rect.maxY))
-            path.addLine(to: CGPoint(x: first.x, y: rect.maxY))
-            path.closeSubpath()
-        }
-        return path
-    }
-}
-
-private nonisolated enum NetworkPath {
-    static func smoothLine(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-
-        guard points.count > 2 else {
-            points.dropFirst().forEach { path.addLine(to: $0) }
-            return path
-        }
-
-        for index in 0..<(points.count - 1) {
-            let previous = points[max(index - 1, 0)]
-            let current = points[index]
-            let next = points[index + 1]
-            let following = points[min(index + 2, points.count - 1)]
-            let controlA = clampedControlPoint(
-                CGPoint(
-                    x: current.x + (next.x - previous.x) / 6,
-                    y: current.y + (next.y - previous.y) / 6
-                ),
-                between: current,
-                and: next
-            )
-            let controlB = clampedControlPoint(
-                CGPoint(
-                    x: next.x - (following.x - current.x) / 6,
-                    y: next.y - (following.y - current.y) / 6
-                ),
-                between: current,
-                and: next
-            )
-            path.addCurve(to: next, control1: controlA, control2: controlB)
-        }
-
-        return path
-    }
-
-    private static func clampedControlPoint(_ point: CGPoint, between start: CGPoint, and end: CGPoint) -> CGPoint {
-        CGPoint(
-            x: min(max(point.x, min(start.x, end.x)), max(start.x, end.x)),
-            y: min(max(point.y, min(start.y, end.y)), max(start.y, end.y))
         )
     }
 }
@@ -290,24 +221,6 @@ struct SegmentedCapacityBar: View {
             }
         }
         .frame(height: 9)
-    }
-}
-
-struct MiniMeter: View {
-    let value: Double
-    let color: Color
-    let style: StatsVisualStyle
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(style.meterTrack)
-
-            Capsule()
-                .fill(color)
-                .scaleEffect(x: min(max(value, 0), 1), y: 1, anchor: .leading)
-        }
-        .frame(height: 6)
     }
 }
 

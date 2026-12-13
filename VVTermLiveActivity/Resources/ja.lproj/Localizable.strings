@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "VVTermを開く";
 "Open VVTerm from the Lock Screen." = "ロック画面からVVTermを開きます。";
+
+/* Server widgets */
+"Server" = "サーバー";
+"Servers" = "サーバー";
+"System Monitor" = "システムモニタ";
+"Terminal" = "ターミナル";
+"Files" = "ファイル";
+"Stats" = "統計";
+"CPU" = "CPU";
+"Memory" = "メモリ";
+"Uptime" = "稼働時間";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "サーバのショートカット";
+"Open Terminal, Files or Stats for a saved server." = "サーバのターミナル、ファイル、統計を開きます。";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro で CPU、メモリ、最終確認時刻を表示します。";
+"Choose servers" = "サーバを選択";
+"Locked" = "ロック中";
+"Stats unavailable" = "統計は利用できません";
+"Pro access expired" = "Pro の期限切れ";
+"Verify Pro in VVTerm" = "VVTerm で Pro を確認";
+"Open Stats to update" = "統計を開いて更新";
+
+/* Widget setup */
+"View Plans" = "プランを見る";
+"Edit Widget" = "ウィジェットを編集";
+"Tap to view plans or restore." = "タップしてプランを表示または復元。";
+"Edit the Lock Screen, then tap this widget." = "ロック画面を編集してこのウィジェットをタップ。";
+"System Monitor requires Pro." = "システムモニタには Pro が必要です。";
+"Hold this widget, tap Edit Widget, then choose a server." = "長押しして「ウィジェットを編集」をタップし、サーバを選択します。";
+"View plans or restore" = "プランの表示または復元";
+"Touch and hold this widget." = "このウィジェットを長押しします。";
+"Tap Edit Widget." = "「ウィジェットを編集」をタップします。";
+"Add Server" = "サーバーを追加";
+"Open VVTerm and save a server first." = "まず VVTerm でサーバを保存します。";
+"Metric" = "指標";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "ストレージ";
+"Unavailable" = "利用不可";

@@ -7,6 +7,18 @@ extension TerminalReconnectUITestHarness {
     func prepareFixture() async {
         guard case .preparing = fixtureState else { return }
 
+        if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-widget-route") {
+            let server = Server(id: Self.serverId, workspaceId: Self.workspaceId, name: "Widget fixture",
+                                host: Self.sshHost, port: 1, username: "fixture")
+            await serverManager.loadData()
+            await tabManager.resetForTesting()
+            serverManager.stateStore.replaceCollections(
+                servers: [server], workspaces: [Workspace(id: Self.workspaceId, name: "Widgets")]
+            )
+            fixtureState = .ready(server)
+            return
+        }
+
         if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-rex-route") {
             let server = Server(
                 id: Self.serverId, workspaceId: Self.workspaceId, name: "Rex",

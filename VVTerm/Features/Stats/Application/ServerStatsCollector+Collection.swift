@@ -138,6 +138,10 @@ extension ServerStatsCollector {
 
     private func applyCollectedStats(_ newStats: ServerStats) {
         stats = newStats
+        // Counter-based collectors report zero until a second sample establishes CPU usage.
+        if let attempt = activeAttempt, !cpuHistory.isEmpty || newStats.cpuUsage > 0 {
+            onSample(newStats, attempt.serverID)
+        }
 
         cpuHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.cpuUsage))
         memoryHistory.append(StatsPoint(timestamp: newStats.timestamp, value: newStats.memoryPercent))

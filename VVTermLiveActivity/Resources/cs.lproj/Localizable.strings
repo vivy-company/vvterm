@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Otevřít VVTerm";
 "Open VVTerm from the Lock Screen." = "Otevřete VVTerm ze zamčené obrazovky.";
+
+/* Server widgets */
+"Server" = "Server";
+"Servers" = "Servery";
+"System Monitor" = "Monitor systému";
+"Terminal" = "Terminál";
+"Files" = "Soubory";
+"Stats" = "Statistiky";
+"CPU" = "CPU";
+"Memory" = "Paměť";
+"Uptime" = "Doba běhu";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Zkratky serverů";
+"Open Terminal, Files or Stats for a saved server." = "Otevřete terminál, soubory nebo statistiky serveru.";
+"See CPU, memory and the last check time with VVTerm Pro." = "VVTerm Pro zobrazí CPU, paměť a čas poslední kontroly.";
+"Choose servers" = "Vybrat servery";
+"Locked" = "Zamčeno";
+"Stats unavailable" = "Statistiky nedostupné";
+"Pro access expired" = "Platnost Pro skončila";
+"Verify Pro in VVTerm" = "Ověřte Pro ve VVTerm";
+"Open Stats to update" = "Pro aktualizaci otevřete statistiky";
+
+/* Widget setup */
+"View Plans" = "Zobrazit plány";
+"Edit Widget" = "Upravit widget";
+"Tap to view plans or restore." = "Klepnutím zobrazíte nebo obnovíte plány.";
+"Edit the Lock Screen, then tap this widget." = "Při úpravě zamčené obrazovky klepněte na widget.";
+"System Monitor requires Pro." = "Monitor systému vyžaduje Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Podržte widget, klepněte na Upravit widget a vyberte server.";
+"View plans or restore" = "Plány a obnovení";
+"Touch and hold this widget." = "Podržte tento widget.";
+"Tap Edit Widget." = "Klepněte na Upravit widget.";
+"Add Server" = "Přidat server";
+"Open VVTerm and save a server first." = "Nejprve otevřete VVTerm a uložte server.";
+"Metric" = "Metrika";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Úložiště";
+"Unavailable" = "Nedostupné";

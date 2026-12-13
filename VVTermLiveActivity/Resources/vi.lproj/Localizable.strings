@@ -7,3 +7,43 @@
 /* Lock Screen widget */
 "Open VVTerm" = "Mở VVTerm";
 "Open VVTerm from the Lock Screen." = "Mở VVTerm từ Màn hình khóa.";
+
+/* Server widgets */
+"Server" = "Máy chủ";
+"Servers" = "Máy chủ";
+"System Monitor" = "Giám sát hệ thống";
+"Terminal" = "Terminal";
+"Files" = "Tập tin";
+"Stats" = "Thống kê";
+"CPU" = "CPU";
+"Memory" = "Bộ nhớ";
+"Uptime" = "Thời gian chạy";
+"VVTerm Pro" = "VVTerm Pro";
+"Server Shortcuts" = "Phím tắt máy chủ";
+"Open Terminal, Files or Stats for a saved server." = "Mở Terminal, tệp hoặc thống kê của máy chủ.";
+"See CPU, memory and the last check time with VVTerm Pro." = "Xem CPU, bộ nhớ và thời gian kiểm tra gần nhất với VVTerm Pro.";
+"Choose servers" = "Chọn máy chủ";
+"Locked" = "Đã khóa";
+"Stats unavailable" = "Không có thống kê";
+"Pro access expired" = "Pro đã hết hạn";
+"Verify Pro in VVTerm" = "Xác minh Pro trong VVTerm";
+"Open Stats to update" = "Mở Thống kê để cập nhật";
+
+/* Widget setup */
+"View Plans" = "Xem gói";
+"Edit Widget" = "Sửa tiện ích";
+"Tap to view plans or restore." = "Chạm để xem gói hoặc khôi phục.";
+"Edit the Lock Screen, then tap this widget." = "Sửa Màn hình khóa rồi chạm vào tiện ích.";
+"System Monitor requires Pro." = "Giám sát hệ thống cần Pro.";
+"Hold this widget, tap Edit Widget, then choose a server." = "Nhấn giữ tiện ích, chạm Sửa tiện ích rồi chọn máy chủ.";
+"View plans or restore" = "Xem gói hoặc khôi phục";
+"Touch and hold this widget." = "Nhấn giữ tiện ích này.";
+"Tap Edit Widget." = "Chạm vào Sửa tiện ích.";
+"Add Server" = "Thêm máy chủ";
+"Open VVTerm and save a server first." = "Mở VVTerm và lưu máy chủ trước.";
+"Metric" = "Chỉ số";
+"CPU + RAM" = "CPU + RAM";
+"RAM" = "RAM";
+"GPU" = "GPU";
+"Storage" = "Lưu trữ";
+"Unavailable" = "Không khả dụng";

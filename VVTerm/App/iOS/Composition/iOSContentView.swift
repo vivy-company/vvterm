@@ -189,14 +189,18 @@ struct iOSContentView: View {
                 }
             }
         }
+        .modifier(ServerWidgetNavigation(
+            actions: SessionListActions(tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser),
+            onOpen: showServer,
+            onLocked: { lockedServerName = $0.name },
+            onLimit: { showingTabLimitAlert = true }
+        ))
         .modifier(TerminalNotificationNavigationModifier { server in
             guard let server else {
                 terminalRoute = nil
                 return
             }
-            selectedWorkspace = serverManager.workspaces.first { $0.id == server.workspaceId }
-            selectedEnvironment = server.environment
-            terminalRoute = .active(serverId: server.id)
+            showServer(server)
         })
         .navigationBarAppearance(backgroundColor: .clear, isTranslucent: true, shadowColor: .clear)
         .adaptiveSoftScrollEdges()
@@ -248,6 +252,12 @@ struct iOSContentView: View {
             current: selectedEnvironment,
             workspace: selectedWorkspace
         )
+    }
+
+    private func showServer(_ server: Server) {
+        selectedWorkspace = serverManager.workspace(withId: server.workspaceId)
+        selectedEnvironment = server.environment
+        terminalRoute = .active(serverId: server.id)
     }
 
     private func beginConnection(to server: Server) {

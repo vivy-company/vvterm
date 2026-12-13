@@ -141,7 +141,7 @@ struct ServerTerminalRoute: View {
 
     var hasNavigationContext: Bool {
         route.isConnecting
-            || (selectedServer != nil && selectedView == .stats && !availableTabs.visibleTabs.contains(.terminal))
+            || (selectedServer != nil && selectedView == .stats)
             || !terminalContent.state.tabs.isEmpty
             || !fileTabs.tabs(for: route.serverId).isEmpty
     }
