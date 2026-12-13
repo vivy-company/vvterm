@@ -14,7 +14,7 @@ struct ServerSidebarView: View {
 
     @EnvironmentObject private var storeManager: StoreManager
     @EnvironmentObject private var appLockManager: AppLockManager
-    @EnvironmentObject private var viewTabConfig: ViewTabConfigurationManager
+    private let connectToServer: (Server) -> Void
     private let fileTabs: RemoteFileTabManager
     private let fileBrowser: RemoteFileBrowserStore
     private let statsTabs: StatsTabManager
@@ -54,7 +54,8 @@ struct ServerSidebarView: View {
         workspaceSelectionStore: WorkspaceSelectionStore,
         makeLocalDiscoveryManager: @escaping LocalSSHDiscoveryManagerFactory,
         selectedWorkspace: Binding<Workspace?>,
-        selectedServer: Binding<Server?>
+        selectedServer: Binding<Server?>,
+        connectToServer: @escaping (Server) -> Void
     ) {
         self.serverManager = serverManager
         self.serverFormDependencies = serverFormDependencies
@@ -72,6 +73,7 @@ struct ServerSidebarView: View {
         self.serverWakeCoordinator = serverWakeCoordinator
         _selectedWorkspace = selectedWorkspace
         _selectedServer = selectedServer
+        self.connectToServer = connectToServer
     }
 
     // MARK: - Filter State
@@ -326,7 +328,6 @@ struct ServerSidebarView: View {
             source: .customEnvironment,
             isPresented: $showingCustomEnvironmentAlert
         )
-        .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
         .onChange(of: selectedWorkspace?.id) { _ in
             reconcileEnvironmentFilters()
         }
@@ -527,7 +528,7 @@ struct ServerSidebarView: View {
             onMove: { serverToMove = $0 },
             onDuplicate: { serverFormIntent = .duplicate($0) },
             onWake: { startWake(for: $0) },
-            onConnect: { connectToServer($0) },
+            onConnect: connectToServer,
             onLockedTap: { lockedServerAlert = server }
         )
     }
@@ -536,27 +537,6 @@ struct ServerSidebarView: View {
         Task { @MainActor in
             guard await appLockManager.ensureServerUnlocked(server) else { return }
             selectedServer = server
-        }
-    }
-
-    @State private var showingTabLimit = false
-
-    private func connectToServer(_ server: Server) {
-        let actions = SessionListActions(
-            tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser, statsTabs: statsTabs
-        )
-        Task {
-            do {
-                guard try await actions.perform(
-                    .open(server.id, viewTabConfig.configuration.defaultTab), for: server,
-                    appLock: appLockManager, store: storeManager, servers: serverManager
-                ) else { return }
-                selectedServer = server
-            } catch is SessionListActions.OpenError {
-                showingTabLimit = true
-            } catch {
-                // Unlock cancelled or another request owns this server.
-            }
         }
     }
 

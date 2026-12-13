@@ -44,6 +44,8 @@ struct ContentView: View {
 
     @State private var selectedWorkspace: Workspace?
     @State private var selectedServer: Server?
+    @State private var requestedServerID: UUID?
+    @State private var showingTabLimit = false
 
     init(
         serverManager: ServerManager,
@@ -143,7 +145,7 @@ struct ContentView: View {
             } else if !hasOpenConnectionSurfaces || storeManager.allowsProFeatures {
                 MacEmptyDetailShell(title: server.name) {
                     ServerConnectEmptyState(server: server) {
-                        connectToServer(server)
+                        requestedServerID = server.id
                     }
                 }
             } else {
@@ -165,23 +167,23 @@ struct ContentView: View {
             || terminalNavigation.state.connectedServerIds.contains(serverId)
     }
 
-    @State private var showingTabLimit = false
-
-    private func connectToServer(_ server: Server) {
+    private func openRequestedServer() async {
+        guard let id = requestedServerID else { return }
+        defer { if !Task.isCancelled && requestedServerID == id { requestedServerID = nil } }
+        guard let server = serverManager.stateStore.server(withID: id) else { return }
         let actions = SessionListActions(
             tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser, statsTabs: statsTabs
         )
-        Task {
-            do {
-                guard try await actions.perform(
-                    .open(server.id, viewTabConfigurationManager.configuration.defaultTab), for: server,
-                    appLock: appLockManager, store: storeManager, servers: serverManager
-                ) else { return }
-            } catch is SessionListActions.OpenError {
-                showingTabLimit = true
-            } catch {
-                // Unlock cancelled or another request owns this server.
-            }
+        do {
+            guard try await actions.perform(
+                .open(id, viewTabConfigurationManager.configuration.defaultTab), for: server,
+                appLock: appLockManager, store: storeManager, servers: serverManager
+            ), !Task.isCancelled else { return }
+            selectedServer = serverManager.stateStore.server(withID: id)
+        } catch is SessionListActions.OpenError {
+            showingTabLimit = true
+        } catch {
+            // Unlock cancelled or another request owns this server.
         }
     }
 
@@ -245,7 +247,8 @@ struct ContentView: View {
                             workspaceSelectionStore: workspaceSelectionStore,
                             makeLocalDiscoveryManager: makeLocalDiscoveryManager,
                             selectedWorkspace: $selectedWorkspace,
-                            selectedServer: $selectedServer
+                            selectedServer: $selectedServer,
+                            connectToServer: { requestedServerID = $0.id }
                         )
                     )
                 },
@@ -275,7 +278,8 @@ struct ContentView: View {
             .environmentObject(windowChrome)
             .environment(\.locale, locale)
             .environment(\.privacyModeEnabled, privacyModeEnabled)
-            .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
+            .task(id: requestedServerID) { await openRequestedServer() }
+        .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
         .installLiveServerIconArtwork()
     }
 
@@ -302,6 +306,7 @@ struct ContentView: View {
         ServerWakeNoticeHost(coordinator: serverWakeCoordinator) {
             platformContent
         }
+        .task(id: requestedServerID) { await openRequestedServer() }
         .limitReachedAlert(.tabs, isPresented: $showingTabLimit)
         .installLiveServerIconArtwork()
     }
