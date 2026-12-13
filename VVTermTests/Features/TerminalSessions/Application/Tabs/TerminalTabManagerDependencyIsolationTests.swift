@@ -435,6 +435,27 @@ struct TerminalTabManagerDependencyIsolationTests {
     }
 
     @Test
+    func deniedTabDoesNotPromptForUnlockOrStartAConnection() async throws {
+        let effects = TerminalEffectRecorder()
+        effects.allowNewTab = false
+        let manager = makeManager(
+            network: PassthroughSubject<TerminalNetworkReadiness, Never>(),
+            effects: effects,
+            remoteSessions: RecordingTerminalRemoteTmuxService(),
+            remoteMosh: RecordingTerminalRemoteMoshService(),
+            deviceID: "tab-access"
+        )
+        let server = makeServer()
+        await #expect(throws: SessionListActions.OpenError.tabLimit) {
+            try await manager.openTab(for: server)
+        }
+        #expect(effects.authorizationRequests.isEmpty)
+        #expect(effects.initialConnectionPreparations.isEmpty)
+        #expect(manager.sessionState.tabs(for: server.id).isEmpty)
+        await manager.resetForTesting()
+    }
+
+    @Test
     func accessIsCheckedAgainAfterUnlockBeforeAnyConnectionWork() async throws {
         let effects = TerminalEffectRecorder()
         let gate = TerminalAuthorizationGate()

@@ -5,18 +5,19 @@ import Testing
 
 @MainActor
 struct MacSessionListStatsTabTests {
-    @Test
-    func staleConnectionRequestsCannotReopenDeletedServers() throws {
+    @Test(arguments: ConnectionViewTabID.allCases, [false, true])
+    func staleConnectionRequestsCannotReopenDeletedServers(view: ConnectionViewTabID, pro: Bool) throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let files = RemoteFileTabManager(defaults: defaults)
         let state = TerminalTestComposition.makeManager().sessionState
-        for pro in [false, true] {
+        let removed = UUID()
+        for available in [Set<UUID>(), [UUID()]] {
             #expect(throws: CancellationError.self) {
                 try SessionListActions.validateAccess(
-                    to: UUID(), view: .terminal, state: state, files: files, stats: nil,
-                    available: [], hasProAccess: pro
+                    to: removed, view: view, state: state, files: files, stats: nil,
+                    available: available, hasProAccess: pro
                 )
             }
         }
@@ -46,6 +47,15 @@ struct MacSessionListStatsTabTests {
         #expect(throws: SessionListActions.OpenError.tabLimit) { try check(other, .terminal) }
         #expect(throws: SessionListActions.OpenError.tabLimit) { try check(other, .stats) }
         try check(other, .terminal, pro: true)
+        try SessionListActions.validateAccess(
+            to: other, view: .terminal, state: state, files: files, stats: stats,
+            available: [other], hasProAccess: false
+        )
+        state.createTab(serverId: server.id, title: "Shell", sourcePaneId: nil,
+                        sourceWorkingDirectory: nil, remoteSessionStatus: .off)
+        #expect(throws: SessionListActions.OpenError.tabLimit) { try check(server.id, .terminal) }
+        try check(server.id, .terminal, pro: true)
+        // A restored terminal for a removed server must not use the free allowance.
         try SessionListActions.validateAccess(
             to: other, view: .terminal, state: state, files: files, stats: stats,
             available: [other], hasProAccess: false

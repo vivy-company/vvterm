@@ -462,11 +462,6 @@ struct ConnectionTerminalContainer: View {
         #if os(iOS)
         guard availableTabs.visibleTabs.contains(.terminal) else { return }
         #endif
-        guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
-            showingTabLimitAlert = true
-            return
-        }
-
         Task {
             do {
                 let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
@@ -483,6 +478,8 @@ struct ConnectionTerminalContainer: View {
                     }
                     selectedTabIdBinding.wrappedValue = tab.id
                 }
+            } catch SessionListActions.OpenError.tabLimit {
+                showingTabLimitAlert = true
             } catch {
                 // No-op: user cancelled biometric auth or open failed.
             }

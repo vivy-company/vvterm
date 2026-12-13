@@ -631,16 +631,13 @@ struct ServerTerminalRoute: View {
 
     private func openNewTab(for server: Server, browseRex: Bool = false) {
         guard availableTabs.visibleTabs.contains(.terminal) else { return }
-        guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
-            showingTabLimitAlert = true
-            return
-        }
-
         Task {
             do {
                 let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
                 tabManager.sessionState.selectView(availableTabs.effectiveView(for: .terminal), for: server.id)
                 tabManager.sessionState.selectTab(tab.id, for: server.id)
+            } catch SessionListActions.OpenError.tabLimit {
+                showingTabLimitAlert = true
             } catch {
                 // No-op: user cancelled biometric auth or open failed.
             }

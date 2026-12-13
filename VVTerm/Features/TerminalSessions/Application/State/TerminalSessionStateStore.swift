@@ -196,10 +196,6 @@ final class TerminalSessionStateStore: ObservableObject {
         paneStates.values.first { $0.serverId == serverId }
     }
 
-    func canOpenNewTab(hasProAccess: Bool) -> Bool {
-        hasProAccess || tabsByServer.values.lazy.flatMap { $0 }.count < FreeTierLimits.maxTabs
-    }
-
     @discardableResult
     func createTab(
         serverId: UUID,

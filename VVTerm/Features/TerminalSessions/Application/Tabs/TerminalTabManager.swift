@@ -318,6 +318,8 @@ final class TerminalTabManager {
         if tabOpenAttemptsByServer[server.id] != nil {
             throw TerminalTabOpeningError.alreadyOpening
         }
+        // Avoid prompting for a tab we cannot open. Access can change during unlock.
+        try dependencies.effects.validateTabAccess(server, sessionState)
         let attemptID = UUID()
         tabOpenAttemptsByServer[server.id] = attemptID
         defer {
