@@ -322,7 +322,7 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
     }
 
     @MainActor
-    func testTemporarySystemOverlayDetachesAndRestoresAccessoryWithoutLosingTyping() throws {
+    func testTemporarySystemOverlayPreservesResponderAndAccessoryWhileTyping() throws {
         let app = launchKeyboardHarness(simulatesKeyboardFrames: true)
         let terminal = waitForTerminal(in: app)
         terminal.tap()
@@ -330,10 +330,11 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         app.buttons["vvterm.keyboardTest.geometry.docked"].tap()
         wait(
             for: diagnostics,
-            labelContaining: "accessorySuppressed=false",
+            labelContaining: "accessoryAttached=true",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
+        let baseline = try keyboardTransitionBaseline(in: app)
 
         app.buttons["vvterm.keyboardTest.scene.inactive"].tap()
         wait(
@@ -344,7 +345,7 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         )
         wait(
             for: diagnostics,
-            labelContaining: "softwareInputActive=false",
+            labelContaining: "softwareInputActive=true",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
@@ -356,7 +357,7 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         )
         wait(
             for: diagnostics,
-            labelContaining: "accessoryAttached=false",
+            labelContaining: "accessoryAttached=true",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
@@ -368,6 +369,8 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
+        XCTAssertEqual(try requiredDiagnosticMetric("inputRebuilds", in: app), baseline.rebuilds)
+        XCTAssertEqual(try requiredDiagnosticMetric("keyboardHides", in: app), baseline.hides)
         app.buttons["vvterm.keyboardTest.geometry.floating"].tap()
         wait(
             for: diagnostics,
@@ -420,6 +423,7 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         )
         assertKeyboardAndAccessoryHidden(in: app)
 
+        let baseline = try keyboardTransitionBaseline(in: app)
         app.buttons["vvterm.keyboardTest.scene.inactive"].tap()
         wait(
             for: diagnostics,
@@ -429,7 +433,7 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         )
         wait(
             for: diagnostics,
-            labelContaining: "softwareInputActive=false",
+            labelContaining: "softwareInputActive=true",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
@@ -449,6 +453,8 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
             diagnostics: diagnosticsText(in: app)
         )
         assertKeyboardAndAccessoryRemainHidden(in: app)
+        XCTAssertEqual(try requiredDiagnosticMetric("inputRebuilds", in: app), baseline.rebuilds)
+        XCTAssertEqual(try requiredDiagnosticMetric("keyboardShows", in: app), baseline.shows)
     }
 
     @MainActor

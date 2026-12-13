@@ -3,6 +3,18 @@ import Testing
 @testable import VVTerm
 
 struct TerminalKeyboardRouteActivationPolicyTests {
+    @Test(arguments: [TerminalInputMode.direct, .chat])
+    func deselectedTabCannotResumeInputDuringOverlayDismissal(mode: TerminalInputMode) {
+        for scene in [TerminalKeyboardRouteActivationPolicy.SceneActivation.foregroundInactive, .foregroundActive] {
+            for obscured in [false, true] {
+                #expect(TerminalKeyboardRouteActivationPolicy.effect(
+                    routeVisible: true, terminalSelected: false, sceneActivation: scene,
+                    windowOwnership: .key, contentObscured: obscured, inputMode: mode
+                ) == .deactivate)
+            }
+        }
+    }
+
     @Test
     func privacyShieldSuspendsChatButBackgroundAndLockReleaseInput() {
         #expect(TerminalKeyboardRouteActivationPolicy.effect(
