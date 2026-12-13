@@ -7,6 +7,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
     let server: Server
     let fileTab: RemoteFileTab
     let initialPath: String?
+    let isActive: Bool
     let connectionActions: ConnectionActions
     let onCurrentPathChange: @MainActor (String?) -> Void
 
@@ -47,6 +48,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
         server: Server,
         fileTab: RemoteFileTab,
         initialPath: String? = nil,
+        isActive: Bool = true,
         @ViewBuilder connectionActions: () -> ConnectionActions,
         onCurrentPathChange: @escaping @MainActor (String?) -> Void = { _ in }
     ) {
@@ -54,6 +56,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
         self.server = server
         self.fileTab = fileTab
         self.initialPath = initialPath
+        self.isActive = isActive
         self.connectionActions = connectionActions()
         self.onCurrentPathChange = onCurrentPathChange
         _operationCoordinator = ObservedObject(
@@ -62,27 +65,28 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
     }
 
     var snapshot: Snapshot {
-        let entries = browser.entries(for: fileTab)
-        let viewerPayload = browser.viewerPayload(for: fileTab)
-        let selectedPath = browser.selectedEntryPath(for: fileTab) ?? viewerPayload?.entry.path
-        let selectedEntry = entries.first(where: { $0.path == selectedPath }) ?? viewerPayload?.entry
+        let state = browser.state(for: fileTab)
+        let entries = state.displayedEntries
+        let viewerPayload = state.viewerPayload
+        let selectedPath = state.selectedEntryPath ?? viewerPayload?.entry.path
+        let selectedEntry = selectedPath.flatMap { path in entries.first { $0.path == path } } ?? viewerPayload?.entry
 
         return Snapshot(
             currentPath: browser.currentPath(for: fileTab),
-            breadcrumbs: browser.breadcrumbs(for: fileTab),
+            breadcrumbs: state.breadcrumbs,
             entries: entries,
             selectedEntry: selectedEntry,
             viewerPayload: viewerPayload,
-            directoryError: browser.error(for: fileTab),
-            viewerError: browser.viewerError(for: fileTab),
-            isLoadingDirectory: browser.isLoading(for: fileTab),
-            isLoadingViewer: browser.isLoadingViewer(for: fileTab),
-            sort: browser.sort(for: fileTab),
-            sortDirection: browser.sortDirection(for: fileTab),
-            showHiddenFiles: browser.showHiddenFiles(for: fileTab),
-            isTruncated: browser.isTruncated(for: fileTab),
+            directoryError: state.error,
+            viewerError: state.viewerError,
+            isLoadingDirectory: state.isLoadingDirectory,
+            isLoadingViewer: state.isLoadingViewer,
+            sort: state.sort,
+            sortDirection: state.sortDirection,
+            showHiddenFiles: state.showHiddenFiles,
+            isTruncated: state.isDirectoryTruncated,
             selectedPath: selectedPath,
-            filesystemStatus: browser.filesystemStatus(for: fileTab)
+            filesystemStatus: state.filesystemStatus
         )
     }
 
@@ -146,6 +150,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
     }
 
     var body: some View {
+        let snapshot = self.snapshot
         let base = fileNoticeHost {
             ZStack {
                 platformContent(snapshot)
@@ -186,6 +191,9 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
         }
 
         let withToolbarCommands = withPathTracking
+        .onChange(of: isActive) { active in
+            if active { handlePendingToolbarCommand() }
+        }
         .onChange(of: browser.pendingToolbarCommand?.id) { _ in
             handlePendingToolbarCommand()
         }
@@ -240,7 +248,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
     var alertPresentationBinding: Binding<RemoteFileBrowserPresentation?> {
         Binding(
             get: {
-                guard presentation?.isAlert == true else { return nil }
+                guard isActive, presentation?.isAlert == true else { return nil }
                 return presentation
             },
             set: { route in
@@ -277,7 +285,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
 
     var downloadExporterBinding: Binding<Bool> {
         Binding(
-            get: { presentation?.isDownloadExport == true },
+            get: { isActive && presentation?.isDownloadExport == true },
             set: { isPresented in
                 if !isPresented, presentation?.isDownloadExport == true {
                     handleDownloadExportCancellation()
@@ -517,7 +525,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
     }
 
     func handlePendingToolbarCommand() {
-        guard let command = browser.pendingToolbarCommand,
+        guard isActive, let command = browser.pendingToolbarCommand,
               command.serverId == server.id,
               command.tabId == fileTab.id else {
             return

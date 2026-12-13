@@ -93,6 +93,7 @@ final class MacOSMenuActionTarget: NSObject {
 }
 
 struct MacOSRemoteFileTableView: NSViewRepresentable {
+    let isActive: Bool
     let entries: [RemoteFileEntry]
     let currentPath: String
     let selectedPaths: Set<String>
@@ -128,8 +129,7 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.parent = self
-        context.coordinator.update(scrollView: scrollView)
+        context.coordinator.update(self)
     }
 
     @MainActor
@@ -232,16 +232,24 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
             return scrollView
         }
 
-        func update(scrollView: NSScrollView) {
+        func update(_ next: MacOSRemoteFileTableView) {
+            // Keep the data source consistent with the last reload until the table is visible.
+            guard next.isActive else {
+                if !tableView.isHidden { tableView.isHidden = true }
+                return
+            }
+            parent = next
             let renderState = TableRenderState(parent: parent)
             let shouldReloadData = lastRenderedState != renderState
             lastRenderedState = renderState
 
             if shouldReloadData {
+                inlineCreateRowIndex = resolveInlineCreateRowIndex()
                 tableView.reloadData()
                 applySortDescriptors()
             }
 
+            if tableView.isHidden { tableView.isHidden = false }
             syncSelection()
             if shouldReloadData || inlineEditorIdentity != nil {
                 tableView.layoutSubtreeIfNeeded()
@@ -360,7 +368,7 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
         }
 
         func tableViewSelectionDidChange(_ notification: Notification) {
-            guard !isUpdatingSelection else { return }
+            guard !isUpdatingSelection, !tableView.isHidden else { return }
             let selectedPaths: [String] = tableView.selectedRowIndexes.compactMap { index in
                 guard case .entry(let entryIndex) = rowKind(for: index) else { return nil }
                 return parent.entries[entryIndex].id
@@ -504,6 +512,8 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
             let rowIndexes: IndexSet
             if let inlineCreateRowIndex {
                 rowIndexes = IndexSet(integer: inlineCreateRowIndex)
+            } else if parent.selectedPaths.isEmpty {
+                rowIndexes = []
             } else {
                 rowIndexes = IndexSet(
                     parent.entries.enumerated().compactMap { index, entry in
@@ -626,7 +636,9 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
             return nil
         }
 
-        private var inlineCreateRowIndex: Int? {
+        private var inlineCreateRowIndex: Int?
+
+        private func resolveInlineCreateRowIndex() -> Int? {
             guard let parentPath = parent.inlineCreateFolderParentPath,
                   parent.currentPath == parentPath else { return nil }
 
@@ -640,10 +652,7 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
                 symlinkTarget: nil
             )
 
-            for (index, entry) in parent.entries.enumerated() where sortsBefore(placeholder, entry) {
-                return index
-            }
-            return parent.entries.count
+            return parent.entries.insertionIndex(for: placeholder, using: parent.sort, direction: parent.sortDirection)
         }
 
         private var inlineEditingDisplayRow: Int? {
@@ -678,39 +687,6 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
                 return entryIndex + 1
             }
             return entryIndex
-        }
-
-        private func sortsBefore(_ lhs: RemoteFileEntry, _ rhs: RemoteFileEntry) -> Bool {
-            let lhsDirectoryRank = lhs.type == .directory ? 0 : 1
-            let rhsDirectoryRank = rhs.type == .directory ? 0 : 1
-            if lhsDirectoryRank != rhsDirectoryRank {
-                return lhsDirectoryRank < rhsDirectoryRank
-            }
-
-            switch parent.sort {
-            case .name:
-                let comparison = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
-                if comparison != .orderedSame {
-                    return parent.sortDirection == .ascending
-                        ? comparison == .orderedAscending
-                        : comparison == .orderedDescending
-                }
-                return lhs.path.localizedCaseInsensitiveCompare(rhs.path) == .orderedAscending
-            case .modifiedAt:
-                let lhsDate = lhs.modifiedAt ?? .distantPast
-                let rhsDate = rhs.modifiedAt ?? .distantPast
-                if lhsDate != rhsDate {
-                    return parent.sortDirection == .ascending ? lhsDate < rhsDate : lhsDate > rhsDate
-                }
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            case .size:
-                let lhsSize = lhs.size ?? 0
-                let rhsSize = rhs.size ?? 0
-                if lhsSize != rhsSize {
-                    return parent.sortDirection == .ascending ? lhsSize < rhsSize : lhsSize > rhsSize
-                }
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
         }
     }
 

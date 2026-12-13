@@ -77,7 +77,7 @@ extension RemoteFileBrowserScreen {
         content
             .background(FilePanelAnchor(state: platformState).frame(width: 0, height: 0))
             .overlay(alignment: .topTrailing) {
-                if case .share(let item) = presentation {
+                if isActive, case .share(let item) = presentation {
                     RemoteFileSharePicker(item: item) {
                         finishSharing(item)
                     }
@@ -95,7 +95,7 @@ extension RemoteFileBrowserScreen {
     var macOSSheetPresentationBinding: Binding<RemoteFileBrowserPresentation?> {
         Binding(
             get: {
-                guard presentation?.isMacOSSheet == true else { return nil }
+                guard isActive, presentation?.isMacOSSheet == true else { return nil }
                 return presentation
             },
             set: { route in
@@ -272,6 +272,7 @@ extension RemoteFileBrowserScreen {
 
     func fileTable(_ snapshot: Snapshot) -> some View {
         MacOSRemoteFileTableView(
+            isActive: isActive,
             entries: snapshot.entries,
             currentPath: snapshot.currentPath,
             selectedPaths: effectiveSelection(snapshot: snapshot, entries: snapshot.entries),

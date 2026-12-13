@@ -1,9 +1,53 @@
+import Combine
 import Foundation
 import Testing
 @testable import VVTerm
 
 @MainActor
 struct RemoteFileTabManagerTests {
+    @Test
+    func returningToSelectedFileTabDoesNotPublishAgain() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = RemoteFileTabManager(defaults: defaults)
+        let server = makeServer()
+        let first = try #require(manager.openTab(for: server, seedPath: "/", hasProAccess: true))
+        let second = try #require(manager.openTab(for: server, seedPath: "/tmp", hasProAccess: true))
+        var changes = 0
+        let subscription = manager.objectWillChange.sink { changes += 1 }
+        defer { subscription.cancel() }
+        manager.selectTab(second)
+        #expect(changes == 0)
+        manager.selectTab(first)
+        manager.selectTab(first)
+        #expect(changes == 1)
+        #expect(manager.selectedTab(for: server.id)?.id == first.id)
+    }
+
+    @Test
+    func openingClosingAndDisconnectingPublishOnceAndSaveTheFinalSelection() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = RemoteFileTabManager(defaults: defaults)
+        let server = makeServer()
+        var changes = 0
+        let subscription = manager.objectWillChange.sink { changes += 1 }
+        defer { subscription.cancel() }
+        let first = try #require(manager.openTab(for: server, hasProAccess: true))
+        let second = try #require(manager.openTab(for: server, hasProAccess: true))
+        #expect(changes == 2)
+        #expect(RemoteFileTabManager(defaults: defaults).selectedTab(for: server.id) == second)
+        manager.closeTab(second)
+        #expect(changes == 3)
+        #expect(RemoteFileTabManager(defaults: defaults).selectedTab(for: server.id) == first)
+        manager.disconnect(serverId: server.id)
+        manager.disconnect(serverId: server.id)
+        #expect(changes == 4)
+        #expect(!RemoteFileTabManager(defaults: defaults).hasInitializedTabs(for: server.id))
+    }
+
     @Test
     func closingLastTabPreservesExplicitEmptyState() {
         let defaults = makeDefaults()

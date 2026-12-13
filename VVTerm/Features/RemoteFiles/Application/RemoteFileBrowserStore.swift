@@ -28,10 +28,15 @@ final class RemoteFileBrowserStore: ObservableObject {
     struct BrowserState: Sendable {
         let serverId: UUID
         var currentPath: String?
-        var entries: [RemoteFileEntry]
-        var sort: RemoteFileSort
-        var sortDirection: RemoteFileSortDirection
-        var showHiddenFiles: Bool
+        var entries: [RemoteFileEntry] {
+            didSet { refreshDisplayedEntries() }
+        }
+        private(set) var displayedEntries: [RemoteFileEntry] = []
+        private(set) var sort: RemoteFileSort
+        private(set) var sortDirection: RemoteFileSortDirection
+        var showHiddenFiles: Bool {
+            didSet { if oldValue != showHiddenFiles { refreshDisplayedEntries() } }
+        }
         var hasCustomizedHiddenFiles: Bool
         var directoryPhase: RemoteFileDirectoryPhase
         var viewerPhase: RemoteFileViewerPhase
@@ -50,6 +55,19 @@ final class RemoteFileBrowserStore: ObservableObject {
             viewerPhase = .idle
             isDirectoryTruncated = false
             filesystemStatus = nil
+        }
+
+        mutating func setSort(_ sort: RemoteFileSort, direction: RemoteFileSortDirection) {
+            guard sort != self.sort || direction != sortDirection else { return }
+            self.sort = sort
+            sortDirection = direction
+            refreshDisplayedEntries()
+        }
+
+        // Selection, previews and transfer progress do not change directory ordering.
+        private mutating func refreshDisplayedEntries() {
+            let visible = showHiddenFiles ? entries : entries.filter { !$0.isHidden }
+            displayedEntries = visible.sortedForBrowser(using: sort, direction: sortDirection)
         }
 
         var breadcrumbs: [RemoteFileBreadcrumb] {
@@ -184,11 +202,7 @@ final class RemoteFileBrowserStore: ObservableObject {
     }
 
     func displayedEntries(for tab: RemoteFileTab) -> [RemoteFileEntry] {
-        let state = state(for: tab)
-        let visibleEntries = state.showHiddenFiles
-            ? state.entries
-            : state.entries.filter { !$0.isHidden }
-        return visibleEntries.sortedForBrowser(using: state.sort, direction: state.sortDirection)
+        state(for: tab).displayedEntries
     }
 
     func entries(for tab: RemoteFileTab) -> [RemoteFileEntry] {
@@ -323,10 +337,9 @@ final class RemoteFileBrowserStore: ObservableObject {
     }
 
     func updateSort(_ sort: RemoteFileSort, direction: RemoteFileSortDirection, for tab: RemoteFileTab) {
-        updateState(for: tab) { state in
-            state.sort = sort
-            state.sortDirection = direction
-        }
+        let current = state(for: tab)
+        guard current.sort != sort || current.sortDirection != direction else { return }
+        updateState(for: tab) { $0.setSort(sort, direction: direction) }
         persistState(for: tab.id)
     }
 

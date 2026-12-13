@@ -3,20 +3,24 @@ import Foundation
 
 @MainActor
 final class RemoteFileTabManager: ObservableObject {
-    @Published private(set) var tabsByServer: [UUID: [RemoteFileTab]] = [:] {
-        didSet { persistSnapshotIfNeeded() }
-    }
-    @Published private(set) var selectedTabByServer: [UUID: UUID] = [:] {
-        didSet { persistSnapshotIfNeeded() }
+    // A tab list and its selection must be published and persisted together.
+    private struct State {
+        var tabsByServer: [UUID: [RemoteFileTab]] = [:]
+        var selectedTabByServer: [UUID: UUID] = [:]
     }
 
+    @Published private var state: State {
+        didSet { persistSnapshot() }
+    }
+    var tabsByServer: [UUID: [RemoteFileTab]] { state.tabsByServer }
+    var selectedTabByServer: [UUID: UUID] { state.selectedTabByServer }
+
     private let defaults: UserDefaults
-    private let persistenceKey = "remoteFileTabsSnapshot.v1"
-    private var isRestoring = false
+    private static let persistenceKey = "remoteFileTabsSnapshot.v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        restoreSnapshot()
+        state = Self.restoreSnapshot(from: defaults)
     }
 
     func tabs(for serverId: UUID) -> [RemoteFileTab] {
@@ -53,15 +57,8 @@ final class RemoteFileTabManager: ObservableObject {
         seedPath: String? = nil,
         hasProAccess: Bool
     ) -> RemoteFileTab? {
-        if let existingTabs = tabsByServer[server.id] {
-            guard !existingTabs.isEmpty else { return nil }
-            if let selectedTab = selectedTab(for: server.id) {
-                return selectedTab
-            }
-
-            let fallbackTab = existingTabs.first
-            selectedTabByServer[server.id] = fallbackTab?.id
-            return fallbackTab
+        if hasInitializedTabs(for: server.id) {
+            return selectedTab(for: server.id)
         }
 
         return openTab(
@@ -106,8 +103,9 @@ final class RemoteFileTabManager: ObservableObject {
     }
 
     func selectTab(_ tab: RemoteFileTab) {
-        guard tabs(for: tab.serverId).contains(where: { $0.id == tab.id }) else { return }
-        selectedTabByServer[tab.serverId] = tab.id
+        guard selectedTab(for: tab.serverId)?.id != tab.id,
+              tabs(for: tab.serverId).contains(where: { $0.id == tab.id }) else { return }
+        state.selectedTabByServer[tab.serverId] = tab.id
     }
 
     @discardableResult
@@ -180,7 +178,7 @@ final class RemoteFileTabManager: ObservableObject {
 
         let currentIndex = currentTabIndex(for: serverId, in: serverTabs)
         guard currentIndex < serverTabs.count - 1 else { return }
-        selectedTabByServer[serverId] = serverTabs[currentIndex + 1].id
+        state.selectedTabByServer[serverId] = serverTabs[currentIndex + 1].id
     }
 
     func selectPreviousTab(for serverId: UUID) {
@@ -189,7 +187,7 @@ final class RemoteFileTabManager: ObservableObject {
 
         let currentIndex = currentTabIndex(for: serverId, in: serverTabs)
         guard currentIndex > 0 else { return }
-        selectedTabByServer[serverId] = serverTabs[currentIndex - 1].id
+        state.selectedTabByServer[serverId] = serverTabs[currentIndex - 1].id
     }
 
     func updateLastKnownPath(_ path: String?, for tabId: UUID) {
@@ -203,14 +201,17 @@ final class RemoteFileTabManager: ObservableObject {
 
             var updatedTabs = serverTabs
             updatedTabs[index].updateLastKnownPath(normalizedPath)
-            tabsByServer[serverId] = updatedTabs
+            state.tabsByServer[serverId] = updatedTabs
             return
         }
     }
 
     func disconnect(serverId: UUID) {
-        tabsByServer.removeValue(forKey: serverId)
-        selectedTabByServer.removeValue(forKey: serverId)
+        guard hasInitializedTabs(for: serverId) else { return }
+        var next = state
+        next.tabsByServer.removeValue(forKey: serverId)
+        next.selectedTabByServer.removeValue(forKey: serverId)
+        state = next
     }
 
     private func currentTabIndex(for serverId: UUID, in serverTabs: [RemoteFileTab]) -> Int {
@@ -235,30 +236,11 @@ final class RemoteFileTabManager: ObservableObject {
     }
 
     private func setTabs(_ tabs: [RemoteFileTab], for serverId: UUID, preferredSelectedTabId: UUID?) {
-        tabsByServer[serverId] = tabs
-
-        guard !tabs.isEmpty else {
-            selectedTabByServer.removeValue(forKey: serverId)
-            return
-        }
-
-        if let preferredSelectedTabId,
-           tabs.contains(where: { $0.id == preferredSelectedTabId }) {
-            selectedTabByServer[serverId] = preferredSelectedTabId
-            return
-        }
-
-        if let currentSelectedId = selectedTabByServer[serverId],
-           tabs.contains(where: { $0.id == currentSelectedId }) {
-            return
-        }
-
-        selectedTabByServer[serverId] = tabs.first?.id
-    }
-
-    private func persistSnapshotIfNeeded() {
-        guard !isRestoring else { return }
-        persistSnapshot()
+        var next = state
+        next.tabsByServer[serverId] = tabs
+        let preferred = preferredSelectedTabId ?? selectedTabByServer[serverId]
+        next.selectedTabByServer[serverId] = tabs.first(where: { $0.id == preferred })?.id ?? tabs.first?.id
+        state = next
     }
 
     private func persistSnapshot() {
@@ -276,19 +258,15 @@ final class RemoteFileTabManager: ObservableObject {
         )
 
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        defaults.set(data, forKey: persistenceKey)
+        defaults.set(data, forKey: Self.persistenceKey)
     }
 
-    private func restoreSnapshot() {
-        guard let data = defaults.data(forKey: persistenceKey),
+    private static func restoreSnapshot(from defaults: UserDefaults) -> State {
+        guard let data = defaults.data(forKey: Self.persistenceKey),
               let snapshot = try? JSONDecoder().decode(RemoteFileTabSnapshot.self, from: data),
               snapshot.schemaVersion == RemoteFileTabSnapshot.currentSchemaVersion else {
-            tabsByServer = [:]
-            selectedTabByServer = [:]
-            return
+            return State()
         }
-
-        isRestoring = true
 
         var restoredTabsByServer: [UUID: [RemoteFileTab]] = [:]
         for (serverIdString, tabs) in snapshot.tabsByServer {
@@ -307,8 +285,6 @@ final class RemoteFileTabManager: ObservableObject {
             restoredSelectedTabByServer[serverId] = selectedTabId
         }
 
-        tabsByServer = restoredTabsByServer
-        selectedTabByServer = restoredSelectedTabByServer
-        isRestoring = false
+        return State(tabsByServer: restoredTabsByServer, selectedTabByServer: restoredSelectedTabByServer)
     }
 }

@@ -4,7 +4,7 @@ extension RemoteFileBrowserScreen {
     func securityApprovalPresentation<Content: View>(_ content: Content) -> some View {
         content
             .sshHostKeyTrustAlert(
-                request: effectiveSecurityApprovalRequest,
+                request: isActive ? effectiveSecurityApprovalRequest : nil,
                 isPresented: hostKeyApprovalBinding,
                 onCancel: { _ in cancelSecurityApproval() },
                 onApprove: { _ in approveHostKeyAndRetry() }
@@ -43,7 +43,7 @@ extension RemoteFileBrowserScreen {
     }
 
     var hostKeyApprovalBinding: Binding<Bool> {
-        Binding(get: { hostKeyApprovalChallenge != nil }, set: { _ in })
+        Binding(get: { isActive && hostKeyApprovalChallenge != nil }, set: { _ in })
     }
 
     @discardableResult

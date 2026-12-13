@@ -17,11 +17,19 @@ struct RemoteFileBrowserStoreTests {
                 makeEntry(name: "readme.md", path: "/tmp/readme.md", type: .file)
             ]
             state.showHiddenFiles = false
-            state.sort = .name
-            state.sortDirection = .ascending
+            state.setSort(.name, direction: .ascending)
         }
 
         #expect(store.displayedEntries(for: tab).map(\.name) == ["docs", "readme.md"])
+        store.setShowHiddenFiles(true, for: tab)
+        store.updateSort(.name, direction: .descending, for: tab)
+        #expect(store.entries(for: tab).map(\.name) == ["docs", "readme.md", ".secret"])
+        store.updateState(for: tab) { state in
+            state.entries[0] = makeEntry(name: "zip", path: "/tmp/zip", type: .file)
+        }
+        #expect(store.entries(for: tab).map(\.name) == ["docs", "zip", "readme.md"])
+        store.updateSort(.name, direction: .ascending, for: tab)
+        #expect(store.entries(for: tab).map(\.name) == ["docs", "readme.md", "zip"])
     }
 
     @Test
@@ -32,8 +40,7 @@ struct RemoteFileBrowserStoreTests {
         let store = RemoteFileBrowserStore(defaults: defaults)
         store.updateState(for: tab) { state in
             state.currentPath = "/srv/releases"
-            state.sort = .size
-            state.sortDirection = .ascending
+            state.setSort(.size, direction: .ascending)
             state.showHiddenFiles = true
             state.hasCustomizedHiddenFiles = true
         }
