@@ -27,10 +27,11 @@ struct TerminalTransportLifetimeResizeTests {
         let clientIdentity = ObjectIdentifier(token)
         let recorder = ResizeDispatchRecorder()
 
+        var last: Task<Void, Never>?
         for step in 1...10 {
             let cols = 80 + step * 8
             let rows = 40
-            lifetime.scheduleCoalescedResize(
+            last = lifetime.scheduleCoalescedResize(
                 for: paneId,
                 state: .init(
                     clientIdentity: clientIdentity,
@@ -46,7 +47,7 @@ struct TerminalTransportLifetimeResizeTests {
             }
         }
 
-        try? await Task.sleep(for: .milliseconds(90))
+        await last?.value
         #expect(await recorder.values() == [[160, 40]])
     }
 
@@ -66,19 +67,42 @@ struct TerminalTransportLifetimeResizeTests {
             pixelSize: nil
         )
 
-        lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+        let pending = lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
             guard !Task.isCancelled else { return false }
             await recorder.record(cols: 120, rows: 40)
             return true
         }
-        lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+        let duplicate = lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
             guard !Task.isCancelled else { return false }
             await recorder.record(cols: 120, rows: 40)
             return true
         }
 
-        try? await Task.sleep(for: .milliseconds(30))
+        await pending?.value
+        await duplicate?.value
         #expect(await recorder.values() == [[120, 40]])
+    }
+
+    @Test
+    func duplicateDuringDispatchKeepsTheCurrentSend() async {
+        let lifetime = TerminalTransportLifetime()
+        let pane = UUID()
+        let size = TerminalTransportLifetime.SSHResizeState(
+            clientIdentity: ObjectIdentifier(lifetime), shellId: UUID(), cols: 80, rows: 24, pixelSize: nil
+        )
+        var duplicate: Task<Void, Never>?
+        let first = lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
+            duplicate = lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
+                Issue.record("A duplicate interrupted an active resize")
+                return false
+            }
+            return !Task.isCancelled
+        }
+        await first?.value
+        await duplicate?.value
+        #expect(first != nil)
+        #expect(first == duplicate)
+        #expect(first?.isCancelled == false)
     }
 
     @Test
@@ -129,7 +153,7 @@ struct TerminalTransportLifetimeResizeTests {
         let clientIdentity = ObjectIdentifier(token)
         let recorder = ResizeDispatchRecorder()
 
-        lifetime.scheduleCoalescedResize(
+        let pending = lifetime.scheduleCoalescedResize(
             for: paneId,
             state: .init(
                 clientIdentity: clientIdentity,
@@ -145,7 +169,7 @@ struct TerminalTransportLifetimeResizeTests {
         }
         lifetime.cancelQueuedIO(for: paneId)
 
-        try? await Task.sleep(for: .milliseconds(90))
+        await pending?.value
         #expect(await recorder.values().isEmpty)
     }
 }
