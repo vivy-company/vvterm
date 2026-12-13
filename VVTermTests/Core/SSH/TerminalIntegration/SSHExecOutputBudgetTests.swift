@@ -3,6 +3,17 @@ import Testing
 
 struct SSHExecOutputBudgetTests {
     @Test
+    func fullWidthReservationsCannotWrapOrConsumeCapacityOnFailure() {
+        var budget = SSHExecOutputBudget(maximumBytes: .max)
+        let first = budget.reserve(Int.max - 1)
+        let excess = budget.reserve(2)
+        let last = budget.reserve(1)
+        #expect(first && !excess && last)
+        #expect(budget.retainedBytes == Int.max)
+        #expect(SSHExecOutputBudget(maximumBytes: .min).maximumBytes == 0)
+    }
+
+    @Test
     func exactLimitIsAccepted() {
         var budget = SSHExecOutputBudget(maximumBytes: 8)
 
