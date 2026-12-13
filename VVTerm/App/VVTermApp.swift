@@ -348,7 +348,6 @@ struct VVTermApp: App {
             StatsCollectionUITestHarness()
         } else if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-composer") {
             TerminalComposerUITestHarness(keyboard: tabManager.keyboardCoordinator)
-                .environmentObject(ghosttyApp)
         } else if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-custom-theme-duplicate") {
             CustomThemeDuplicateUITestHarness()
         } else if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-notification-settings") {
@@ -376,7 +375,6 @@ struct VVTermApp: App {
                 tabManager: tabManager,
                 voiceInputRuntimeStore: voiceInputRuntimeStore
             )
-                .environmentObject(ghosttyApp)
                 .modifier(AppearanceModifier())
         } else if usesStatsStorageUITestHarness {
             StatsStorageUITestHarness()
@@ -399,24 +397,15 @@ struct VVTermApp: App {
                 hostedEnvironment: iOSHostedEnvironmentBag,
                 makeLocalDiscoveryManager: makeLocalDiscoveryManager
             )
-                .environmentObject(ghosttyApp)
-                .environmentObject(terminalThemeManager)
-                .environmentObject(terminalAccessoryPreferencesManager)
                 .modifier(AppearanceModifier())
         } else if usesTerminalSplitKeyboardUITestHarness {
             TerminalSplitKeyboardUITestHarness(tabManager: tabManager)
-                .environmentObject(ghosttyApp)
-                .environmentObject(terminalThemeManager)
-                .environmentObject(terminalAccessoryPreferencesManager)
                 .modifier(AppearanceModifier())
         } else if usesTerminalKeyboardUITestHarness {
             TerminalKeyboardUITestHarness(
                 tabManager: tabManager,
                 voiceInputRuntimeStore: voiceInputRuntimeStore
             )
-                .environmentObject(ghosttyApp)
-                .environmentObject(terminalThemeManager)
-                .environmentObject(terminalAccessoryPreferencesManager)
                 .modifier(AppearanceModifier())
         } else {
             iOSAppContent
@@ -442,9 +431,6 @@ struct VVTermApp: App {
             hostedEnvironment: iOSHostedEnvironmentBag,
             makeLocalDiscoveryManager: makeLocalDiscoveryManager
         )
-            .environmentObject(ghosttyApp)
-            .environmentObject(terminalThemeManager)
-            .environmentObject(terminalAccessoryPreferencesManager)
             .modifier(AppearanceModifier())
             .task(id: ghosttyRuntimeConfiguration) {
                 ghosttyApp.applyConfiguration(ghosttyRuntimeConfiguration)
@@ -462,20 +448,15 @@ struct VVTermApp: App {
     var body: some Scene {
         WindowGroup("", id: "main") {
             let appLocale = AppLanguage(rawValue: appLanguage)?.locale ?? Locale.current
-            AppLockContainer {
+            let root = AppLockContainer {
                 NoticeAppHost(networkMonitor: networkMonitor) {
                     Group {
                         #if os(iOS)
                         iOSRootContent
-                            .environmentObject(screenAwakeCoordinator)
-                            .environmentObject(terminalFloatingControlPreferencesStore)
-                            .adaptiveSoftScrollEdges()
                         #else
                         macOSRootContent
                         #endif
                     }
-                    .environment(\.locale, appLocale)
-                    .environment(\.privacyModeEnabled, privacyModeEnabled)
                     .onAppear {
                         AppLanguage.applySelection(appLanguage)
                     }
@@ -484,15 +465,22 @@ struct VVTermApp: App {
                     }
                 }
             }
-            .environmentObject(terminalNotificationNavigation)
-            .environmentObject(appLockManager)
-            .environmentObject(serverManager)
-            .environmentObject(storeManager)
-            .environmentObject(terminalFontStore)
-            .environmentObject(viewTabConfigurationManager)
-            .environmentObject(syncSettingsCoordinator)
-            .environmentObject(sshKeySettingsCoordinator)
-            .environmentObject(knownHostSettingsCoordinator)
+            #if os(iOS)
+            iOSHostedEnvironmentBag.apply(to: root, locale: appLocale, privacyModeEnabled: privacyModeEnabled)
+            #else
+            root
+                .environment(\.locale, appLocale)
+                .environment(\.privacyModeEnabled, privacyModeEnabled)
+                .environmentObject(terminalNotificationNavigation)
+                .environmentObject(appLockManager)
+                .environmentObject(serverManager)
+                .environmentObject(storeManager)
+                .environmentObject(terminalFontStore)
+                .environmentObject(viewTabConfigurationManager)
+                .environmentObject(syncSettingsCoordinator)
+                .environmentObject(sshKeySettingsCoordinator)
+                .environmentObject(knownHostSettingsCoordinator)
+            #endif
         }
         #if os(macOS)
         .onChange(of: terminalNotificationNavigation.pending) { destination in
