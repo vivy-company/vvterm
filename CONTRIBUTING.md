@@ -28,6 +28,23 @@ cd vvterm
 open VVTerm.xcodeproj
 ```
 
+## Local checks
+
+To enable the Bash hooks for this checkout only, run these commands at the repository root.
+Check for an existing hooks path first with `git config --get core.hooksPath`.
+
+```bash
+dir=$(git rev-parse --absolute-git-dir)
+git config --file "$dir/vvterm-hooks.config" core.hooksPath .githooks
+git config --local "includeIf.gitdir:$dir.path" "$dir/vvterm-hooks.config"
+```
+
+Run `./scripts/lint.sh --changed` for local edits, `--staged` for the commit snapshot,
+or `--all` for the checkout. Hooks check staged content and commit subjects.
+The push hook checks the committed tree of each branch that carries the lint script.
+Warnings allow the operation to continue. Errors stop it. Run `./scripts/tests/lint.sh`
+to test the hooks in a temporary repository.
+
 ## Pull Request Guidelines
 
 1. Create a branch from `main`.

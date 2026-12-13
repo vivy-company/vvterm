@@ -1,6 +1,3 @@
-# Servers and Workspaces
+# Servers and workspaces
 
-- Own server/workspace models, authoritative state, management, and related UI here.
-- Use current Domain types rather than copied model definitions in documentation.
-- Keep server/workspace limits in the application policy and state owners; UI renders those decisions instead of creating a second policy.
-- For sync changes, also read [Core Sync rules](../../Core/Sync/AGENTS.md); for credential changes, read [Core Security rules](../../Core/Security/AGENTS.md).
+Keep plan limits in application policy. Preserve legacy plans when changing eligibility. Check [sync](../../Core/Sync/AGENTS.md) for record changes and [security](../../Core/Security/AGENTS.md) for credential changes.

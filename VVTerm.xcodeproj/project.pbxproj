@@ -100,19 +100,13 @@
 		CC8312A42F0CD84E006804BF /* Exceptions for "VVTerm" folder in "VVTerm" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				App/AGENTS.md,
-				Core/AGENTS.md,
 				Core/Security/AGENTS.md,
 				Core/SSH/AGENTS.md,
 				Core/Sync/AGENTS.md,
-				Core/Terminal/AGENTS.md,
 				Core/UI/AGENTS.md,
-				Features/AGENTS.md,
-				Features/RemoteFiles/AGENTS.md,
 				Features/Servers/AGENTS.md,
 				Features/Stats/AGENTS.md,
 				Features/Store/AGENTS.md,
-				Features/TerminalSessions/AGENTS.md,
 				Info.plist,
 			);
 			target = CC83127D2F0CD84D006804BF /* VVTerm */;
