@@ -1,5 +1,6 @@
 import ETSession
 import Foundation
+import RexClient
 import MoshBootstrap
 
 extension KnownHostsManager: ServerHostKeyRepository {}
@@ -65,13 +66,15 @@ extension RemoteMoshManager: ServerMoshConnectionTesting {
 }
 
 nonisolated enum ServerConnectionTestPlan: Equatable, Sendable {
+    case rex
     case sshOnly
     case mosh(portRange: ClosedRange<Int>)
     case eternalTerminal(port: UInt16)
 
     init(server: Server) {
         switch server.connectionMode {
-        case .standard, .tailscale, .cloudflare:
+        case .rex: self = .rex
+        case .standard, .tailscale, .cloudflare, .rexSSH:
             self = .sshOnly
         case .mosh:
             self = .mosh(portRange: 60_001...61_000)
@@ -163,14 +166,28 @@ nonisolated struct AppServerConnectionTester: ServerConnectionTesting {
         let remoteSystemDetector = remoteSystemDetector
         do {
             try Task.checkCancellation()
+            if plan == .rex {
+                let endpoint = try RexEndpoint.direct(host: server.host, port: server.port)
+                let client = try await RexEndpoint.connect(endpoint)
+                await client.close()
+                try Task.checkCancellation()
+                return .success
+            }
             try await connectionOperations.runServerConnectionTest(
                 server: server,
                 credentials: credentials
             ) { client in
                 try Task.checkCancellation()
                 switch plan {
+                case .rex:
+                    throw RexConnectionError.unsupported
                 case .sshOnly:
-                    break
+                    if server.connectionMode == .rexSSH || (server.remoteSessionEnabledOverride == true
+                        && server.remoteSessionBackendIdentifier == .rex
+                        && server.remoteSessionStartupBehaviorOverride != .plainShell) {
+                        let rex = try await RexEndpoint.connect(client.rexEndpoint())
+                        await rex.close()
+                    }
                 case .mosh(let portRange):
                     try await remoteMosh.testServerConnection(
                         using: client,

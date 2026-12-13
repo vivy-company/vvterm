@@ -184,8 +184,8 @@ final class KeychainManager {
 
         logger.info("Getting credentials for server \(server.id.uuidString), authMethod: \(String(describing: server.authMethod))")
 
-        if server.connectionMode == .tailscale {
-            logger.info("Server \(server.id.uuidString) uses tailscale mode; skipping keychain credential lookup")
+        if !server.connectionMode.usesSSHCredentials {
+            logger.info("Server \(server.id.uuidString) needs no SSH credentials")
             return credentials
         }
 
@@ -230,7 +230,7 @@ final class KeychainManager {
         }
 
         let scope = preferredStorageScope
-        if server.connectionMode != .tailscale {
+        if server.connectionMode.usesSSHCredentials {
             switch server.authMethod {
             case .password:
                 if let password = credentials.password {

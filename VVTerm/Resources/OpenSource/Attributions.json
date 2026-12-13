@@ -62,6 +62,14 @@
         "attributionID": "swift-protobuf"
       },
       {
+        "identity": "swift-rex",
+        "location": "https://github.com/wiedymi/swift-rex",
+        "state": {
+          "revision": "bc8a53e5d0a94919138e027330f355a477da9b95"
+        },
+        "classification": "firstParty"
+      },
+      {
         "identity": "tweetnacl-swiftwrap",
         "location": "https://github.com/bitmark-inc/tweetnacl-swiftwrap.git",
         "state": {
@@ -198,9 +206,10 @@
         "patterns": [
           "VVTerm/Assets.xcassets/RemoteSessionBackend-*.imageset/**/*"
         ],
-        "fileCount": 8,
-        "sha256": "0b2a73320c36af2c140486c2581aa48bd3ebd95739cc86867d2eb18cfc434c8c",
+        "fileCount": 10,
+        "sha256": "3032ef6671d3a43bf3b718cad12b6c8c22126805500dac9d4dc1b4fbf2a5743c",
         "attributionIDs": [
+          "rex-artwork",
           "tmux-artwork",
           "zmx-artwork",
           "herdr-artwork",
@@ -337,6 +346,14 @@
       "projectURL": "https://github.com/mbadolato/iTerm2-Color-Schemes/tree/0173c3cc154aab5d43b03241286d32372a87dec6",
       "licenseName": "MIT collection notice and individual theme terms",
       "licenseResource": "ITerm2ColorSchemes.txt"
+    },
+    {
+      "id": "rex-artwork",
+      "name": "Rex Icon",
+      "role": "artwork",
+      "projectURL": "https://www.superlogical.com/rex",
+      "licenseName": "Superlogical press kit",
+      "licenseResource": "RexIcon.txt"
     },
     {
       "id": "tmux-artwork",

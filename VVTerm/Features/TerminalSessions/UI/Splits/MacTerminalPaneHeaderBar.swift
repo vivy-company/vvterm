@@ -51,6 +51,7 @@ nonisolated struct MacTerminalPaneChromePosition: Equatable, Sendable {
 struct MacTerminalPaneChromeActions {
     let hasStatsTab: Bool
     let onOpenNewTerminal: () -> Void
+    let onBrowseRex: (() -> Void)?
     let onOpenNewFiles: () -> Void
     let onOpenStats: () -> Void
     let onOpenSettings: () -> Void
@@ -256,6 +257,12 @@ struct MacTerminalPaneHeaderBar: View {
                     chromeActions.onOpenNewTerminal()
                 } label: {
                     Label("New Terminal", systemImage: "terminal")
+                }
+
+                if let browse = chromeActions.onBrowseRex {
+                    Button(action: browse) {
+                        Label("Browse Rex Sessions…", image: "RemoteSessionBackend-rex")
+                    }
                 }
 
                 Button {

@@ -1,5 +1,5 @@
 {
-  "originHash" : "7525d3705083f37691b4be63e75b19c029060f9724524bc2ae4f70d0c32da661",
+  "originHash" : "6da81ad516b8de5a6b7c02f16a5b15bee2ba8939c1d8721347d6745debb381a3",
   "pins" : [
     {
       "identity" : "mlx-swift",
@@ -52,6 +52,14 @@
       "state" : {
         "revision" : "55d7a1cc5666b85c13464aea1c4b4a90feccb4c8",
         "version" : "1.38.1"
+      }
+    },
+    {
+      "identity" : "swift-rex",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/wiedymi/swift-rex",
+      "state" : {
+        "revision" : "bc8a53e5d0a94919138e027330f355a477da9b95"
       }
     },
     {

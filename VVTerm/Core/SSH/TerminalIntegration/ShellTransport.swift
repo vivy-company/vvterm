@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum ShellTransport: String, Codable, Hashable, Sendable {
     case ssh
+    case rex
     case mosh
     case eternalTerminal
     case sshFallback
@@ -46,12 +47,14 @@ nonisolated enum MoshServerMaintenanceAction: Equatable, Sendable {
 
 nonisolated enum ShellTransportState: Equatable, Sendable {
     case ssh
+    case rex
     case mosh
     case eternalTerminal
     case sshFallback(reason: MoshFallbackReason, diagnostics: MoshFallbackDiagnostics?)
 
     var transport: ShellTransport {
         switch self {
+        case .rex: return .rex
         case .ssh:
             return .ssh
         case .mosh:

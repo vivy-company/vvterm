@@ -7,6 +7,7 @@ nonisolated enum RemoteSessionStartupConflictPolicy {
     }
 
     private static let sessionExecutables: Set<String> = [
+        RemoteSessionBackendIdentifier.rex.rawValue,
         RemoteSessionBackendIdentifier.herdr.rawValue,
         RemoteSessionBackendIdentifier.tmux.rawValue,
         RemoteSessionBackendIdentifier.zellij.rawValue,

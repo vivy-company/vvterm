@@ -77,6 +77,11 @@ actor RemoteSessionClient {
         using client: SSHClient,
         runtime explicitRuntime: RemoteSessionRuntime? = nil
     ) async {
+        if identifier.backendIdentifier == .rex {
+            do { try await client.terminateRexBlock(identifier) }
+            catch { logger.warning("Failed to close the managed Rex block") }
+            return
+        }
         guard let backend = registry.backend(for: identifier.backendIdentifier) else { return }
         let runtime: RemoteSessionRuntime
         if let explicitRuntime {

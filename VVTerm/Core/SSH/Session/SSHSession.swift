@@ -196,6 +196,7 @@ actor SSHSession {
             if !shellChannels.isEmpty {
                 let states = Array(shellChannels.values)
                 for state in states {
+                    guard shellChannels[state.id] === state else { continue }
                     // Use _ex variant since macros not available in Swift (stream_id 0 = stdout)
                     let bytesRead = libssh2_channel_read_ex(state.channel, 0, &buffer, buffer.count)
 
@@ -257,6 +258,7 @@ actor SSHSession {
                         continue
                     }
 
+                    guard shellChannels[state.id] === state else { continue }
                     // Check for EOF
                     if libssh2_channel_eof(state.channel) != 0 {
                         let preservesOutput = await flushShellOutput(state)

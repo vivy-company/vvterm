@@ -72,13 +72,16 @@ nonisolated struct TerminalShellStartupPlan: Sendable {
     let remoteSessionLifecycle: RemoteSessionLifecycleContext?
     let mayExecuteUserStartupAction: Bool
     let shellProfile: RemoteShellProfile?
+    let rex: RexTerminalRuntime?
 
     init(command: String?, remoteSessionLifecycle: RemoteSessionLifecycleContext?,
-         mayExecuteUserStartupAction: Bool, shellProfile: RemoteShellProfile? = nil) {
+         mayExecuteUserStartupAction: Bool, shellProfile: RemoteShellProfile? = nil,
+         rex: RexTerminalRuntime? = nil) {
         self.command = command
         self.remoteSessionLifecycle = remoteSessionLifecycle
         self.mayExecuteUserStartupAction = mayExecuteUserStartupAction
         self.shellProfile = shellProfile
+        self.rex = rex
     }
 
     var mayExecuteStandaloneUserStartupAction: Bool {
@@ -86,7 +89,7 @@ nonisolated struct TerminalShellStartupPlan: Sendable {
     }
 
     var allowsPostLaunchWorkingDirectoryRestore: Bool {
-        !mayExecuteStandaloneUserStartupAction
+        rex == nil && !mayExecuteStandaloneUserStartupAction
     }
 
     nonisolated static let plainShell = TerminalShellStartupPlan(

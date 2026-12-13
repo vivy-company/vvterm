@@ -139,6 +139,22 @@ final class NoticePresentationUITests: XCTestCase {
     }
 
     @MainActor
+    func testBrowseRexSessionsGroupsExternalAndEmptySessions() {
+        let app = launchNoticeHarness(
+            additionalArguments: ["--vvterm-ui-test-connection-banner-handoff", "--vvterm-ui-test-rex-picker"]
+        )
+        let title = app.navigationBars["Choose Rex session"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Build host"].exists)
+        XCTAssertTrue(app.staticTexts["Empty session"].exists)
+        XCTAssertTrue(app.buttons["New terminal in this session"].exists)
+        let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tests · Shell")).firstMatch
+        XCTAssertTrue(terminal.waitForExistence(timeout: 5))
+        terminal.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRemoteSessionSheetCanCloseWithNativeDismissButton() throws {
         let app = launchNoticeHarness(additionalArguments: ["--vvterm-ui-test-connection-banner-handoff"])
         let title = app.navigationBars["Choose tmux session"]

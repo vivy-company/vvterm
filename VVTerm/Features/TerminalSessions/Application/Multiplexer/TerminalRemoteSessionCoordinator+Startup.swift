@@ -42,6 +42,7 @@ extension TerminalRemoteSessionCoordinator {
         runtimeToken: UUID
     ) async throws -> TerminalShellStartupPlan {
         let backendIdentifier = backendIdentifier(for: serverID)
+        if backendIdentifier == .rex && isEnabled(for: serverID) { throw RexConnectionError.unsupported }
         let plan = try await startupPlan(
             for: paneID,
             serverID: serverID,
@@ -306,7 +307,7 @@ extension TerminalRemoteSessionCoordinator {
         })
     }
 
-    private func prepareActivePane(
+    func prepareActivePane(
         for paneID: UUID,
         serverID: UUID
     ) {

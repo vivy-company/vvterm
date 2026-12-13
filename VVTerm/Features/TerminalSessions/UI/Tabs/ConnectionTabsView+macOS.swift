@@ -186,6 +186,9 @@ extension ConnectionTerminalContainer {
             onOpenNewTerminal: {
                 openNewTab(selectTerminalViewOnSuccess: true)
             },
+            onBrowseRex: tabManager.remoteSessionCoordinator.usesRex(for: server) ? {
+                openNewTab(selectTerminalViewOnSuccess: true, browseRex: true)
+            } : nil,
             onOpenNewFiles: {
                 openNewFileTab(selectFilesViewOnSuccess: true)
             },

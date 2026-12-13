@@ -33,6 +33,43 @@ final class ServerDuplicateUITests: XCTestCase {
     }
 
     @MainActor
+    func testRexUsesTheEndpointWithoutSSHCredentials() {
+        let app = launchHarness()
+        defer { app.terminate() }
+
+        let row = app.descendants(matching: .any)["vvterm.serverDuplicateTest.row"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.swipeRight()
+        let duplicate = app.buttons["vvterm.serverList.duplicate.4BEE9E2E-E2CF-438C-A44C-B2391D0606E5"]
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 10))
+        duplicate.tap()
+        let transport = app.descendants(matching: .any)["vvterm.serverForm.transport"].firstMatch
+        XCTAssertTrue(transport.waitForExistence(timeout: 10))
+        transport.tap()
+        let rex = app.buttons["Rex"].firstMatch
+        XCTAssertTrue(rex.waitForExistence(timeout: 5))
+        rex.tap()
+        let address = app.textFields["vvterm.serverForm.rexAddress"]
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        XCTAssertEqual(address.placeholderValue, "ssh://me@host, https://host, /sock")
+        XCTAssertEqual(address.value as? String, "https://duplicate-test.example.com:2222")
+        XCTAssertFalse(app.textFields["vvterm.serverForm.port"].exists)
+        XCTAssertFalse(app.textFields["vvterm.serverForm.host"].exists)
+        XCTAssertFalse(app.textFields["Username"].exists)
+        XCTAssertFalse(app.secureTextFields["Password"].exists)
+        XCTAssertTrue(app.buttons["Add"].isEnabled)
+        app.swipeUp()
+        XCTAssertFalse(app.staticTexts["Session Persistence"].exists)
+        XCTAssertFalse(app.buttons["On connect"].exists)
+        app.swipeDown()
+        transport.tap()
+        app.buttons["SSH"].firstMatch.tap()
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Session Persistence"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+    }
+
+    @MainActor
     func testIconPickerKeepsManualChoiceAndCanSelectAutomatic() {
         let app = launchHarness()
         defer { app.terminate() }

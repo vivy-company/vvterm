@@ -28,7 +28,7 @@ struct RemoteSessionBackendLabel: View {
 
     private var assetName: String? {
         switch backend.identifier.rawValue {
-        case "herdr", "tmux", "zellij", "zmx":
+        case "herdr", "rex", "tmux", "zellij", "zmx":
             "RemoteSessionBackend-\(backend.identifier.rawValue)"
         default:
             nil

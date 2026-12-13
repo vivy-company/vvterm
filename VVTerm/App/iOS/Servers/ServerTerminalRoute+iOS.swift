@@ -339,6 +339,15 @@ struct ServerTerminalRoute: View {
 
         if selectedView != .files || selectedFileTab == nil {
             Menu {
+                if let server = selectedServer, selectedView == .terminal,
+                   tabManager.remoteSessionCoordinator.usesRex(for: server) {
+                    Button {
+                        openNewTab(for: server, browseRex: true)
+                    } label: {
+                        Label("Browse Rex Sessions…", image: "RemoteSessionBackend-rex")
+                    }
+                    .accessibilityIdentifier("vvterm.terminal.browseRex")
+                }
                 TerminalSessionMenuActions(
                     style: .menu,
                     isTerminalSelected: selectedServer != nil && selectedView == .terminal,
@@ -618,7 +627,7 @@ struct ServerTerminalRoute: View {
         tabManager.presentationState.applyVoiceEvent(.pendingReturnDismissed, for: focusedPaneId)
     }
 
-    private func openNewTab(for server: Server) {
+    private func openNewTab(for server: Server, browseRex: Bool = false) {
         guard viewTabConfig.isTabVisible(.terminal) else { return }
         guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
             showingTabLimitAlert = true
@@ -627,7 +636,7 @@ struct ServerTerminalRoute: View {
 
         Task {
             do {
-                let tab = try await tabManager.openTab(for: server)
+                let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
                 tabManager.sessionState.selectView(viewTabConfig.effectiveView(for: .terminal), for: server.id)
                 tabManager.sessionState.selectTab(tab.id, for: server.id)
             } catch {

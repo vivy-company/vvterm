@@ -30,6 +30,7 @@ nonisolated struct SSHConnectionRunnerTransport: Sendable {
     static func live(client: SSHClient) -> Self {
         Self(
             connect: { server, credentials in
+                guard server.connectionMode != .rex else { return }
                 _ = try await client.connect(
                     to: server, credentials: credentials,
                     preferredPlatform: server.detectedSystemIdentity?.kind == .windows ? .windows : nil
@@ -127,8 +128,11 @@ nonisolated enum SSHConnectionRunner {
                     guard await shouldContinueConnection() else { return }
 
                     let freshStartup = try await startupPlan()
-                    guard !Task.isCancelled else { return }
-                    guard await shouldContinueConnection() else { return }
+                    let isCurrent = await shouldContinueConnection()
+                    guard !Task.isCancelled, isCurrent else {
+                        if let rex = freshStartup.rex { await transport.closeShell(rex.id) }
+                        return
+                    }
                     if freshStartup.mayExecuteUserStartupAction {
                         await setStartupActionReplayGuard(true)
                     }
@@ -136,15 +140,22 @@ nonisolated enum SSHConnectionRunner {
                     // with the settled pane bounds instead of a pre-layout placeholder size.
                     let launchState = await currentTerminalState?() ?? initialState
                     do {
-                        shell = try await transport.startShell(
-                            launchState.columns,
-                            launchState.rows,
-                            launchState.pixelSize,
-                            freshStartup.command,
-                            freshStartup.mayExecuteUserStartupAction,
-                            freshStartup.shellProfile
-                        )
+                        if let rex = freshStartup.rex {
+                            shell = try await rex.start(
+                                columns: launchState.columns, rows: launchState.rows, pixelSize: launchState.pixelSize
+                            )
+                        } else {
+                            shell = try await transport.startShell(
+                                launchState.columns,
+                                launchState.rows,
+                                launchState.pixelSize,
+                                freshStartup.command,
+                                freshStartup.mayExecuteUserStartupAction,
+                                freshStartup.shellProfile
+                            )
+                        }
                     } catch {
+                        if let rex = freshStartup.rex { await transport.closeShell(rex.id) }
                         if error is SSHShellPreparationError {
                             if freshStartup.mayExecuteUserStartupAction {
                                 await setStartupActionReplayGuard(false)
@@ -191,6 +202,7 @@ nonisolated enum SSHConnectionRunner {
                     return
                 }
                 guard await registerShell(shell, startup) else { return }
+                if startup.rex != nil { await onRemoteSessionAttached() }
 
                 guard !Task.isCancelled else { return }
                 var lifecycleParser = startup.remoteSessionLifecycle.map {
@@ -230,6 +242,12 @@ nonisolated enum SSHConnectionRunner {
                     }
                 }
 
+                if let rex = startup.rex {
+                    let reason: TerminalShellEndReason = await rex.exited
+                        ? .remoteSessionTerminated(rex.attachment.ownership) : .transportInterrupted
+                    await onProcessExit(shell.id, reason)
+                    return
+                }
                 var sessionExists: Bool?
                 if lastLifecycleEvent == nil || lastLifecycleEvent == .attached,
                    let presenceProbe = startup.remoteSessionLifecycle?

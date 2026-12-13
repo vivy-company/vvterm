@@ -21,6 +21,10 @@
 		E8A1E70031C1000100E00001 /* ETSession in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00011 /* ETSession */; };
 		E8A1E70031C1000100E00002 /* ETBootstrap in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00012 /* ETBootstrap */; };
 		E8A1E70031C1000100E00003 /* ETSession in Frameworks */ = {isa = PBXBuildFile; productRef = E8A1E70031C1000100E00011 /* ETSession */; };
+		AF21380031C1000100F00001 /* RexCore in Frameworks */ = {isa = PBXBuildFile; productRef = AF21380031C1000100F00011 /* RexCore */; };
+		AF21380031C1000100F00002 /* RexTransport in Frameworks */ = {isa = PBXBuildFile; productRef = AF21380031C1000100F00012 /* RexTransport */; };
+		AF21380031C1000100F00003 /* RexClient in Frameworks */ = {isa = PBXBuildFile; productRef = AF21380031C1000100F00013 /* RexClient */; };
+		AF21380031C1000100F00004 /* RexTerminal in Frameworks */ = {isa = PBXBuildFile; productRef = AF21380031C1000100F00014 /* RexTerminal */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -176,6 +180,10 @@
 				D2C4F00131AA100100B00001 /* Cloudflared in Frameworks */,
 				D1A7B0C12EAB100100A00001 /* MoshCore in Frameworks */,
 				D1A7B0C12EAB100100A00002 /* MoshBootstrap in Frameworks */,
+				AF21380031C1000100F00001 /* RexCore in Frameworks */,
+				AF21380031C1000100F00002 /* RexTransport in Frameworks */,
+				AF21380031C1000100F00003 /* RexClient in Frameworks */,
+				AF21380031C1000100F00004 /* RexTerminal in Frameworks */,
 				E8A1E70031C1000100E00001 /* ETSession in Frameworks */,
 				E8A1E70031C1000100E00002 /* ETBootstrap in Frameworks */,
 			);
@@ -284,6 +292,10 @@
 				D2C4F00131AA100100B00011 /* Cloudflared */,
 				D1A7B0C12EAB100100A00011 /* MoshCore */,
 				D1A7B0C12EAB100100A00012 /* MoshBootstrap */,
+				AF21380031C1000100F00011 /* RexCore */,
+				AF21380031C1000100F00012 /* RexTransport */,
+				AF21380031C1000100F00013 /* RexClient */,
+				AF21380031C1000100F00014 /* RexTerminal */,
 				E8A1E70031C1000100E00011 /* ETSession */,
 				E8A1E70031C1000100E00012 /* ETBootstrap */,
 			);
@@ -391,6 +403,7 @@
 				8BEE7D9B1BB9C3D15D55C283 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 				D2C4F00131AA100100B00021 /* XCRemoteSwiftPackageReference "swift-cloudflared" */,
 				D1A7B0C12EAB100100A00021 /* XCRemoteSwiftPackageReference "swift-mosh" */,
+				AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */,
 				E8A1E70031C1000100E00021 /* XCRemoteSwiftPackageReference "swift-et" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -1108,6 +1121,14 @@
 				revision = 6b7390b412fa46c59c54311bc688dd743b014a7b;
 			};
 		};
+		AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/wiedymi/swift-rex";
+			requirement = {
+				kind = revision;
+				revision = bc8a53e5d0a94919138e027330f355a477da9b95;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1155,6 +1176,26 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E8A1E70031C1000100E00021 /* XCRemoteSwiftPackageReference "swift-et" */;
 			productName = ETBootstrap;
+		};
+		AF21380031C1000100F00011 /* RexCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */;
+			productName = RexCore;
+		};
+		AF21380031C1000100F00012 /* RexTransport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */;
+			productName = RexTransport;
+		};
+		AF21380031C1000100F00013 /* RexClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */;
+			productName = RexClient;
+		};
+		AF21380031C1000100F00014 /* RexTerminal */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AF21380031C1000100F00021 /* XCRemoteSwiftPackageReference "swift-rex" */;
+			productName = RexTerminal;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

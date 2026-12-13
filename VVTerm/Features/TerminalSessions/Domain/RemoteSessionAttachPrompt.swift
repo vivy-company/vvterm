@@ -15,10 +15,13 @@ struct RemoteSessionAttachPrompt: Identifiable, Equatable {
     let paneId: UUID
     let backendName: String
     let existingSessions: [RemoteSessionSelectionInfo]
+    var allowsPlainShell = true
+    var rexSessions: [RexRemoteSessionBackend.SessionGroup] = []
 }
 
 enum RemoteSessionAttachSelection: Equatable {
     case createManaged
+    case newRexWindow(sessionID: String)
     case attachExisting(RemoteSessionAttachment)
     case plainShell
 }

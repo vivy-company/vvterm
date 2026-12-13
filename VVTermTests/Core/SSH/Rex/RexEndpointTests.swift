@@ -1,0 +1,84 @@
+import Foundation
+import CloudKit
+import Testing
+@testable import VVTerm
+
+struct RexEndpointTests {
+    @Test func onlyAbsoluteUnixSocketsAreForwarded() throws {
+        #expect(try RexEndpoint.socketPath(status: #"{"endpoint":"unix:///tmp/rex.sock"}"#) == "/tmp/rex.sock")
+        for endpoint in ["tcp://localhost:22", "unix://host/socket", "unix:///tmp/\\u0000", "unix:///" + String(repeating: "a", count: 110)] {
+            #expect(throws: RexConnectionError.self) {
+                try RexEndpoint.socketPath(status: "{\"endpoint\":\"\(endpoint)\"}")
+            }
+        }
+        #expect(RexEndpoint.statusCommand.contains("--autostart=false"))
+        let dial = RexEndpoint.dialCommand(path: "/tmp/Rex Server/cli.sock")
+        #expect(dial.contains("--server '/tmp/Rex Server/cli.sock' __internal dial-stdio"))
+        #expect(dial.contains("--autostart=false"))
+    }
+
+    @Test func directRexDoesNotUseSSHSecrets() throws {
+        var form = ServerFormModel(defaultRemoteSessionEnabled: false,
+                                   defaultRemoteSessionBackendIdentifier: .tmux,
+                                   defaultRemoteSessionStartupBehavior: .plainShell)
+        form.name = "Test"
+        form.host = "server.example"
+        form.username = "test"
+        form.authMethod = .sshKey
+        form.sshKey = "unused"
+        form.changeTransport(to: .rex)
+        #expect(form.rexAddress == "https://server.example")
+        #expect(form.isValid)
+        let server = form.makeServer(id: UUID(), workspaceID: UUID(), createdAt: Date())
+        #expect(server.username.isEmpty)
+        #expect(server.remoteSessionEnabledOverride == true)
+        #expect(server.remoteSessionBackendIdentifier == .rex)
+        #expect(server.remoteSessionStartupBehaviorOverride == .ask)
+        #expect(ServerConnectionTestPlan(server: server) == .rex)
+        #expect(form.makeCredentials(serverID: server.id).sshKey == nil)
+        let restored = try JSONDecoder().decode(Server.self, from: JSONEncoder().encode(server))
+        #expect(restored.connectionMode == .rex)
+        #expect(restored.remoteSessionBackendIdentifier == .rex)
+        form.changeTransport(to: .standard)
+        #expect(form.port == "22")
+        #expect(form.effectiveBackend == .tmux)
+        form.remoteSessionEnabled = true
+        form.remoteSessionBackendIdentifier = .rex
+        #expect(form.isValid)
+        form.changeTransport(to: .mosh)
+        #expect(!form.isValid)
+    }
+
+    @Test func rexAddressesRoundTripThroughSavedServersAndCloudRecords() throws {
+        var form = ServerFormModel(defaultRemoteSessionEnabled: false,
+                                   defaultRemoteSessionBackendIdentifier: .tmux,
+                                   defaultRemoteSessionStartupBehavior: .ask)
+        form.remoteSessionStartupBehavior = .createManaged
+        form.remoteShellStartupAction.command = "echo example"
+        form.changeTransport(to: .rex)
+        #expect(!form.isValid)
+        for value in ["https://host", "https://host:8443", "/tmp/rex.sock", "ssh://me@host", "ssh://me@host:2222"] {
+            form.rexAddress = value
+            form.password = ""
+            if value.hasPrefix("ssh:") {
+                #expect(!form.isValid)
+                form.password = "test"
+                #expect(form.effectiveMode == .rexSSH)
+                #expect(form.effectiveUsername == "me")
+            }
+            #expect(form.isValid)
+            let server = form.makeServer(id: UUID(), workspaceID: UUID(), createdAt: Date())
+            let record = ServerCloudKitRecordCodec.record(for: server, in: CKRecordZone.default().zoneID, now: Date())
+            let saved = try #require(ServerCloudKitRecordCodec.server(from: record, now: Date()))
+            #expect(saved.displayAddress == value)
+            #expect(saved.remoteSessionStartupBehaviorOverride == .ask)
+            #expect(saved.remoteShellStartupAction == nil)
+            #expect(saved.name == (value.hasPrefix("/") ? "rex.sock" : "host"))
+            #expect(ServerTransportSelection(server: saved) == .rex)
+        }
+        for invalid in ["http://host", "https://user@host", "ssh://me:password@host", "https://host:99999",
+                        "https://host:99999999999999999999999999999999999", "https://host/foo", "https://host?token=123", "ssh://host", "ssh://user@host:0", "//bad"] {
+            #expect(RexAddress(invalid) == nil)
+        }
+    }
+}

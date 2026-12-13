@@ -192,6 +192,7 @@ final class TerminalPaneSSHCoordinator {
                         logger: logger
                     )
                 }
+                guard server.connectionMode != .rex else { return true }
                 systemIdentityTask?.cancel()
                 systemIdentityTask = Task { @concurrent in
                     guard let identity = await sshClient.remoteSystemIdentity(),

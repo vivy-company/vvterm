@@ -5,7 +5,7 @@ struct RemoteSessionAttachPromptSheet: View {
     let onConfirm: (RemoteSessionAttachSelection) -> Void
 
     private var hasSessions: Bool {
-        !prompt.existingSessions.isEmpty
+        !prompt.existingSessions.isEmpty || !prompt.rexSessions.isEmpty
     }
 
     private var title: String {
@@ -13,7 +13,7 @@ struct RemoteSessionAttachPromptSheet: View {
     }
 
     private var skipTitle: String {
-        String(format: String(localized: "Skip %@"), prompt.backendName)
+        prompt.allowsPlainShell ? String(format: String(localized: "Skip %@"), prompt.backendName) : String(localized: "Cancel")
     }
 
     var body: some View {
@@ -60,75 +60,11 @@ struct RemoteSessionAttachPromptSheet: View {
     private var contentBody: some View {
         if hasSessions {
             #if os(macOS)
-            Form {
-                Section {
-                    ForEach(prompt.existingSessions) { session in
-                        Button {
-                            confirm(.attachExisting(session.attachment))
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "terminal")
-                                    .foregroundStyle(.secondary)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(session.displayName)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                    Text(sessionDetailsText(for: session))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                } header: {
-                    Text("Existing sessions")
-                } footer: {
-                    Text("Select a session to attach immediately.")
-                }
-            }
-            .formStyle(.grouped)
+            Form { sessionSections }
+                .formStyle(.grouped)
             #else
-            List {
-                Section {
-                    ForEach(prompt.existingSessions) { session in
-                        Button {
-                            confirm(.attachExisting(session.attachment))
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "terminal")
-                                    .foregroundStyle(.secondary)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(session.displayName)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                    Text(sessionDetailsText(for: session))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                } header: {
-                    Text("Existing sessions")
-                } footer: {
-                    Text("Select a session to attach immediately.")
-                }
-            }
-            .listStyle(.insetGrouped)
+            List { sessionSections }
+                .listStyle(.insetGrouped)
             #endif
         } else {
             VStack {
@@ -139,6 +75,68 @@ struct RemoteSessionAttachPromptSheet: View {
             }
             .padding(.horizontal, 20)
         }
+    }
+
+    @ViewBuilder
+    private var sessionSections: some View {
+        if !prompt.existingSessions.isEmpty {
+            Section {
+                ForEach(prompt.existingSessions) { session in
+                    sessionRow(session.displayName, details: sessionDetailsText(for: session), attachment: session.attachment)
+                }
+            } header: {
+                Text("Existing sessions")
+            } footer: {
+                Text("Select a session to attach immediately.")
+            }
+        }
+
+        ForEach(prompt.rexSessions) { session in
+            Section {
+                ForEach(session.terminals) { terminal in
+                    let title = [terminal.window, terminal.label].compactMap { $0 }.filter { !$0.isEmpty }
+                    sessionRow(
+                        title.isEmpty ? String(localized: "Terminal") : title.joined(separator: " · "),
+                        details: String(terminal.id.rawValue.suffix(8)),
+                        attachment: RemoteSessionAttachment(identifier: terminal.id, ownership: .external)
+                    )
+                }
+                if session.terminals.isEmpty {
+                    Button {
+                        confirm(.newRexWindow(sessionID: session.id))
+                    } label: {
+                        Label("New terminal in this session", systemImage: "plus.rectangle")
+                    }
+                }
+            } header: {
+                HStack {
+                    Text(session.label.isEmpty ? String(localized: "Untitled session") : session.label)
+                        .textCase(nil)
+                    Spacer()
+                    Text(session.id.suffix(8)).monospaced().foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func sessionRow(_ title: String, details: String, attachment: RemoteSessionAttachment) -> some View {
+        Button {
+            confirm(.attachExisting(attachment))
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "terminal").foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).lineLimit(1).truncationMode(.middle)
+                    Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func sessionDetailsText(for session: RemoteSessionSelectionInfo) -> String {
@@ -272,13 +270,19 @@ struct RemoteSessionAttachPromptSheet: View {
     }
     #endif
 
+    private var noSessionsDescription: Text {
+        prompt.allowsPlainShell
+            ? Text("Create a new session, or continue without a remote session.")
+            : Text("Create a new Rex session to connect.")
+    }
+
     @ViewBuilder
     private var noSessionsView: some View {
         if #available(iOS 17.0, macOS 14.0, *) {
             ContentUnavailableView(
                 String(format: String(localized: "No %@ sessions found"), prompt.backendName),
                 systemImage: "terminal",
-                description: Text("Create a new session, or continue without a remote session.")
+                description: noSessionsDescription
             )
         } else {
             VStack(spacing: 8) {
@@ -287,7 +291,7 @@ struct RemoteSessionAttachPromptSheet: View {
                     systemImage: "terminal"
                 )
                     .font(.headline)
-                Text("Create a new session, or continue without a remote session.")
+                noSessionsDescription
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

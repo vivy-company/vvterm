@@ -898,6 +898,12 @@ final class TerminalTransportCoordinator {
             startupPlan: { [weak remoteSessionCoordinator] in
                 guard ownsConnection() else { throw CancellationError() }
                 guard let remoteSessionCoordinator else { throw CancellationError() }
+                if remoteSessionCoordinator.usesRex(for: server) {
+                    return try await remoteSessionCoordinator.rexStartupPlan(
+                        paneID: paneId, server: server, client: client,
+                        requestID: startToken.id, isCurrent: ownsConnection
+                    )
+                }
                 return try await remoteSessionCoordinator.startupPlan(
                     for: paneId,
                     serverID: server.id,

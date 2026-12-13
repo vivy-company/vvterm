@@ -240,6 +240,36 @@ extension SSHSession {
         try validateShellStartup(session: session)
     }
 
+    func openRexChannel(path: String) async throws -> RexSSHChannel {
+        guard let session = libssh2Session else { throw SSHError.notConnected }
+        let id = UUID()
+        shellStartupsInFlight.insert(id)
+        defer {
+            shellStartupsInFlight.remove(id)
+            if !isActive { cleanupLibssh2() }
+        }
+        // Use Rex's own SSH bridge. macOS SSH servers can reject streamlocal
+        // forwarding even when the login account can access the Rex socket.
+        let command = RexEndpoint.dialCommand(path: path)
+        guard let count = UInt32(exactly: command.utf8.count) else { throw RexConnectionError.invalidEndpoint }
+        let channel = try await openShellStartupChannel(session: session)
+        do {
+            let status = try await performShellStartupCall(session: session) {
+                libssh2_channel_process_startup(channel, "exec", 4, command, count)
+            }
+            guard status == 0 else { throw RexConnectionError.bridgeFailed }
+            let output = TerminalOutputChannel()
+            shellChannels[id] = ShellChannelState(id: id, channel: channel, output: output)
+            startIOLoop()
+            return RexSSHChannel(session: self, id: id, output: output)
+        } catch {
+            if isActive, !(await discardShellStartupChannel(channel, session: session)) {
+                invalidateTransport()
+            }
+            throw error
+        }
+    }
+
     private func openShellStartupChannel(session: OpaquePointer) async throws -> OpaquePointer {
         while true {
             try validateShellStartup(session: session)
@@ -447,6 +477,7 @@ extension SSHSession {
         var offset = 0
 
         while remaining > 0 {
+            guard shellChannels[shellId] === state else { throw SSHError.notConnected }
             // Use _ex variant since macros not available in Swift (stream_id 0 = stdin)
             let written = bytes.withUnsafeMutableBufferPointer { buffer -> Int in
                 guard let ptr = buffer.baseAddress else { return -1 }

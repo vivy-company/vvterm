@@ -98,6 +98,7 @@ nonisolated struct Server: Identifiable, Codable, Hashable, Sendable {
     }
 
     var displayAddress: String {
+        if let rex = RexAddress(server: self) { return rex.text }
         if port == 22 {
             return "\(username)@\(host)"
         }
@@ -263,11 +264,15 @@ nonisolated struct Server: Identifiable, Codable, Hashable, Sendable {
 nonisolated enum SSHConnectionMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case standard
     case tailscale
+    case rex
+    case rexSSH
     case mosh
     case eternalTerminal
     case cloudflare
 
     var id: String { rawValue }
+    var usesSSHCredentials: Bool { self != .tailscale && self != .rex }
+    var supportsRexPersistence: Bool { self != .mosh && self != .eternalTerminal }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()

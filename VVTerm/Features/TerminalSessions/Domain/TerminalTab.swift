@@ -76,6 +76,8 @@ struct TerminalPaneState: Equatable {
     var workingDirectory: String?
     var presentationOverrides: TerminalPresentationOverrides
     var seedPaneId: UUID?
+    /// An explicit request to browse overrides automatic startup for the new pane only.
+    var requestsRexPicker = false
     /// Runtime transport and any valid Mosh fallback data for this pane (never persisted).
     var transportState: ShellTransportState
     /// Minimal non-secret context needed to recognize remote-session lifecycle markers

@@ -142,6 +142,19 @@ private struct ConnectionBannerHandoffHarness: View {
             RemoteSessionAttachPromptSheet(prompt: prompt) { _ in remoteSessionPrompt = nil }
         }
         .task {
+            if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-rex-picker") {
+                let id = try! RemoteSessionIdentifier(backendIdentifier: .rex, validating: "session:build/block:example")
+                remoteSessionPrompt = RemoteSessionAttachPrompt(
+                    id: UUID(), paneId: paneId, backendName: "Rex", existingSessions: [], allowsPlainShell: false,
+                    rexSessions: [
+                        .init(id: "session:build", label: "Build host", terminals: [
+                            .init(id: id, window: "Tests", label: "Shell")
+                        ]),
+                        .init(id: "session:empty", label: "Empty session", terminals: [])
+                    ]
+                )
+                return
+            }
             try? await Task.sleep(for: .seconds(3))
             remoteSessionPrompt = RemoteSessionAttachPrompt(
                 id: UUID(),

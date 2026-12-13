@@ -58,6 +58,20 @@ It limits bcrypt to 1,024 rounds and disables external key providers.
 The app uses libssh2 for SSH transport. On a Mac with OpenSSH 10.6 or later,
 run `bash scripts/tests/ssh_keys.sh` to test keys and SFTP with a local server.
 
+## Rex sessions
+
+Select **Rex** as the transport and enter one address. VVTerm uses the host or socket name if you leave the server name empty. Rex manages persistence. Choose or create a terminal for a new tab. VVTerm reopens that terminal when the tab reconnects.
+
+- `ssh://me@host` uses the SSH authentication settings. Add a port to the address if needed.
+- `https://host` requires a trusted certificate and a private endpoint that permits access.
+- `/path/to/server.sock` must be accessible from the app sandbox on this device.
+
+Choose **Browse Rex Sessions** in the terminal menu to open a session in another tab. The picker groups terminals by session on the current Rex server, including terminals created outside VVTerm.
+
+For an SSH server, you can also select **Rex** under **Session Persistence**. The SSH host needs a running Rex server and the `rex` command. VVTerm opens the control and terminal streams through the Rex SSH helper. Rex sessions require API revision 31. They do not support custom startup commands, Mosh or Eternal Terminal.
+
+Run `scripts/tests/rex_integration.sh` on macOS to test with an isolated local Rex server. Set `REX_BIN` if `rex` is outside your PATH. Set `REX_TEST_SSH=1` to also test through a temporary loopback OpenSSH server with forwarding disabled.
+
 ## Project Structure
 
 ```text
@@ -88,6 +102,7 @@ Feature code uses four boundaries:
 ## Main Dependencies
 
 - [libghostty](https://github.com/ghostty-org/ghostty) for terminal emulation and rendering
+- [swift-rex](https://github.com/wiedymi/swift-rex) for Rex connections and persistent terminals
 - [libssh2](https://github.com/libssh2/libssh2) for SSH transport
 - [OpenSSH Portable](https://www.openssh.org/portable.html) for SSH key files and signatures
 - [OpenSSL](https://github.com/openssl/openssl) for cryptography

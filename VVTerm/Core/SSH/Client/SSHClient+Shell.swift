@@ -223,7 +223,14 @@ extension SSHClient {
         }
     }
 
+    func registerRexShell(_ runtime: RexTerminalRuntime) throws {
+        try Task.checkCancellation()
+        guard !isAborted else { throw SSHError.notConnected }
+        rexShells[runtime.id] = runtime
+    }
+
     func write(_ data: Data, to shellId: UUID) async throws {
+        if let rex = rexShells[shellId] { return try await rex.write(data) }
         guard !isAborted else {
             throw SSHError.notConnected
         }
@@ -249,6 +256,9 @@ extension SSHClient {
         pixelSize: TerminalPixelSize? = nil,
         for shellId: UUID
     ) async throws {
+        if let rex = rexShells[shellId] {
+            return try await rex.resize(columns: cols, rows: rows, pixelSize: pixelSize)
+        }
         if let runtime = moshShells[shellId] {
             guard let wireSize = TerminalGeometryConversion.gridSize(cols: cols, rows: rows) else {
                 throw SSHError.unknown("Invalid terminal size \(cols)x\(rows)")
@@ -273,6 +283,7 @@ extension SSHClient {
     }
 
     func closeShell(_ shellId: UUID) async {
+        if let rex = rexShells.removeValue(forKey: shellId) { return await rex.close() }
         if let runtime = moshShells.removeValue(forKey: shellId) {
             runtime.streamTask.cancel()
             await runtime.output.cancel()

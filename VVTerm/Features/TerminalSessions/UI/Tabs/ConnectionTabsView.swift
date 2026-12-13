@@ -453,7 +453,7 @@ struct ConnectionTerminalContainer: View {
         tabManager.sessionState.selectTab(repairedId, for: server.id)
     }
 
-    func openNewTab(selectTerminalViewOnSuccess: Bool = false) {
+    func openNewTab(selectTerminalViewOnSuccess: Bool = false, browseRex: Bool = false) {
         #if os(iOS)
         guard viewTabConfig.isTabVisible(.terminal) else { return }
         #endif
@@ -464,7 +464,7 @@ struct ConnectionTerminalContainer: View {
 
         Task {
             do {
-                let tab = try await tabManager.openTab(for: server)
+                let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
                 await MainActor.run {
                     if selectTerminalViewOnSuccess {
                         #if os(macOS)

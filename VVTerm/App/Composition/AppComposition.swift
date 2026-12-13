@@ -96,7 +96,7 @@ struct AppComposition {
                 TmuxRemoteSessionBackend(tmux: remoteTmux),
                 ZellijRemoteSessionBackend(),
                 ZmxRemoteSessionBackend()
-            ])
+            ], nativeBackends: [RexRemoteSessionBackend.metadata])
         )
         let eternalTerminalResumeStore = EternalTerminalResumeStore.shared
         let moshResumeStore = MoshResumeStore.shared

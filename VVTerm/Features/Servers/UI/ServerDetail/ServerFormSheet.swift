@@ -7,6 +7,7 @@ extension ServerTransportSelection {
             return String(localized: "SSH")
         case .tailscale:
             return String(localized: "Tailscale")
+        case .rex: return "Rex"
         case .mosh:
             return String(localized: "Mosh")
         case .eternalTerminal:
@@ -22,6 +23,7 @@ extension ServerTransportSelection {
             return "terminal"
         case .tailscale:
             return "network"
+        case .rex: return "RemoteSessionBackend-rex"
         case .mosh:
             return "antenna.radiowaves.left.and.right"
         case .eternalTerminal:
@@ -234,7 +236,7 @@ struct ServerFormSheet: View {
     }
 
     private var unsupportedManagedStartupBackend: RemoteSessionBackendMetadata? {
-        guard form.remoteSessionEnabled,
+        guard form.transportSelection != .rex, form.remoteSessionEnabled,
               hasCustomStartupCommand,
               let backend = selectedRemoteSessionBackend,
               backend.managedStartupCommandSupport == .unsupported else {
@@ -292,11 +294,15 @@ struct ServerFormSheet: View {
         serverSection
         authSection
         iconSection
-        sessionSection
-        RemoteShellStartupActionSection(
-            model: $form.remoteShellStartupAction,
-            remoteSessionEnabled: form.remoteSessionEnabled
-        )
+        if form.transportSelection != .rex {
+            sessionSection
+            if !form.remoteSessionEnabled || form.remoteSessionBackendIdentifier != .rex || hasCustomStartupCommand {
+                RemoteShellStartupActionSection(
+                    model: $form.remoteShellStartupAction,
+                    remoteSessionEnabled: form.remoteSessionEnabled
+                )
+            }
+        }
     }
 
     @ViewBuilder
@@ -413,6 +419,7 @@ struct ServerFormSheet: View {
             .onDisappear {
                 operations.cancel()
             }
+            .onChange(of: form.rexAddress) { _ in resetConnectionTestState() }
             .onChange(of: form.host) { _ in resetConnectionTestState() }
             .onChange(of: form.port) { _ in resetConnectionTestState() }
             .onChange(of: form.eternalTerminalPort) { _ in resetConnectionTestState() }
@@ -558,39 +565,50 @@ struct ServerFormSheet: View {
                 .textContentType(.name)
                 #endif
 
-            HStack(spacing: 12) {
-                TextField("Host", text: $form.host, prompt: Text(String(localized: "203.0.113.10")))
-                    .accessibilityIdentifier("vvterm.serverForm.host")
-                    #if os(iOS)
-                    .textContentType(.URL)
-                    #endif
+            if form.transportSelection == .rex {
+                TextField("Rex address", text: $form.rexAddress, prompt: Text(verbatim: "ssh://me@host, https://host, /sock"))
+                    .accessibilityIdentifier("vvterm.serverForm.rexAddress")
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                     #endif
+            } else {
+                HStack(spacing: 12) {
+                    TextField("Host", text: $form.host, prompt: Text(String(localized: "203.0.113.10")))
+                        .accessibilityIdentifier("vvterm.serverForm.host")
+                        #if os(iOS)
+                        .textContentType(.URL)
+                        #endif
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        #endif
 
-                TextField("Port", text: $form.port, prompt: Text(String(localized: "22")))
+                    TextField("Port", text: $form.port, prompt: Text("22"))
+                        .accessibilityIdentifier("vvterm.serverForm.port")
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 76)
+                }
+
+                TextField("Username", text: $form.username, prompt: Text(String(localized: "root")))
                     #if os(iOS)
-                    .keyboardType(.numberPad)
+                    .textContentType(.username)
                     #endif
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 76)
-            }
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
 
-            TextField("Username", text: $form.username, prompt: Text(String(localized: "root")))
-                #if os(iOS)
-                .textContentType(.username)
-                #endif
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-
-            Button {
-                presentLocalDiscovery()
-            } label: {
-                Label(String(localized: "Pick from Local Discovery..."), systemImage: "dot.radiowaves.left.and.right")
+                Button {
+                    presentLocalDiscovery()
+                } label: {
+                    Label(String(localized: "Pick from Local Discovery..."), systemImage: "dot.radiowaves.left.and.right")
+                }
             }
         } header: {
             sectionHeader("Server")
@@ -600,12 +618,25 @@ struct ServerFormSheet: View {
     @ViewBuilder
     private var authSection: some View {
         Section {
-            Picker("Transport", selection: $form.transportSelection) {
+            Picker("Transport", selection: Binding(
+                get: { form.transportSelection },
+                set: { form.changeTransport(to: $0) }
+            )) {
                 ForEach(ServerTransportSelection.allCases) { transport in
-                    Label(transport.displayName, systemImage: transport.icon)
-                        .tag(transport)
+                    Label {
+                        Text(transport.displayName)
+                    } icon: {
+                        if transport == .rex {
+                            Image(transport.icon).renderingMode(.original).resizable().scaledToFit()
+                                .frame(width: 20, height: 20)
+                        } else {
+                            Image(systemName: transport.icon)
+                        }
+                    }
+                    .tag(transport)
                 }
             }
+            .accessibilityIdentifier("vvterm.serverForm.transport")
 
             if form.transportSelection == .eternalTerminal {
                 TextField("ET Port", text: $form.eternalTerminalPort, prompt: Text("2022"))
@@ -657,7 +688,11 @@ struct ServerFormSheet: View {
                 }
             }
 
-            if form.transportSelection != .tailscale {
+            if form.effectiveMode == .rex {
+                Text("Enter an SSH login, a private HTTPS endpoint with a trusted certificate, or an accessible local socket path.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if form.transportSelection != .tailscale {
                 Picker("Method", selection: $form.authMethod) {
                     ForEach(AuthMethod.allCases) { method in
                         Label(method.displayName, systemImage: method.icon)
@@ -711,8 +746,8 @@ struct ServerFormSheet: View {
                         RemoteSessionBackendLabel(backend: backend)
                             .tag(backend.identifier)
                             .disabled(
-                                hasCustomStartupCommand
-                                    && backend.managedStartupCommandSupport == .unsupported
+                                (hasCustomStartupCommand && backend.managedStartupCommandSupport == .unsupported)
+                                    || (backend.identifier == .rex && !form.transportSelection.connectionMode.supportsRexPersistence)
                             )
                     }
                 }
@@ -722,7 +757,6 @@ struct ServerFormSheet: View {
                         Text(behavior.displayName).tag(behavior)
                     }
                 }
-
             }
         } header: {
             sectionHeader("Session Persistence")
@@ -739,6 +773,10 @@ struct ServerFormSheet: View {
                     )
                     .font(.caption)
                     .foregroundStyle(.red)
+                } else if form.remoteSessionBackendIdentifier == .rex {
+                    Text("Requires a running Rex server and the rex command on a POSIX SSH host.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(form.remoteSessionStartupBehavior.descriptionText)
                         .font(.caption)

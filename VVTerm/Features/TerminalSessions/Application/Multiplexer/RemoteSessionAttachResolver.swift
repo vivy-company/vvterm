@@ -116,6 +116,9 @@ final class RemoteSessionAttachResolver: ObservableObject {
         selection: RemoteSessionAttachSelection
     ) throws {
         switch selection {
+        case .newRexWindow:
+            // Native Rex selections are resolved by rexStartupPlan.
+            throw SSHError.unknown("Remote session backend mismatch")
         case .createManaged:
             if let state = attachments[entityID],
                state.attachment.ownership == .managed,
@@ -248,7 +251,9 @@ final class RemoteSessionAttachResolver: ObservableObject {
         requestID: UUID,
         entityID: UUID,
         backendIdentifier: RemoteSessionBackendIdentifier,
-        availableSessions: [RemoteSessionSelectionInfo]
+        availableSessions: [RemoteSessionSelectionInfo],
+        allowsPlainShell: Bool = true,
+        rexSessions: [RexRemoteSessionBackend.SessionGroup] = []
     ) async -> RemoteSessionAttachSelection {
         let backendName = remoteSessions.backendMetadata.first {
             $0.identifier == backendIdentifier
@@ -257,7 +262,9 @@ final class RemoteSessionAttachResolver: ObservableObject {
             id: requestID,
             paneId: entityID,
             backendName: backendName,
-            existingSessions: availableSessions
+            existingSessions: availableSessions,
+            allowsPlainShell: allowsPlainShell,
+            rexSessions: rexSessions
         )
         return await withTaskCancellationHandler {
             guard !Task.isCancelled else { return .plainShell }

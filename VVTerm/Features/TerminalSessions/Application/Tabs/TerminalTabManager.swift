@@ -314,7 +314,7 @@ final class TerminalTabManager {
 
     /// Open a new tab for a server
     @discardableResult
-    func openTab(for server: Server) async throws -> TerminalTab {
+    func openTab(for server: Server, browseRex: Bool = false) async throws -> TerminalTab {
         if tabOpenAttemptsByServer[server.id] != nil {
             throw TerminalTabOpeningError.alreadyOpening
         }
@@ -351,6 +351,9 @@ final class TerminalTabManager {
             remoteSessionStatus: remoteSessionCoordinator.isEnabled(for: server.id) ? .unknown : .off
         )
 
+        if browseRex {
+            sessionState.updatePane(tab.rootPaneId) { $0.requestsRexPicker = true }
+        }
         logger.info("Opened new tab for \(server.name), pane: \(tab.rootPaneId)")
         return tab
     }

@@ -49,6 +49,7 @@ actor SSHClient {
     private var keepAliveTask: Task<Void, Never>?
     var lifecycle: Lifecycle = .disconnected
     var moshRuntimeGeneration = UUID()
+    var rexShells: [UUID: RexTerminalRuntime] = [:]
     var moshShells: [UUID: MoshShellRuntime] = [:]
     var pendingMoshServerLeases: [UUID: RemoteMoshServerLease] = [:]
     private let cloudflareTransportManager = CloudflareTransportManager()
@@ -158,6 +159,7 @@ actor SSHClient {
         shellId: UUID,
         transport: ShellTransport
     ) async -> Bool {
+        if transport == .rex { return await rexShells[shellId]?.probe() ?? false }
         if transport == .mosh {
             guard let runtime = moshShells[shellId] else { return false }
             if case .running = await runtime.session.state {
@@ -213,6 +215,7 @@ actor SSHClient {
 
     func connect(to server: Server, credentials: ServerCredentials,
                  preferredPlatform: RemotePlatform? = nil) async throws -> SSHSession {
+        guard server.connectionMode != .rex else { throw RexConnectionError.unsupported }
         let key = connectionKey(for: server)
 
         connectionPreparation: while true {
@@ -533,6 +536,8 @@ actor SSHClient {
 
         let pendingMoshServerLeases = Array(self.pendingMoshServerLeases.values)
         self.pendingMoshServerLeases.removeAll()
+        let activeRexShells = Array(rexShells.values)
+        rexShells.removeAll()
         let activeMoshShells = Array(moshShells.values)
         moshShells.removeAll()
 
@@ -544,6 +549,7 @@ actor SSHClient {
         let cloudflareTransportManager = self.cloudflareTransportManager
         let logger = self.logger
         let task = Task {
+            for runtime in activeRexShells { await runtime.close() }
             await environmentCoordinator?.cancel()
             let cleanupFinished = await SSHClient.cleanupPendingMoshServerLeases(
                 pendingMoshServerLeases

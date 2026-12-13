@@ -3,6 +3,7 @@ import Foundation
 nonisolated enum ServerTransportSelection: String, CaseIterable, Identifiable, Equatable, Sendable {
     case standard
     case tailscale
+    case rex
     case mosh
     case eternalTerminal
     case cloudflare
@@ -15,6 +16,7 @@ nonisolated enum ServerTransportSelection: String, CaseIterable, Identifiable, E
             return .standard
         case .tailscale:
             return .tailscale
+        case .rex: return .rex
         case .mosh:
             return .mosh
         case .eternalTerminal:
@@ -30,6 +32,7 @@ nonisolated enum ServerTransportSelection: String, CaseIterable, Identifiable, E
             self = .standard
         case .tailscale:
             self = .tailscale
+        case .rex, .rexSSH: self = .rex
         case .mosh:
             self = .mosh
         case .eternalTerminal:
@@ -66,6 +69,7 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
 
     var name: String
     var host: String
+    var rexAddress: String
     var port: String
     var eternalTerminalPort: String
     var username: String
@@ -102,6 +106,7 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
     ) {
         name = server?.name ?? ""
         host = server?.host ?? ""
+        rexAddress = server.flatMap(RexAddress.init(server:))?.text ?? ""
         port = String(server?.port ?? 22)
         eternalTerminalPort = String(server?.eternalTerminalPort ?? 2022)
         username = server?.username ?? ""
@@ -138,26 +143,61 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
         }
     }
 
+    mutating func changeTransport(to selection: ServerTransportSelection) {
+        if selection == .rex, rexAddress.isEmpty, !host.isEmpty {
+            if host.contains("://") || host.hasPrefix("/") {
+                rexAddress = host
+            } else {
+                let rexPort = port == "22" ? 443 : Int(port) ?? 443
+                rexAddress = RexAddress.https(host: host, port: rexPort).text
+            }
+        }
+        transportSelection = selection
+    }
+
+    var parsedRexAddress: RexAddress? {
+        transportSelection == .rex ? RexAddress(rexAddress) : nil
+    }
+
+    var effectiveMode: SSHConnectionMode {
+        if case .ssh = parsedRexAddress { return .rexSSH }
+        return transportSelection.connectionMode
+    }
+
+    var effectiveBackend: RemoteSessionBackendIdentifier {
+        transportSelection == .rex ? .rex : remoteSessionBackendIdentifier
+    }
+
+    var usesPersistence: Bool { transportSelection == .rex || remoteSessionEnabled }
+
+    private var effectiveName: String {
+        guard name.isEmpty, let address = parsedRexAddress else { return name }
+        if case .socket(let path) = address { return (path as NSString).lastPathComponent }
+        return address.host
+    }
+
     var isValid: Bool {
-        !name.isEmpty
-            && !host.isEmpty
-            && validPort(port)
+        guard !effectiveName.isEmpty, hasValidCredentials else { return false }
+        if transportSelection == .rex { return parsedRexAddress != nil }
+        return !host.isEmpty && validPort(port)
             && (transportSelection != .eternalTerminal || validPort(eternalTerminalPort))
-            && hasValidCredentials
-            && remoteShellStartupAction.isValid(
-                remoteSessionEnabled: remoteSessionEnabled
-            )
+            && (!remoteSessionEnabled || remoteSessionBackendIdentifier != .rex
+                || (transportSelection.connectionMode.supportsRexPersistence
+                    && remoteShellStartupAction.commandForPersistence() == nil))
+            && remoteShellStartupAction.isValid(remoteSessionEnabled: remoteSessionEnabled)
     }
 
     var effectiveUsername: String {
+        if case .ssh(let user, _, _) = parsedRexAddress { return user }
+        if transportSelection == .rex { return "" }
         let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "root" : trimmed
     }
 
     var connectionSnapshot: ConnectionSnapshot {
         ConnectionSnapshot(
-            host: host,
-            port: port,
+            host: transportSelection == .rex ? rexAddress : host,
+            port: transportSelection == .rex ? "" : port,
             eternalTerminalPort: eternalTerminalPort,
             username: effectiveUsername,
             transportSelection: transportSelection,
@@ -201,7 +241,7 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
     }
 
     mutating func apply(_ credentials: ServerCredentials, for server: Server) {
-        if server.connectionMode != .tailscale {
+        if server.connectionMode.usesSSHCredentials {
             switch server.authMethod {
             case .password:
                 password = credentials.password ?? ""
@@ -235,13 +275,13 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
             id: id,
             workspaceId: workspaceID,
             environment: environment,
-            name: name,
-            host: host,
-            port: Int(port) ?? 22,
+            name: effectiveName,
+            host: parsedRexAddress?.host ?? host,
+            port: parsedRexAddress?.port ?? Int(port) ?? 22,
             eternalTerminalPort: Int(eternalTerminalPort) ?? 2022,
             username: effectiveUsername,
-            connectionMode: transportSelection.connectionMode,
-            authMethod: transportSelection == .tailscale ? .password : authMethod,
+            connectionMode: effectiveMode,
+            authMethod: effectiveMode.usesSSHCredentials ? authMethod : .password,
             iconSelection: iconSelection,
             detectedSystemIdentity: currentDetectedSystemIdentity,
             cloudflareAccessMode: transportSelection == .cloudflare ? cloudflareAccessMode : nil,
@@ -254,10 +294,10 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
             autoWakeOnLANEnabled: autoWakeOnLANEnabled,
             notes: notes.isEmpty ? nil : notes,
             requiresBiometricUnlock: requiresBiometricUnlock,
-            remoteSessionEnabledOverride: remoteSessionEnabled,
-            remoteSessionBackendIdentifier: remoteSessionBackendIdentifier,
-            remoteSessionStartupBehaviorOverride: remoteSessionStartupBehavior,
-            remoteShellStartupCommand: remoteShellStartupAction.commandForPersistence(),
+            remoteSessionEnabledOverride: usesPersistence,
+            remoteSessionBackendIdentifier: effectiveBackend,
+            remoteSessionStartupBehaviorOverride: transportSelection == .rex ? .ask : remoteSessionStartupBehavior,
+            remoteShellStartupCommand: transportSelection == .rex ? nil : remoteShellStartupAction.commandForPersistence(),
             createdAt: createdAt
         )
     }
@@ -265,7 +305,7 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
     func makeCredentials(serverID: UUID) -> ServerCredentials {
         var credentials = ServerCredentials(serverId: serverID)
 
-        guard transportSelection != .tailscale else {
+        guard effectiveMode.usesSSHCredentials else {
             return credentials
         }
 
@@ -290,7 +330,7 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
     }
 
     private var hasValidCredentials: Bool {
-        guard transportSelection != .tailscale else {
+        guard effectiveMode.usesSSHCredentials else {
             return true
         }
 
@@ -313,9 +353,9 @@ nonisolated struct ServerFormModel: Equatable, Sendable {
 
     private var endpointSnapshot: ServerRemoteEndpoint {
         ServerRemoteEndpoint(
-            host: host,
-            sshPort: Int(port),
-            connectionMode: transportSelection.connectionMode,
+            host: parsedRexAddress?.host ?? host,
+            sshPort: parsedRexAddress?.port ?? Int(port),
+            connectionMode: effectiveMode,
             eternalTerminalPort: Int(eternalTerminalPort),
             cloudflareTeamDomainOverride: cloudflareTeamDomainOverride,
             cloudflareAppDomainOverride: cloudflareAppDomainOverride
