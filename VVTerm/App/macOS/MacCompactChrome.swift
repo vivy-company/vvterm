@@ -232,25 +232,6 @@ private struct OptionalAccessibilityIdentifier: ViewModifier {
     }
 }
 
-private struct MacDetailHeaderLeadingPaddingModifier: ViewModifier {
-    let metrics: MacWindowChromeMetrics
-    let base: CGFloat
-    let applies: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if applies {
-            MacDetailHeaderInsetHost(
-                metrics: metrics,
-                baseLeading: base,
-                content: content
-            )
-        } else {
-            content.padding(.leading, base)
-        }
-    }
-}
-
 private struct MacDetailHeaderInsetRoot<Content: View>: View {
     let content: Content
     let locale: Locale
@@ -373,18 +354,17 @@ private final class MacDetailHeaderInsetNSView<Root: View>: NSView {
 }
 
 extension View {
+    @ViewBuilder
     func macDetailHeaderLeadingPadding(
         windowChrome: MacWindowChromeState,
         base: CGFloat,
         applies: Bool = true
     ) -> some View {
-        modifier(
-            MacDetailHeaderLeadingPaddingModifier(
-                metrics: windowChrome.metrics,
-                base: base,
-                applies: applies
-            )
-        )
+        if applies {
+            MacDetailHeaderInsetHost(metrics: windowChrome.metrics, baseLeading: base, content: self)
+        } else {
+            padding(.leading, base)
+        }
     }
 }
 #endif

@@ -115,10 +115,13 @@ struct MacTerminalPaneHeaderBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            headerDragRegion
-
+            headerDragRegion.frame(minWidth: 0).clipped()
             if showsActionButtons {
-                actionButtons
+                ViewThatFits(in: .horizontal) {
+                    actionButtons.fixedSize()
+                    actionsMenu(compact: true)
+                }
+                .layoutPriority(1)
             }
         }
         .macDetailHeaderLeadingPadding(
@@ -184,7 +187,7 @@ struct MacTerminalPaneHeaderBar: View {
         HStack(spacing: 2) {
             MacCompactHeaderButton(
                 systemImage: "rectangle.split.2x1",
-                help: String(localized: "Split Right (⌘D)"),
+                help: String(localized: "Split Right") + " (⌘D)",
                 foregroundColor: foregroundColor,
                 isEnabled: canSplitRight,
                 accessibilityIdentifier: "vvterm.header.splitRight"
@@ -194,7 +197,7 @@ struct MacTerminalPaneHeaderBar: View {
 
             MacCompactHeaderButton(
                 systemImage: "rectangle.split.1x2",
-                help: String(localized: "Split Down (⇧⌘D)"),
+                help: String(localized: "Split Down") + " (⇧⌘D)",
                 foregroundColor: foregroundColor,
                 isEnabled: canSplitDown,
                 accessibilityIdentifier: "vvterm.header.splitDown"
@@ -207,8 +210,8 @@ struct MacTerminalPaneHeaderBar: View {
                     ? "arrow.down.right.and.arrow.up.left"
                     : "arrow.up.left.and.arrow.down.right",
                 help: isSplitZoomed
-                    ? String(localized: "Unzoom Split (⇧⌘↩)")
-                    : String(localized: "Zoom Split (⇧⌘↩)"),
+                    ? String(localized: "Unzoom Split") + " (⇧⌘↩)"
+                    : String(localized: "Zoom Split") + " (⇧⌘↩)",
                 foregroundColor: foregroundColor,
                 isActive: isSplitZoomed,
                 isEnabled: canToggleZoom,
@@ -219,7 +222,7 @@ struct MacTerminalPaneHeaderBar: View {
 
             MacCompactHeaderButton(
                 systemImage: "xmark",
-                help: String(localized: "Close Pane (⇧⌘W)"),
+                help: String(localized: "Close Pane") + " (⇧⌘W)",
                 foregroundColor: foregroundColor,
                 isEnabled: canClosePane,
                 accessibilityIdentifier: "vvterm.header.closePane"
@@ -227,61 +230,75 @@ struct MacTerminalPaneHeaderBar: View {
                 onSplitCommand(.closeFocusedPane)
             }
 
+            if chromeActions != nil { actionsMenu(compact: false) }
+        }
+    }
+
+    private func actionsMenu(compact: Bool) -> some View {
+        MacCompactHeaderMenu(
+            systemImage: "ellipsis",
+            help: String(localized: "Server Actions"),
+            foregroundColor: foregroundColor,
+            accessibilityIdentifier: "vvterm.header.serverMenu"
+        ) {
+            if compact {
+                Button("Split Right") { onSplitCommand(.splitRight) }.disabled(!canSplitRight)
+                Button("Split Down") { onSplitCommand(.splitDown) }.disabled(!canSplitDown)
+                Button(isSplitZoomed ? String(localized: "Unzoom Split") : String(localized: "Zoom Split")) {
+                    onSplitCommand(.toggleZoom)
+                }
+                .disabled(!canToggleZoom)
+                Button("Close Pane") { onSplitCommand(.closeFocusedPane) }.disabled(!canClosePane)
+                Divider()
+            }
             if let chromeActions {
-                MacCompactHeaderMenu(
-                    systemImage: "ellipsis",
-                    help: String(localized: "Server Actions"),
-                    foregroundColor: foregroundColor,
-                    accessibilityIdentifier: "vvterm.header.serverMenu"
-                ) {
-                    Button {
-                        chromeActions.onOpenNewTerminal()
-                    } label: {
-                        Label("New Terminal", systemImage: "terminal")
-                    }
+                Button {
+                    chromeActions.onOpenNewTerminal()
+                } label: {
+                    Label("New Terminal", systemImage: "terminal")
+                }
 
-                    Button {
-                        chromeActions.onOpenNewFiles()
-                    } label: {
-                        Label("New Files", systemImage: "folder")
-                    }
+                Button {
+                    chromeActions.onOpenNewFiles()
+                } label: {
+                    Label("New Files", systemImage: "folder")
+                }
 
-                    Button {
-                        chromeActions.onOpenStats()
-                    } label: {
-                        Label(
-                            chromeActions.hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
-                            systemImage: "chart.bar.xaxis"
-                        )
-                    }
+                Button {
+                    chromeActions.onOpenStats()
+                } label: {
+                    Label(
+                        chromeActions.hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
+                        systemImage: "chart.bar.xaxis"
+                    )
+                }
 
-                    Divider()
+                Divider()
 
-                    Button {
-                        chromeActions.onOpenSettings()
-                    } label: {
-                        Label("Settings", systemImage: "gear")
-                    }
+                Button {
+                    chromeActions.onOpenSettings()
+                } label: {
+                    Label("Settings", systemImage: "gear")
+                }
 
-                    Button {
-                        chromeActions.onEditServer()
-                    } label: {
-                        Label("Edit Server", systemImage: "pencil")
-                    }
+                Button {
+                    chromeActions.onEditServer()
+                } label: {
+                    Label("Edit Server", systemImage: "pencil")
+                }
 
-                    Button {
-                        chromeActions.onDuplicateServer()
-                    } label: {
-                        Label("Duplicate", systemImage: "plus.square.on.square")
-                    }
+                Button {
+                    chromeActions.onDuplicateServer()
+                } label: {
+                    Label("Duplicate", systemImage: "plus.square.on.square")
+                }
 
-                    Divider()
+                Divider()
 
-                    Button(role: .destructive) {
-                        chromeActions.onDisconnect()
-                    } label: {
-                        Label("Disconnect", systemImage: "xmark.circle")
-                    }
+                Button(role: .destructive) {
+                    chromeActions.onDisconnect()
+                } label: {
+                    Label("Disconnect", systemImage: "xmark.circle")
                 }
             }
         }

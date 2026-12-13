@@ -26,6 +26,23 @@ struct MacTerminalSplitTileLayoutTests {
     }
 
     @Test
+    func narrowTopLeftPaneKeepsRoomForWindowControlsAndMenu() {
+        let left = UUID()
+        let right = UUID()
+        let node = TerminalSplitNode.split(.init(
+            direction: .horizontal, ratio: 0.1, left: .leaf(paneId: left), right: .leaf(paneId: right)
+        ))
+        let result = TerminalSplitTileLayout.resolve(
+            layout: node, rootPaneId: left, focusedPaneId: left, isSplitZoomed: false,
+            in: CGSize(width: 1000, height: 600)
+        )
+        let inset = MacWindowChromeMetrics.default.collapsedDetailLeadingInset
+        #expect(result.panes[0].rect.width >= inset + 8 + 26)
+        #expect(result.panes[1].rect.maxX == 1000)
+        #expect(abs(result.dividers[0].center.x - result.dividers[0].ratio * 1000) < 0.001)
+    }
+
+    @Test
     func resolvesHorizontalSplitPanesAndDivider() {
         let leftId = UUID()
         let rightId = UUID()
@@ -219,7 +236,7 @@ struct MacTerminalSplitTileLayoutTests {
             deltaX: -900,
             deltaY: 0
         )
-        #expect(clampedMin == 0.06)
+        #expect(clampedMin == 0.1)
 
         let clampedMax = TerminalSplitDividerDragPolicy.ratio(
             direction: .horizontal,
@@ -228,7 +245,7 @@ struct MacTerminalSplitTileLayoutTests {
             deltaX: 900,
             deltaY: 0
         )
-        #expect(clampedMax == 0.94)
+        #expect(clampedMax == 0.9)
     }
 
     @Test

@@ -197,6 +197,27 @@ extension TerminalTabManagerLifecycleTests {
             }
         }
     
+        #if os(macOS)
+        @Test(arguments: [true, false])
+        func closingPaneFinishesOnceEvenWhenTheViewDisappears(reduceMotion: Bool) async {
+            await withCleanManager { manager in
+                let tab = TerminalTab(serverId: UUID(), title: "Close split")
+                installTab(tab, in: manager, connectionState: .connected)
+                guard let pane = manager.splitRight(tab: tab, paneId: tab.rootPaneId, hasProAccess: true) else {
+                    Issue.record("Expected a second pane")
+                    return
+                }
+                let animator = MacTerminalPaneCloseAnimator()
+                animator.animateClose(tab: tab, paneId: pane, tabManager: manager, reduceMotion: reduceMotion)
+                if reduceMotion { #expect(manager.sessionState.paneState(for: pane) == nil) }
+                animator.finalizeAll()
+                animator.finalizeAll()
+                #expect(animator.closingPaneId(for: tab.id) == nil)
+                #expect(manager.sessionState.tabs(for: tab.serverId).first?.allPaneIds == [tab.rootPaneId])
+            }
+        }
+        #endif
+
         @Test
         func closingSplitPaneKeepsSiblingConnected() async {
             await withCleanManager { manager in

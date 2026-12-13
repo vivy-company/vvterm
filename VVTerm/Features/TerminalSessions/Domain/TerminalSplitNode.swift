@@ -150,7 +150,7 @@ nonisolated indirect enum TerminalSplitNode: Equatable, Codable, Sendable {
 
     // MARK: - Ghostty Equalization Algorithm
 
-    private func weight(for direction: TerminalSplitDirection) -> Int {
+    func weight(for direction: TerminalSplitDirection) -> Int {
         switch self {
         case .leaf:
             return 1
@@ -175,7 +175,7 @@ nonisolated indirect enum TerminalSplitNode: Equatable, Codable, Sendable {
 
             return .split(Split(
                 direction: split.direction,
-                ratio: max(0.1, min(0.9, newRatio)),
+                ratio: Self.clampedRatio(newRatio),
                 left: split.left.equalized(),
                 right: split.right.equalized()
             ))
@@ -219,6 +219,10 @@ nonisolated indirect enum TerminalSplitNode: Equatable, Codable, Sendable {
         }
     }
 
+    static func clampedRatio(_ ratio: Double) -> Double {
+        ratio.isFinite ? min(max(ratio, 0.1), 0.9) : 0.5
+    }
+
     func withUpdatedRatio(_ newRatio: Double) -> TerminalSplitNode {
         switch self {
         case .leaf:
@@ -226,7 +230,7 @@ nonisolated indirect enum TerminalSplitNode: Equatable, Codable, Sendable {
         case .split(let split):
             return .split(Split(
                 direction: split.direction,
-                ratio: max(0.1, min(0.9, newRatio)),
+                ratio: Self.clampedRatio(newRatio),
                 left: split.left,
                 right: split.right
             ))

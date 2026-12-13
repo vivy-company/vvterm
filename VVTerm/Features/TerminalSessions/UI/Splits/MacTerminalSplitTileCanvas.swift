@@ -6,8 +6,6 @@ import SwiftUI
 
 enum MacTerminalSplitTileAnimation {
     static let spring: Animation = .spring(response: 0.28, dampingFraction: 0.86)
-    static let alertDismissalDelay: Duration = .milliseconds(140)
-    static let closeDuration: Duration = .milliseconds(260)
 }
 
 nonisolated enum MacTerminalPaneHoverFocusPolicy {
@@ -37,12 +35,18 @@ nonisolated enum MacTerminalPaneHoverFocusPolicy {
 nonisolated enum TerminalSplitDividerDragPolicy {
     static let minPaneSize: CGFloat = 60
 
+    struct Minimum: Equatable, Sendable {
+        var first: CGFloat = minPaneSize
+        var second: CGFloat = minPaneSize
+    }
+
     static func ratio(
         direction: TerminalSplitDirection,
         startRatio: Double,
         parentRect: CGRect,
         deltaX: CGFloat,
-        deltaY: CGFloat
+        deltaY: CGFloat,
+        minimum: Minimum = Minimum()
     ) -> Double? {
         let axisLength: CGFloat
         let delta: CGFloat
@@ -58,11 +62,13 @@ nonisolated enum TerminalSplitDividerDragPolicy {
             return nil
         }
 
-        let startPosition = CGFloat(startRatio) * axisLength
-        let minBound = min(minPaneSize, axisLength / 2)
-        let maxBound = max(minBound, axisLength - minBound)
-        let clamped = min(max(startPosition + delta, minBound), maxBound)
-        return Double(clamped / axisLength)
+        let proposed = startRatio + Double(delta / axisLength)
+        let bounded = TerminalSplitNode.clampedRatio(proposed)
+        let total = minimum.first + minimum.second
+        if total > axisLength {
+            return TerminalSplitNode.clampedRatio(Double(minimum.first / total))
+        }
+        return min(max(bounded, Double(minimum.first / axisLength)), Double(1 - minimum.second / axisLength))
     }
 }
 
@@ -92,6 +98,7 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
         let direction: TerminalSplitDirection
         let ratio: Double
         let parentRect: CGRect
+        let minimum: TerminalSplitDividerDragPolicy.Minimum
         let center: CGPoint
         let visibleSize: CGSize
         let hitSize: CGSize
@@ -108,6 +115,7 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
         isSplitZoomed: Bool,
         closingPaneId: UUID? = nil,
         in size: CGSize,
+        leadingInset: CGFloat = MacWindowChromeMetrics.default.collapsedDetailLeadingInset,
         dividerThickness: CGFloat = 1,
         dividerHitThickness: CGFloat = 10
     ) -> TerminalSplitTileLayout {
@@ -138,7 +146,8 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
                 focusedPaneId: focusedPaneId,
                 isSplitZoomed: isSplitZoomed,
                 dividerThickness: dividerThickness,
-                dividerHitThickness: dividerHitThickness
+                dividerHitThickness: dividerHitThickness,
+                leadingInset: leadingInset
             )
             let survivingZoomed = isSplitZoomed && focusedPaneId != closingPaneId
             let surviving = resolveNode(
@@ -147,7 +156,8 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
                 focusedPaneId: focusedPaneId,
                 isSplitZoomed: survivingZoomed,
                 dividerThickness: dividerThickness,
-                dividerHitThickness: dividerHitThickness
+                dividerHitThickness: dividerHitThickness,
+                leadingInset: leadingInset
             )
 
             var panes = surviving.panes
@@ -175,7 +185,8 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
             focusedPaneId: focusedPaneId,
             isSplitZoomed: isSplitZoomed,
             dividerThickness: dividerThickness,
-            dividerHitThickness: dividerHitThickness
+            dividerHitThickness: dividerHitThickness,
+            leadingInset: leadingInset
         )
     }
 
@@ -185,7 +196,8 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
         focusedPaneId: UUID,
         isSplitZoomed: Bool,
         dividerThickness: CGFloat,
-        dividerHitThickness: CGFloat
+        dividerHitThickness: CGFloat,
+        leadingInset: CGFloat
     ) -> TerminalSplitTileLayout {
         let hasSplits = layout.allPaneIds().count > 1
         var panes: [Pane] = []
@@ -217,7 +229,16 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
                 )
 
             case .split(let split):
-                let clampedRatio = min(max(split.ratio, 0.05), 0.95)
+                let reserved = position.isTopLeft && split.direction == .horizontal ? leadingInset : 0
+                let unit = TerminalSplitDividerDragPolicy.minPaneSize
+                let minimum = TerminalSplitDividerDragPolicy.Minimum(
+                    first: reserved + unit * CGFloat(split.left.weight(for: split.direction)),
+                    second: unit * CGFloat(split.right.weight(for: split.direction))
+                )
+                let clampedRatio = TerminalSplitDividerDragPolicy.ratio(
+                    direction: split.direction, startRatio: split.ratio, parentRect: rect,
+                    deltaX: 0, deltaY: 0, minimum: minimum
+                ) ?? 0.5
                 let ratio = CGFloat(clampedRatio)
                 let halfDivider = dividerThickness / 2
                 let childPositions = position.children(for: split.direction)
@@ -238,6 +259,7 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
                             direction: .horizontal,
                             ratio: clampedRatio,
                             parentRect: rect,
+                            minimum: minimum,
                             center: CGPoint(x: splitX, y: rect.midY),
                             visibleSize: CGSize(width: dividerThickness, height: rect.height),
                             hitSize: CGSize(width: dividerHitThickness, height: rect.height)
@@ -262,6 +284,7 @@ nonisolated struct TerminalSplitTileLayout: Equatable, Sendable {
                             direction: .vertical,
                             ratio: clampedRatio,
                             parentRect: rect,
+                            minimum: minimum,
                             center: CGPoint(x: rect.midX, y: splitY),
                             visibleSize: CGSize(width: rect.width, height: dividerThickness),
                             hitSize: CGSize(width: rect.width, height: dividerHitThickness)
@@ -288,70 +311,39 @@ final class MacTerminalPaneCloseAnimator: ObservableObject {
         let tab: TerminalTab
         let paneId: UUID
         let tabManager: TerminalTabManager
-        let task: Task<Void, Never>
     }
 
-    @Published private(set) var closingPaneByTab: [UUID: UUID] = [:]
-    private var pendingClosures: [UUID: PendingClosure] = [:]
+    @Published private var pendingClosures: [UUID: PendingClosure] = [:]
 
     func closingPaneId(for tabId: UUID) -> UUID? {
-        closingPaneByTab[tabId]
+        pendingClosures[tabId]?.paneId
     }
 
     func animateClose(
         tab: TerminalTab,
         paneId: UUID,
         tabManager: TerminalTabManager,
-        reduceMotion: Bool,
-        afterAlertDismissal: Bool = true
+        reduceMotion: Bool
     ) {
         finalizePendingClose(for: tab.id)
-
         guard let liveTab = tabManager.sessionState.tab(id: tab.id, for: tab.serverId),
-              liveTab.allPaneIds.contains(paneId) else {
-            return
-        }
+              liveTab.allPaneIds.contains(paneId) else { return }
 
-        guard !reduceMotion, liveTab.hasSplits else {
+        guard #available(macOS 14, *), !reduceMotion, liveTab.hasSplits else {
             tabManager.closePane(tab: liveTab, paneId: paneId)
             return
         }
-
-        let alertDelay: Duration = afterAlertDismissal
-            ? MacTerminalSplitTileAnimation.alertDismissalDelay
-            : .zero
-        let closeDuration = MacTerminalSplitTileAnimation.closeDuration
-
-        let task = Task { @MainActor [weak self] in
-            if alertDelay > .zero {
-                try? await Task.sleep(for: alertDelay)
-            }
-            guard !Task.isCancelled, let self else { return }
-
-            withAnimation(MacTerminalSplitTileAnimation.spring) {
-                self.closingPaneByTab[liveTab.id] = paneId
-            }
-
-            try? await Task.sleep(for: closeDuration)
-            guard !Task.isCancelled else { return }
-
-            self.pendingClosures.removeValue(forKey: liveTab.id)
-            self.closingPaneByTab.removeValue(forKey: liveTab.id)
-            tabManager.closePane(tab: liveTab, paneId: paneId)
+        let id = tab.id
+        withAnimation(MacTerminalSplitTileAnimation.spring, completionCriteria: .removed) {
+            pendingClosures[id] = PendingClosure(tab: liveTab, paneId: paneId, tabManager: tabManager)
+        } completion: { [weak self] in
+            guard self?.closingPaneId(for: id) == paneId else { return }
+            self?.finalizePendingClose(for: id)
         }
-
-        pendingClosures[liveTab.id] = PendingClosure(
-            tab: liveTab,
-            paneId: paneId,
-            tabManager: tabManager,
-            task: task
-        )
     }
 
     func finalizePendingClose(for tabId: UUID) {
         guard let pending = pendingClosures.removeValue(forKey: tabId) else { return }
-        pending.task.cancel()
-        closingPaneByTab.removeValue(forKey: tabId)
         pending.tabManager.closePane(tab: pending.tab, paneId: pending.paneId)
     }
 
@@ -427,19 +419,18 @@ struct MacTerminalSplitTileCanvas<PaneContent: View>: View {
 
     @AppStorage(TerminalDefaults.focusPaneOnHoverKey) private var focusPaneOnHover = TerminalDefaults.defaultFocusPaneOnHover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var windowChrome: MacWindowChromeState
     @State private var isDraggingDivider = false
 
     private struct LayoutAnimationKey: Equatable {
         let layout: TerminalSplitNode?
         let isSplitZoomed: Bool
-        let closingPaneId: UUID?
     }
 
     private var animationKey: LayoutAnimationKey {
         LayoutAnimationKey(
             layout: layout,
-            isSplitZoomed: isSplitZoomed,
-            closingPaneId: closingPaneId
+            isSplitZoomed: isSplitZoomed
         )
     }
 
@@ -451,7 +442,8 @@ struct MacTerminalSplitTileCanvas<PaneContent: View>: View {
                 focusedPaneId: focusedPaneId,
                 isSplitZoomed: isSplitZoomed,
                 closingPaneId: closingPaneId,
-                in: proxy.size
+                in: proxy.size,
+                leadingInset: windowChrome.isSidebarCollapsed ? windowChrome.metrics.collapsedDetailLeadingInset : 0
             )
             let zoomActive = isSplitZoomed
                 && resolved.hasSplits
@@ -708,7 +700,8 @@ private final class SplitDividerNSView: NSView {
             startRatio: dragStartRatio,
             parentRect: dragParentRect,
             deltaX: deltaX,
-            deltaY: deltaY
+            deltaY: deltaY,
+            minimum: currentDivider.minimum
         ) else {
             return
         }
