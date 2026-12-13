@@ -118,6 +118,38 @@ final class ServerSidebarUITests: XCTestCase {
         app.typeKey("1", modifierFlags: .command)
         expectSelection(files)
         XCTAssertEqual(tabs.count, 2)
+        closeActivityMonitor(stats, in: app)
+        XCTAssertTrue(files.isSelected)
+        XCTAssertEqual(tabs.count, 1)
+    }
+
+    func testActivityMonitorAloneShowsCloseOnHoverAndCloses() throws {
+        let (app, server) = try launchSidebar()
+        defer { app.terminate() }
+        app.buttons["vvterm.sessions.server.\(server)"].hover()
+        let open = app.buttons["vvterm.sessions.openStats.\(server)"]
+        XCTAssertTrue(open.waitForExistence(timeout: 3))
+        open.click()
+        let stats = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab.")).firstMatch
+        XCTAssertTrue(stats.waitForExistence(timeout: 3))
+        closeActivityMonitor(stats, in: app)
+        XCTAssertTrue(app.buttons["vvterm.serverList.connect.\(server)"].waitForExistence(timeout: 3))
+    }
+
+    private func closeActivityMonitor(_ row: XCUIElement, in app: XCUIApplication) {
+        let close = app.buttons["Close Tab"]
+        app.buttons["vvterm.sidebar.addServer"].hover()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+        row.hover()
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        XCTAssertEqual(close.frame.midY, row.frame.midY, accuracy: 1)
+        close.hover()
+        XCTAssertTrue(close.isHittable)
+        close.click()
+        let confirm = app.buttons["vvterm.sessions.confirmRemoval"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.click()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
     }
 
     func testFileTabMenuUsesSidebarDirections() throws {

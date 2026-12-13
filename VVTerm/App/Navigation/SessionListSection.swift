@@ -235,6 +235,7 @@ struct SessionListSection<ServerMenu: View>: View {
                     .zIndex(isDragged ? 20 : (activeTabDrag?.serverID == server.id ? 5 : 0))
                 }
             }
+            .modifier(SidebarTabHoverTracking(isDragging: activeTabDrag != nil || activeServerDrag != nil))
             .coordinateSpace(name: Self.serverGroupsCoordinateSpace)
             .animation(liveReorderAnimation, value: orderedServers.map(\.id))
             .onDisappear {
@@ -495,10 +496,6 @@ struct SessionListSection<ServerMenu: View>: View {
             }
         }
         .coordinateSpace(name: coordinateSpace)
-        .modifier(SidebarTabHoverTracking(
-            destinations: destinations,
-            isDragging: activeTabDrag != nil || activeServerDrag != nil
-        ))
         .animation(liveReorderAnimation, value: destinations)
         tabAction(server: server, entries: entries)
         #else

@@ -2,13 +2,14 @@
 import AppKit
 import SwiftUI
 
-/// One tracking area for the entire tab stack or server heading.
+/// Tracks a server heading or the complete sidebar list without taking clicks.
 struct SidebarHoverArea: NSViewRepresentable {
     struct Location {
         let view: NSView
         let point: CGPoint
     }
 
+    var tracksWindowMovement = false
     let onHover: (Location?) -> Void
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: TrackingView, context: Context) -> CGSize? {
@@ -17,6 +18,7 @@ struct SidebarHoverArea: NSViewRepresentable {
 
     func makeNSView(context: Context) -> TrackingView {
         let view = TrackingView()
+        view.tracksWindowMovement = tracksWindowMovement
         view.onHover = onHover
         view.addTrackingArea(NSTrackingArea(
             rect: .zero,
@@ -29,20 +31,39 @@ struct SidebarHoverArea: NSViewRepresentable {
 
     func updateNSView(_ view: TrackingView, context: Context) {
         view.onHover = onHover
+        if tracksWindowMovement { view.refreshAfterLayout() }
     }
 
     static func dismantleNSView(_ view: TrackingView, coordinator: ()) {
+        view.stopMonitoring()
         view.onHover = nil
     }
 
     final class TrackingView: NSView {
         override var isFlipped: Bool { true }
         var onHover: ((Location?) -> Void)?
+        var tracksWindowMovement = false
+        private var monitor: Any?
         private var refreshPending = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            stopMonitoring()
+            // Observe movement before AppKit routes it to a child button or
+            // glass view. Never consume events or follow another window.
+            if tracksWindowMovement, window != nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] event in
+                    guard let self, let window = self.window, event.window === window else { return event }
+                    self.updateHover(with: event)
+                    return event
+                }
+            }
             refreshAfterLayout()
+        }
+
+        func stopMonitoring() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
         }
 
         override func viewDidHide() {
@@ -64,11 +85,15 @@ struct SidebarHoverArea: NSViewRepresentable {
 
         override func mouseEntered(with event: NSEvent) { updateHover(with: event) }
         override func mouseMoved(with event: NSEvent) { updateHover(with: event) }
-        override func mouseExited(with event: NSEvent) { onHover?(nil) }
+
+        override func mouseExited(with event: NSEvent) {
+            // A tracking area can be replaced while the pointer remains inside.
+            onHover?(currentLocation)
+        }
 
         // AppKit can move a row under a stationary pointer. Read its final
         // geometry after layout, outside SwiftUI's view update.
-        private func refreshAfterLayout() {
+        func refreshAfterLayout() {
             guard !refreshPending else { return }
             refreshPending = true
             DispatchQueue.main.async { [weak self] in
@@ -92,6 +117,10 @@ struct SidebarHoverArea: NSViewRepresentable {
         }
 
         private func updateHover(with event: NSEvent) {
+            guard NSApp.isActive, !isHiddenOrHasHiddenAncestor else {
+                onHover?(nil)
+                return
+            }
             let point = convert(event.locationInWindow, from: nil)
             onHover?(visibleRect.contains(point) ? Location(view: self, point: point) : nil)
         }

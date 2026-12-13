@@ -11,6 +11,7 @@ struct SidebarSessionRow<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @Environment(\.sidebarTabHover) private var hover
+    @Environment(\.isEnabled) private var isEnabled
     @State private var hoverTooltipTask: Task<Void, Never>?
     @State private var tooltipPresenter: MacFloatingTooltipPresenter?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -59,11 +60,13 @@ struct SidebarSessionRow<Content: View>: View {
             y: isDragging ? 3 : 0
         )
         .contentShape(Capsule())
-        .onChange(of: hovering) { inside in
-            if inside, !isDragging, let hover {
+        .anchorPreference(key: SidebarTabBounds.self, value: .bounds) { bounds in
+            isEnabled ? [entry.id: bounds] : [:]
+        }
+        .onChange(of: hovering ? hover?.frame : nil) { frame in
+            cancelTooltip()
+            if frame != nil, !isDragging, let hover {
                 scheduleTooltip(for: hover)
-            } else {
-                cancelTooltip()
             }
         }
         .onDisappear { cancelTooltip() }
@@ -73,7 +76,6 @@ struct SidebarSessionRow<Content: View>: View {
     }
 
     private func scheduleTooltip(for hover: SidebarTabHover) {
-        hoverTooltipTask?.cancel()
         if tooltipPresenter == nil {
             tooltipPresenter = MacFloatingTooltipPresenter()
         }
@@ -86,11 +88,7 @@ struct SidebarSessionRow<Content: View>: View {
                   let anchor = hover.anchor, anchor.window != nil else {
                 return
             }
-            let row = CGRect(
-                x: 0, y: CGFloat(hover.rowIndex) * SessionTabLiveReorderPolicy.rowStride,
-                width: anchor.bounds.width, height: SessionTabLiveReorderPolicy.rowHeight
-            )
-            presenter.show(relativeTo: anchor, rect: row) {
+            presenter.show(relativeTo: anchor, rect: hover.frame) {
                 SidebarTabTooltipCard(serverName: serverName, entry: entry)
             }
         }

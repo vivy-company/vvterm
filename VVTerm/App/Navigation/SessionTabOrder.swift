@@ -8,13 +8,6 @@ nonisolated enum SessionTabLiveReorderPolicy {
     static var rowStride: CGFloat { rowHeight + rowSpacing }
     static let overscrollMargin: CGFloat = 4
 
-    static func rowIndex(at y: CGFloat, count: Int) -> Int? {
-        guard y.isFinite, y >= 0,
-              let index = Int(exactly: (y / rowStride).rounded(.down)),
-              index < count, y - CGFloat(index) * rowStride < rowHeight else { return nil }
-        return index
-    }
-
     static func resolve(
         pointerY: CGFloat,
         grabOffsetInRow: CGFloat,

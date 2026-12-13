@@ -95,24 +95,28 @@ struct ServerGroupDragPreviewTests {
     }
 
     @Test
-    func hoverIncludesTheLastRowButExcludesGapsAndOutsidePoints() {
-        let stride = SessionTabLiveReorderPolicy.rowStride
-        let height = SessionTabLiveReorderPolicy.rowHeight
-        func index(_ y: CGFloat) -> Int? {
-            SessionTabLiveReorderPolicy.rowIndex(at: y, count: 3)
+    func hoverUsesActualTabFramesIncludingActivityMonitor() {
+        let server = UUID()
+        let terminal = SessionDestination.terminal(serverID: server, tabID: UUID())
+        let files = SessionDestination.files(serverID: server, tabID: UUID())
+        let stats = SessionDestination.stats(serverID: server, tabID: UUID())
+        let frames = [
+            terminal: CGRect(x: 12, y: 30, width: 264, height: 32),
+            files: CGRect(x: 12, y: 64, width: 264, height: 34),
+            stats: CGRect(x: 12, y: 100, width: 264, height: 32)
+        ]
+        func hit(_ x: CGFloat, _ y: CGFloat) -> SessionDestination? {
+            SidebarTabHover.destination(at: CGPoint(x: x, y: y), in: frames)
         }
-        #expect(index(0) == 0)
-        #expect(index(height) == nil)
-        #expect(index(stride) == 1)
-        #expect(index(2 * stride - 1) == nil)
-        #expect(index(2 * stride) == 2)
-        #expect(index(2 * stride + height - 0.5) == 2)
-        #expect(index(2 * stride + height) == nil)
-        #expect(index(3 * stride) == nil)
-        #expect(index(-1) == nil)
-        #expect(index(.nan) == nil)
-        #expect(index(.greatestFiniteMagnitude) == nil)
-        #expect(SessionTabLiveReorderPolicy.rowIndex(at: 0, count: 0) == nil)
+        #expect(hit(22, 31) == terminal)
+        #expect(hit(150, 97) == files)
+        #expect(hit(150, 99) == nil)
+        #expect(hit(22, 100) == stats)
+        #expect(hit(150, 116) == stats)
+        #expect(hit(264, 131.5) == stats)
+        #expect(hit(150, 132) == nil)
+        #expect(hit(4, 116) == nil)
+        #expect(hit(.nan, 116) == nil)
     }
 
     @Test

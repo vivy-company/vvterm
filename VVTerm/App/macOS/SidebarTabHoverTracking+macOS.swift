@@ -2,42 +2,59 @@
 import AppKit
 import SwiftUI
 
+struct SidebarTabBounds: PreferenceKey {
+    static var defaultValue: [SessionDestination: Anchor<CGRect>] { [:] }
+
+    static func reduce(
+        value: inout [SessionDestination: Anchor<CGRect>],
+        nextValue: () -> [SessionDestination: Anchor<CGRect>]
+    ) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
 struct SidebarTabHover {
     let destination: SessionDestination
-    let rowIndex: Int
+    let frame: CGRect
     weak var anchor: NSView?
+
+    static func destination(at point: CGPoint, in frames: [SessionDestination: CGRect]) -> SessionDestination? {
+        guard point.x.isFinite, point.y.isFinite else { return nil }
+        return frames.first { $0.value.contains(point) }?.key
+    }
 }
 
 extension EnvironmentValues {
     @Entry var sidebarTabHover: SidebarTabHover?
 }
 
-/// Resolve each movement against the displayed order, even when the pointer
-/// jumps across several rows without entering the space between them.
+/// Measure all rows in one sidebar coordinate space, including the close button.
+/// The pointer can stay still while tabs open, close or change order.
 struct SidebarTabHoverTracking: ViewModifier {
-    let destinations: [SessionDestination]
     let isDragging: Bool
-    @Environment(\.isEnabled) private var isEnabled
     @State private var hover: SidebarTabHover?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.sidebarTabHover, hover)
-            .background {
-                if isEnabled && !isDragging && !destinations.isEmpty {
-                    SidebarHoverArea { location in
-                        guard let location,
-                              let index = SessionTabLiveReorderPolicy.rowIndex(
-                                at: location.point.y, count: destinations.count
-                              ) else {
-                            if hover != nil { hover = nil }
-                            return
+            .environment(\.sidebarTabHover, isDragging ? nil : hover)
+            .backgroundPreferenceValue(SidebarTabBounds.self) { anchors in
+                if !isDragging && !anchors.isEmpty {
+                    GeometryReader { geometry in
+                        let frames = anchors.mapValues { geometry[$0] }
+                        SidebarHoverArea(tracksWindowMovement: true) { location in
+                            if let location, let hover, hover.anchor === location.view,
+                               hover.frame.contains(location.point), frames[hover.destination] == hover.frame {
+                                return
+                            }
+                            guard let location,
+                                  let destination = SidebarTabHover.destination(at: location.point, in: frames),
+                                  let frame = frames[destination] else {
+                                if hover != nil { hover = nil }
+                                return
+                            }
+                            hover = SidebarTabHover(destination: destination, frame: frame, anchor: location.view)
                         }
-                        let destination = destinations[index]
-                        guard hover?.destination != destination || hover?.anchor !== location.view else { return }
-                        hover = SidebarTabHover(destination: destination, rowIndex: index, anchor: location.view)
                     }
-                    .id(destinations)
                     .onDisappear { hover = nil }
                 }
             }
