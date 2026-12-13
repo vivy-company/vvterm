@@ -164,6 +164,7 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
         }
         .onAppear {
             onCurrentPathChange(browser.lastVisitedPath(for: fileTab))
+            handlePendingToolbarCommand()
         }
 
         let withDownloadExport = downloadExportPresentation(base)
@@ -522,14 +523,14 @@ struct RemoteFileBrowserScreen<ConnectionActions: View>: View {
             return
         }
 
+        browser.consumeToolbarCommand(command)
+
         switch command.action {
         case .upload(let destinationPath):
             beginUpload(to: destinationPath)
         case .createFolder(let destinationPath):
             beginCreateFolder(in: destinationPath)
         }
-
-        browser.consumeToolbarCommand(command)
     }
 
     @ViewBuilder

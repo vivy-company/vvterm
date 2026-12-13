@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 import Testing
 @testable import VVTerm
 
@@ -41,4 +44,70 @@ struct RemoteFileBrowserScreenTests {
             return
         }
     }
+
+    #if os(macOS)
+    @Test
+    func toolbarUploadCommandConsumesCommandAndPresentsOpenPanel() async throws {
+        let suiteName = "RemoteFileBrowserScreenTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let browser = RemoteFileBrowserStore(defaults: defaults)
+        let server = Server(
+            workspaceId: UUID(),
+            name: "Upload test",
+            host: "example.com",
+            username: "test"
+        )
+        let tab = RemoteFileTab(serverId: server.id)
+        let appLockManager = AppLockManager()
+        let screen = RemoteFileBrowserScreen(
+            browser: browser,
+            server: server,
+            fileTab: tab,
+            connectionActions: { EmptyView() }
+        )
+        .environmentObject(appLockManager)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = NSHostingView(rootView: screen)
+        window.makeKeyAndOrderFront(nil)
+        defer {
+            if let sheet = window.attachedSheet {
+                window.endSheet(sheet, returnCode: .cancel)
+            }
+            for openPanel in NSApp.windows.compactMap({ $0 as? NSOpenPanel }) {
+                openPanel.cancel(nil)
+            }
+            window.orderOut(nil)
+        }
+
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+
+        browser.requestUploadPicker(for: tab, destinationPath: "/")
+
+        var panelPresented = false
+        for _ in 0..<25 {
+            if let sheet = window.attachedSheet as? NSOpenPanel {
+                panelPresented = true
+                window.endSheet(sheet, returnCode: .cancel)
+                break
+            }
+            if let openPanel = NSApp.windows.compactMap({ $0 as? NSOpenPanel }).first(where: { $0.isVisible }) {
+                panelPresented = true
+                openPanel.cancel(nil)
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        #expect(browser.pendingToolbarCommand == nil)
+        #expect(panelPresented)
+    }
+    #endif
 }
