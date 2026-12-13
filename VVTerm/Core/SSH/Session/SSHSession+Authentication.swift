@@ -111,6 +111,11 @@ extension SSHSession {
             throw SSHError.unknown("Failed to create libssh2 session")
         }
 
+        guard libssh2_session_method_pref(session, LIBSSH2_METHOD_KEX, config.keyExchange.preferences) == 0 else {
+            cleanup()
+            throw SSHError.connectionFailed(String(localized: "SSH key exchange failed the security policy."))
+        }
+
         // Prefer fast ciphers - AES-GCM and ChaCha20 are hardware-accelerated on Apple Silicon
         // This reduces CPU overhead for encryption/decryption
         let fastCiphers = "aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes256-ctr"
@@ -132,13 +137,19 @@ extension SSHSession {
         guard handshakeResult == 0 else {
             if let handshakeToken { startupTrace?.end(handshakeToken, outcome: "failed") }
             cleanup()
+            if config.keyExchange == .requirePostQuantum && handshakeResult == LIBSSH2_ERROR_KEX_FAILURE {
+                throw SSHError.connectionFailed(String(localized: "SSH key exchange failed the security policy."))
+            }
             throw SSHError.connectionFailed("SSH handshake failed: \(handshakeResult)")
         }
         if let handshakeToken { startupTrace?.end(handshakeToken) }
 
         let hostKeyToken = startupTrace?.begin(.hostKeyVerification)
         do {
+            let negotiated = libssh2_session_methods(session, LIBSSH2_METHOD_KEX).map { String(cString: $0) } ?? ""
+            let hybrid = try config.keyExchange.isHybrid(negotiated)
             try verifyHostKey()
+            if !hybrid { config.warnClassical(config.hostKeyHost) }
             if let hostKeyToken { startupTrace?.end(hostKeyToken) }
         } catch {
             if let hostKeyToken { startupTrace?.end(hostKeyToken, outcome: "failed") }

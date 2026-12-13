@@ -6,14 +6,17 @@ nonisolated enum SSHKeepAlivePolicy: Equatable, Sendable {
 }
 
 nonisolated struct SSHRuntimeSettings: Equatable, Sendable {
+    static let keyExchangeKey = "sshKeyExchangePolicy"
     static let keepAliveEnabledKey = "sshKeepAliveEnabled"
     static let keepAliveIntervalKey = "sshKeepAliveInterval"
     static let defaultKeepAliveIntervalSeconds = 30
     static let keepAliveIntervalRange = 10...120
 
+    let keyExchange: SSHKeyExchangePolicy
     let keepAlive: SSHKeepAlivePolicy
 
-    init(keepAliveEnabled: Bool, keepAliveIntervalSeconds: Int) {
+    init(keepAliveEnabled: Bool, keepAliveIntervalSeconds: Int, keyExchange: SSHKeyExchangePolicy = .automatic) {
+        self.keyExchange = keyExchange
         guard keepAliveEnabled else {
             keepAlive = .disabled
             return
@@ -35,7 +38,8 @@ nonisolated struct SSHRuntimeSettings: Equatable, Sendable {
 
         self.init(
             keepAliveEnabled: keepAliveEnabled,
-            keepAliveIntervalSeconds: storedInterval
+            keepAliveIntervalSeconds: storedInterval,
+            keyExchange: defaults.string(forKey: Self.keyExchangeKey).flatMap(SSHKeyExchangePolicy.init) ?? .automatic
         )
     }
 }

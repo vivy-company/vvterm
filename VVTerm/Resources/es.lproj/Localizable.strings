@@ -2339,3 +2339,9 @@
 "Close File Tabs Below" = "Cerrar pestañas de archivos inferiores";
 "Only the selected file tabs will be closed." = "Solo se cerrarán las pestañas de archivos seleccionadas.";
 "Delete Environment" = "Eliminar entorno";
+
+/* SSH security */
+"Key exchange" = "Intercambio de claves";
+"Require post-quantum" = "Exigir protección poscuántica";
+"SSH key exchange failed the security policy." = "El intercambio de claves SSH no cumple la política de seguridad.";
+"SSH did not use post-quantum key exchange with %@." = "SSH no usó el intercambio de claves poscuántico con %@.";

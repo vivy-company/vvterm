@@ -2336,3 +2336,9 @@
 "Close File Tabs Below" = "关闭下方的文件标签页";
 "Only the selected file tabs will be closed." = "仅关闭选中的文件标签页。";
 "Delete Environment" = "删除环境";
+
+/* SSH security */
+"Key exchange" = "密钥交换";
+"Require post-quantum" = "要求后量子保护";
+"SSH key exchange failed the security policy." = "SSH 密钥交换不符合安全策略。";
+"SSH did not use post-quantum key exchange with %@." = "SSH 与 %@ 连接时未使用后量子密钥交换。";

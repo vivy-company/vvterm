@@ -2340,3 +2340,9 @@
 "Close File Tabs Below" = "Закрыць укладкі файлаў ніжэй";
 "Only the selected file tabs will be closed." = "Будуць закрыты толькі выбраныя ўкладкі файлаў.";
 "Delete Environment" = "Выдаліць асяроддзе";
+
+/* SSH security */
+"Key exchange" = "Абмен ключамі";
+"Require post-quantum" = "Патрабаваць постквантавую абарону";
+"SSH key exchange failed the security policy." = "Абмен ключамі SSH не адпавядае палітыцы бяспекі.";
+"SSH did not use post-quantum key exchange with %@." = "SSH не выкарыстаў постквантавы абмен ключамі з %@.";

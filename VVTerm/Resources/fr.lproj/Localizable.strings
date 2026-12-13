@@ -2341,3 +2341,9 @@
 "Close File Tabs Below" = "Fermer les onglets Fichiers en dessous";
 "Only the selected file tabs will be closed." = "Seuls les onglets Fichiers sélectionnés seront fermés.";
 "Delete Environment" = "Supprimer l’environnement";
+
+/* SSH security */
+"Key exchange" = "Échange de clés";
+"Require post-quantum" = "Exiger la protection post-quantique";
+"SSH key exchange failed the security policy." = "L’échange de clés SSH ne respecte pas la politique de sécurité.";
+"SSH did not use post-quantum key exchange with %@." = "SSH n’a pas utilisé d’échange de clés post-quantique avec %@.";

@@ -57,17 +57,20 @@ actor SSHClient {
     private let disconnectTimeout: Duration = .seconds(4)
     let execTimeout: Duration = .seconds(20)
     let uploadTimeout: Duration = .seconds(60)
-    private let runtimeSettings: SSHRuntimeSettings
+    private let runtimeSettings: @Sendable () -> SSHRuntimeSettings
+    private let warnClassical: @Sendable (String) -> Void
     private let hostKeyVerifier: any SSHHostKeyVerifying
     let moshBootstrap: any SSHMoshBootstrapping
 
     init(
         connectTimeout: Duration = .seconds(30),
-        runtimeSettings: SSHRuntimeSettings,
+        runtimeSettings: @escaping @Sendable () -> SSHRuntimeSettings,
+        warnClassical: @escaping @Sendable (String) -> Void = { _ in },
         hostKeyVerifier: any SSHHostKeyVerifying,
         moshBootstrap: any SSHMoshBootstrapping
     ) {
         self.connectTimeout = connectTimeout
+        self.warnClassical = warnClassical
         self.runtimeSettings = runtimeSettings
         self.hostKeyVerifier = hostKeyVerifier
         self.moshBootstrap = moshBootstrap
@@ -75,7 +78,7 @@ actor SSHClient {
 
     #if DEBUG
     func runtimeSettingsForTesting() -> SSHRuntimeSettings {
-        runtimeSettings
+        runtimeSettings()
     }
 
     func hostKeyDecisionForTesting(
@@ -338,6 +341,7 @@ actor SSHClient {
         }
         startupTrace.end(transportToken, detail: server.connectionMode.rawValue)
 
+        let settings = runtimeSettings()
         let config = SSHSessionConfig(
             host: server.host,
             port: server.port,
@@ -349,7 +353,9 @@ actor SSHClient {
             connectionMode: server.connectionMode,
             authMethod: server.authMethod,
             credentials: credentials,
-            keepAlive: runtimeSettings.keepAlive
+            keyExchange: settings.keyExchange,
+            warnClassical: warnClassical,
+            keepAlive: settings.keepAlive
         )
         let pendingSession = SSHSession(
             config: config,

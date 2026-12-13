@@ -38,15 +38,18 @@ nonisolated protocol SSHMoshBootstrapping: Sendable {
 }
 
 nonisolated struct SSHClientFactory: Sendable {
+    private let warnClassical: @Sendable (String) -> Void
     private let runtimeSettings: @Sendable () -> SSHRuntimeSettings
     private let hostKeyVerifier: any SSHHostKeyVerifying
     private let moshBootstrap: any SSHMoshBootstrapping
 
     init(
+        warnClassical: @escaping @Sendable (String) -> Void = { _ in },
         runtimeSettings: @escaping @Sendable () -> SSHRuntimeSettings,
         hostKeyVerifier: any SSHHostKeyVerifying,
         moshBootstrap: any SSHMoshBootstrapping
     ) {
+        self.warnClassical = warnClassical
         self.runtimeSettings = runtimeSettings
         self.hostKeyVerifier = hostKeyVerifier
         self.moshBootstrap = moshBootstrap
@@ -55,7 +58,8 @@ nonisolated struct SSHClientFactory: Sendable {
     func makeClient(connectTimeout: Duration = .seconds(30)) -> SSHClient {
         SSHClient(
             connectTimeout: connectTimeout,
-            runtimeSettings: runtimeSettings(),
+            runtimeSettings: runtimeSettings,
+            warnClassical: warnClassical,
             hostKeyVerifier: hostKeyVerifier,
             moshBootstrap: moshBootstrap
         )
@@ -80,10 +84,12 @@ nonisolated enum SSHClientLiveComposition {
     static func makeFactory(
         defaults: UserDefaults,
         knownHostsManager: KnownHostsManager,
-        remoteMoshManager: RemoteMoshManager
+        remoteMoshManager: RemoteMoshManager,
+        warnClassical: @escaping @Sendable (String) -> Void
     ) -> SSHClientFactory {
         let runtimeSettings = SSHRuntimeSettingsSource(defaults: defaults)
         return SSHClientFactory(
+            warnClassical: warnClassical,
             runtimeSettings: {
                 runtimeSettings.current()
             },
@@ -144,7 +150,7 @@ extension SSHClient {
     ) -> SSHClient {
         SSHClient(
             connectTimeout: connectTimeout,
-            runtimeSettings: runtimeSettings,
+            runtimeSettings: { runtimeSettings },
             hostKeyVerifier: hostKeyVerifier,
             moshBootstrap: moshBootstrap
         )

@@ -2338,3 +2338,9 @@
 "Close File Tabs Below" = "아래쪽 파일 탭 닫기";
 "Only the selected file tabs will be closed." = "선택한 파일 탭만 닫힙니다.";
 "Delete Environment" = "환경 삭제";
+
+/* SSH security */
+"Key exchange" = "키 교환";
+"Require post-quantum" = "양자 내성 보호 필수";
+"SSH key exchange failed the security policy." = "SSH 키 교환이 보안 정책을 충족하지 않습니다.";
+"SSH did not use post-quantum key exchange with %@." = "%@ 연결에서 SSH가 양자 내성 키 교환을 사용하지 않았습니다.";

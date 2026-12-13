@@ -1,6 +1,12 @@
+import Combine
 import SwiftUI
 
+extension Notification.Name {
+    nonisolated static let classicalSSHKeyExchange = Notification.Name("vvterm.classicalSSHKeyExchange")
+}
+
 struct NoticeAppHost<Content: View>: View {
+    @State private var classicalHost: String?
     @ObservedObject private var networkMonitor: NetworkMonitor
     let content: Content
 
@@ -10,7 +16,17 @@ struct NoticeAppHost<Content: View>: View {
     }
 
     private var topBannerNotice: NoticeItem? {
-        guard networkMonitor.isOffline else { return nil }
+        if !networkMonitor.isOffline {
+            guard let classicalHost else { return nil }
+            return NoticeItem(
+                id: "ssh-classical",
+                lane: .topBanner,
+                level: .warning,
+                leading: .icon("exclamationmark.shield"),
+                message: String(format: String(localized: "SSH did not use post-quantum key exchange with %@."), classicalHost),
+                dismissAction: { self.classicalHost = nil }
+            )
+        }
 
         return NoticeItem(
             id: "app-offline",
@@ -25,6 +41,9 @@ struct NoticeAppHost<Content: View>: View {
     var body: some View {
         NoticeHost(topBanner: topBannerNotice, topInsetBehavior: .safeAreaTop) {
             content
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .classicalSSHKeyExchange).receive(on: RunLoop.main)) {
+            classicalHost = $0.object as? String
         }
         .animation(.easeInOut(duration: 0.2), value: networkMonitor.readiness)
     }

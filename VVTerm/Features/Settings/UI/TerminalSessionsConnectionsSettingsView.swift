@@ -9,6 +9,7 @@ struct TerminalSessionsConnectionsSettingsView: View {
     private var remoteSessionBackendIdentifierRaw = RemoteSessionBackendIdentifier.tmux.rawValue
     @AppStorage(TerminalRemoteSessionDefaults.startupBehaviorKey)
     private var remoteSessionStartupBehaviorRaw = RemoteSessionStartupBehavior.ask.rawValue
+    @AppStorage(SSHRuntimeSettings.keyExchangeKey) private var keyExchange = SSHKeyExchangePolicy.automatic
     @AppStorage(SSHRuntimeSettings.keepAliveEnabledKey) private var keepAliveEnabled = true
     @AppStorage(SSHRuntimeSettings.keepAliveIntervalKey) private var keepAliveInterval = 30
     @AppStorage(TerminalDefaults.sshAutoReconnectKey) private var autoReconnect = true
@@ -71,6 +72,11 @@ struct TerminalSessionsConnectionsSettingsView: View {
             }
 
             Section("SSH Connection") {
+                Picker("Key exchange", selection: $keyExchange) {
+                    Text("Automatic").tag(SSHKeyExchangePolicy.automatic)
+                    Text("Require post-quantum").tag(SSHKeyExchangePolicy.requirePostQuantum)
+                }
+                .pickerStyle(.menu)
                 Toggle("Auto-reconnect on disconnect", isOn: $autoReconnect)
                 Toggle("Send keep-alive packets", isOn: $keepAliveEnabled)
 

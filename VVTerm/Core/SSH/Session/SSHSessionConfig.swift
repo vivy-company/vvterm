@@ -13,6 +13,8 @@ nonisolated struct SSHSessionConfig: Sendable {
     let credentials: ServerCredentials
 
     var connectionTimeout: TimeInterval = 30
+    let keyExchange: SSHKeyExchangePolicy
+    let warnClassical: @Sendable (String) -> Void
     let keepAlive: SSHKeepAlivePolicy
 
     init(
@@ -27,6 +29,8 @@ nonisolated struct SSHSessionConfig: Sendable {
         authMethod: AuthMethod,
         credentials: ServerCredentials,
         connectionTimeout: TimeInterval = 30,
+        keyExchange: SSHKeyExchangePolicy = .automatic,
+        warnClassical: @escaping @Sendable (String) -> Void = { _ in },
         keepAlive: SSHKeepAlivePolicy = .enabled(
             intervalSeconds: SSHRuntimeSettings.defaultKeepAliveIntervalSeconds
         )
@@ -42,6 +46,8 @@ nonisolated struct SSHSessionConfig: Sendable {
         self.authMethod = authMethod
         self.credentials = credentials
         self.connectionTimeout = connectionTimeout
+        self.keyExchange = keyExchange
+        self.warnClassical = warnClassical
         self.keepAlive = keepAlive
     }
 }

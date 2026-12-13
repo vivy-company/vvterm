@@ -2340,3 +2340,9 @@
 "Close File Tabs Below" = "Zavřít panely souborů níže";
 "Only the selected file tabs will be closed." = "Zavřou se pouze vybrané panely souborů.";
 "Delete Environment" = "Smazat prostředí";
+
+/* SSH security */
+"Key exchange" = "Výměna klíčů";
+"Require post-quantum" = "Vyžadovat postkvantovou ochranu";
+"SSH key exchange failed the security policy." = "Výměna klíčů SSH nesplňuje zásady zabezpečení.";
+"SSH did not use post-quantum key exchange with %@." = "SSH při spojení s %@ nepoužilo postkvantovou výměnu klíčů.";

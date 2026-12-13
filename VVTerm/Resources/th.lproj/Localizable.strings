@@ -2339,3 +2339,9 @@
 "Close File Tabs Below" = "ปิดแท็บไฟล์ด้านล่าง";
 "Only the selected file tabs will be closed." = "ระบบจะปิดเฉพาะแท็บไฟล์ที่เลือกเท่านั้น";
 "Delete Environment" = "ลบสภาพแวดล้อม";
+
+/* SSH security */
+"Key exchange" = "การแลกเปลี่ยนกุญแจ";
+"Require post-quantum" = "ต้องใช้การป้องกันหลังยุคควอนตัม";
+"SSH key exchange failed the security policy." = "การแลกเปลี่ยนกุญแจ SSH ไม่เป็นไปตามนโยบายความปลอดภัย";
+"SSH did not use post-quantum key exchange with %@." = "SSH ไม่ได้ใช้การแลกเปลี่ยนกุญแจหลังยุคควอนตัมกับ %@";

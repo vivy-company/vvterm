@@ -81,7 +81,10 @@ struct AppComposition {
         let sshClientFactory = SSHClientLiveComposition.makeFactory(
             defaults: defaults,
             knownHostsManager: knownHostsManager,
-            remoteMoshManager: remoteMosh
+            remoteMoshManager: remoteMosh,
+            warnClassical: { host in
+                NotificationCenter.default.post(name: .classicalSSHKeyExchange, object: host)
+            }
         )
         let connectionOperations = SSHConnectionOperationService(
             clientFactory: sshClientFactory

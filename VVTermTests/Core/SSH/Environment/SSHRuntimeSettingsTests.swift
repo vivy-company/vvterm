@@ -76,6 +76,31 @@ struct SSHRuntimeSettingsTests {
         #expect(config.keepAlive == .enabled(intervalSeconds: 45))
     }
 
+    @Test
+    func postQuantumRulesRejectUnknownAndClassicalMethodsInStrictMode() throws {
+        let preferred = "mlkem768x25519-sha256"
+        let classic = "curve25519-sha256"
+        let automatic = SSHKeyExchangePolicy.automatic
+        let strict = SSHKeyExchangePolicy.requirePostQuantum
+        #expect(automatic.preferences.split(separator: ",").first == Substring(preferred))
+        #expect(try automatic.isHybrid(preferred))
+        #expect(try !automatic.isHybrid(classic))
+        #expect(try strict.isHybrid(preferred))
+        #expect(!strict.preferences.contains(classic))
+        #expect(throws: SSHError.self) { try strict.isHybrid(classic) }
+        #expect(throws: SSHError.self) { try automatic.isHybrid("mlkem-unknown") }
+    }
+
+    @Test
+    func strictKeyExchangeIsIndependentOfKeepAlive() {
+        withDefaults { defaults in
+            #expect(SSHRuntimeSettings(defaults: defaults).keyExchange == .automatic)
+            defaults.set(false, forKey: SSHRuntimeSettings.keepAliveEnabledKey)
+            defaults.set("requirePostQuantum", forKey: SSHRuntimeSettings.keyExchangeKey)
+            #expect(SSHRuntimeSettings(defaults: defaults).keyExchange == .requirePostQuantum)
+        }
+    }
+
     private func withDefaults(_ body: (UserDefaults) -> Void) {
         let suiteName = "SSHRuntimeSettingsTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

@@ -2384,3 +2384,9 @@
 "Close File Tabs Below" = "Đóng các thẻ tệp phía dưới";
 "Only the selected file tabs will be closed." = "Chỉ các thẻ tệp đã chọn sẽ đóng.";
 "Delete Environment" = "Xóa môi trường";
+
+/* SSH security */
+"Key exchange" = "Trao đổi khóa";
+"Require post-quantum" = "Yêu cầu bảo vệ hậu lượng tử";
+"SSH key exchange failed the security policy." = "Trao đổi khóa SSH không đáp ứng chính sách bảo mật.";
+"SSH did not use post-quantum key exchange with %@." = "SSH không dùng trao đổi khóa hậu lượng tử với %@.";

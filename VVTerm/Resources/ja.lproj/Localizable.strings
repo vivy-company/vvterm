@@ -2339,3 +2339,9 @@
 "Close File Tabs Below" = "下のファイルタブを閉じる";
 "Only the selected file tabs will be closed." = "選択したファイルタブのみが閉じられます。";
 "Delete Environment" = "環境を削除";
+
+/* SSH security */
+"Key exchange" = "鍵交換";
+"Require post-quantum" = "耐量子方式を必須にする";
+"SSH key exchange failed the security policy." = "SSH 鍵交換がセキュリティポリシーを満たしていません。";
+"SSH did not use post-quantum key exchange with %@." = "%@ との SSH 接続で耐量子鍵交換が使用されませんでした。";
