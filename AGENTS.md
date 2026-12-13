@@ -6,7 +6,7 @@
 - Preserve unrelated work. Fix the cause within scope. Ask only when an unresolved choice changes the result or needs new authority. Report material trade-offs.
 - Commit, merge, push, open a PR, install or publish only with explicit user authorization. Verify staged changes and keep commits atomic.
 - Read the scoped instructions along each changed path, including the production owner for tests. For Apple UI read [platform rules](VVTerm/Core/UI/AGENTS.md). For remote startup, shell or multiplexer work read [SSH rules](VVTerm/Core/SSH/AGENTS.md).
-- Use the [device skill](.agents/skills/vvterm-device-install/SKILL.md) for physical iOS delivery and the [ASC skill](.agents/skills/vvterm-asc-release/SKILL.md) for release work. Neither grants permission.
+- Use the [device skill](.agents/skills/vvterm-device-install/SKILL.md) for physical iOS delivery, [ASC](.agents/skills/vvterm-asc-release/SKILL.md) for App Store and TestFlight, and [GitHub releases](.agents/skills/vvterm-github-release/SKILL.md) for tags and release notes. Skills do not grant permission.
 
 ## Design
 
