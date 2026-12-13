@@ -151,7 +151,7 @@ private struct ConnectionBannerHandoffHarness: View {
                                  program: index == 2 ? nil : "swift", title: index == 2 ? nil : "Compile sample \(index)")
                 }
                 remoteSessionPrompt = RemoteSessionAttachPrompt(
-                    id: UUID(), paneId: paneId, backendName: "Rex",
+                    id: UUID(), paneId: paneId, backendIdentifier: .rex, backendName: "Rex",
                     existingSessions: [], allowsPlainShell: false,
                     rexSessions: [
                         .init(id: "session:empty", label: "Empty session", terminals: []),
@@ -164,6 +164,7 @@ private struct ConnectionBannerHandoffHarness: View {
             remoteSessionPrompt = RemoteSessionAttachPrompt(
                 id: UUID(),
                 paneId: paneId,
+                backendIdentifier: .tmux,
                 backendName: "tmux",
                 existingSessions: []
             )

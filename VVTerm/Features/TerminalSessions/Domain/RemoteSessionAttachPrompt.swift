@@ -13,6 +13,7 @@ struct RemoteSessionAttachPrompt: Identifiable, Equatable {
     /// Unique shell-start request that owns this prompt.
     let id: UUID
     let paneId: UUID
+    let backendIdentifier: RemoteSessionBackendIdentifier
     let backendName: String
     let existingSessions: [RemoteSessionSelectionInfo]
     var allowsPlainShell = true

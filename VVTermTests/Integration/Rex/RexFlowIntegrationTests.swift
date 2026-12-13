@@ -8,6 +8,51 @@ import Testing
 /// Run with scripts/tests/rex_integration.sh and an isolated Rex server.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"] != nil))
 struct RexFlowIntegrationTests {
+    @Test @MainActor func newTabsShareOneManagedSessionUntilTheLastTabCloses() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let owner = try await RexEndpoint.connect(RexEndpoint.direct(host: path, port: 443))
+        let outside = try await owner.create(label: "VVTerm").terminal
+        try await owner.attach(outside.sessionID)
+        let manager = TerminalTestComposition.makeManager()
+        let route = SSHClient.testing()
+        func open(on server: Server) async throws -> RexTerminalRuntime {
+            let tab = try await manager.openTab(for: server)
+            let plan = try await manager.remoteSessionCoordinator.rexStartupPlan(
+                paneID: tab.rootPaneId, server: server, client: route, requestID: UUID(), isCurrent: { true }
+            )
+            let runtime = try #require(plan.rex)
+            _ = try await runtime.start(columns: 80, rows: 24, pixelSize: nil)
+            return runtime
+        }
+        let server = Server(workspaceId: UUID(), name: "Rex", host: path, port: 443, username: "",
+                            connectionMode: .rex, remoteSessionStartupBehaviorOverride: .createManaged)
+        let first = try await open(on: server)
+        let second = try await open(on: server)
+        let original = try RexTerminalRuntime.block(for: first.attachment.identifier)
+        let next = try RexTerminalRuntime.block(for: second.attachment.identifier)
+        #expect(original.sessionID != outside.sessionID)
+        #expect(original.sessionID == next.sessionID)
+        #expect(original.blockID != next.blockID)
+        let anotherServer = Server(workspaceId: UUID(), name: "Other", host: path, port: 443, username: "",
+                                   connectionMode: .rex, remoteSessionStartupBehaviorOverride: .createManaged)
+        let separate = try await open(on: anotherServer)
+        #expect(try RexTerminalRuntime.block(for: separate.attachment.identifier).sessionID != original.sessionID)
+        try await separate.terminateManagedBlock()
+        try await first.terminateManagedBlock()
+        #expect(try await owner.sessions().contains { $0.id == original.sessionID })
+        #expect(await second.probe())
+        try await second.terminateManagedBlock()
+        #expect(try await !owner.sessions().contains { $0.id == original.sessionID })
+        // The local tabs still reference a session that disappeared on the server.
+        let replacement = try await open(on: server)
+        #expect(try RexTerminalRuntime.block(for: replacement.attachment.identifier).sessionID != original.sessionID)
+        try await replacement.terminateManagedBlock()
+        #expect(try await owner.blocks(in: outside.sessionID).count == 1)
+        try await owner.destroy(outside.sessionID)
+        await owner.close()
+        await route.disconnect()
+    }
+
     @Test @MainActor func closingTabRemovesItsEmptyRexSession() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
         let observer = try await RexEndpoint.connect(RexEndpoint.direct(host: path, port: 443))

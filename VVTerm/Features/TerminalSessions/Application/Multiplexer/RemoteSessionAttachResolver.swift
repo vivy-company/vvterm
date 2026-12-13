@@ -263,6 +263,7 @@ final class RemoteSessionAttachResolver: ObservableObject {
         let prompt = RemoteSessionAttachPrompt(
             id: requestID,
             paneId: entityID,
+            backendIdentifier: backendIdentifier,
             backendName: backendName,
             existingSessions: availableSessions,
             allowsPlainShell: allowsPlainShell,

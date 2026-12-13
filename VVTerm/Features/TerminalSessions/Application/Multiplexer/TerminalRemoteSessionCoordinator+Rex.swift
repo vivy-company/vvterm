@@ -60,7 +60,7 @@ extension TerminalRemoteSessionCoordinator {
             case .createManaged:
                 runtime = try await RexRemoteSessionBackend.create(
                     using: control, directory: sessionState.paneState(for: paneID)?.workingDirectory,
-                    retryKey: paneID
+                    retryKey: paneID, reusing: managedRexSession(for: paneID, serverID: server.id)
                 )
             case .attachExisting(let attachment):
                 runtime = try RexRemoteSessionBackend.restore(using: control, attachment: attachment)
@@ -84,5 +84,18 @@ extension TerminalRemoteSessionCoordinator {
             await control.close()
             throw error
         }
+    }
+
+    private func managedRexSession(for paneID: UUID, serverID: UUID) throws -> String? {
+        // Prefer the source tab. A session label is neither unique nor proof of ownership.
+        let source = sessionState.paneState(for: paneID)?.seedPaneId
+        let panes = sessionState.tabs(for: serverID).reversed().flatMap(\.allPaneIds)
+        for candidate in [source].compactMap({ $0 }) + panes {
+            guard sessionState.paneState(for: candidate)?.serverId == serverID,
+                  let saved = attachment(for: candidate)?.attachment,
+                  saved.ownership == .managed, saved.identifier.backendIdentifier == .rex else { continue }
+            return try RexTerminalRuntime.block(for: saved.identifier).sessionID
+        }
+        return nil
     }
 }

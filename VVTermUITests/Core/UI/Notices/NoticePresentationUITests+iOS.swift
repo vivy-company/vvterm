@@ -165,6 +165,8 @@ final class NoticePresentationUITests: XCTestCase {
         let list = app.collectionViews.firstMatch
         let create = app.buttons["tmuxNewSessionButton"]
         XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertEqual(create.label, "New Tab")
+        XCTAssertFalse(app.buttons["New session"].exists)
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         list.swipeUp()
         XCTAssertLessThanOrEqual(list.frame.maxY, create.frame.minY)

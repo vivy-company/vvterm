@@ -98,8 +98,21 @@ nonisolated enum RexRemoteSessionBackend {
         return try RexTerminalRuntime(client: client, block: block, ownership: .managedBlock)
     }
 
-    static func create(using client: RexClient, directory: String?, retryKey: UUID) async throws -> RexTerminalRuntime {
+    static func create(
+        using client: RexClient, directory: String?, retryKey: UUID, reusing session: String? = nil
+    ) async throws -> RexTerminalRuntime {
         let shell = Shell(directory: directory == "~" ? nil : directory)
+        if let session {
+            do {
+                try await client.attach(session)
+                let window = try await client.newWindow(
+                    in: session, shell: shell, focus: false, retryKey: retryKey.uuidString
+                )
+                return try RexTerminalRuntime(client: client, block: window.terminal, ownership: .managed)
+            } catch RexError.server("session_not_found", 404, _) {
+                // The last window may have closed while the picker was open.
+            }
+        }
         let block = try await client.create(label: "VVTerm", shell: shell, retryKey: retryKey.uuidString).terminal
         return try RexTerminalRuntime(client: client, block: block, ownership: .managed)
     }

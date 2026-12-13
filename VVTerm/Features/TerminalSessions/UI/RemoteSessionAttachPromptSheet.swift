@@ -12,6 +12,10 @@ struct RemoteSessionAttachPromptSheet: View {
         String(format: String(localized: "Choose %@ session"), prompt.backendName)
     }
 
+    private var createTitle: LocalizedStringKey {
+        prompt.backendIdentifier == .rex ? "New Tab" : "New session"
+    }
+
     private var skipTitle: String {
         prompt.allowsPlainShell ? String(format: String(localized: "Skip %@"), prompt.backendName) : String(localized: "Cancel")
     }
@@ -203,7 +207,7 @@ struct RemoteSessionAttachPromptSheet: View {
             Button {
                 confirm(.createManaged)
             } label: {
-                Label("New session", systemImage: "plus.rectangle.on.rectangle")
+                Label(createTitle, systemImage: "plus.rectangle.on.rectangle")
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 38)
                     .font(.callout.weight(.semibold))
@@ -227,7 +231,7 @@ struct RemoteSessionAttachPromptSheet: View {
             Button {
                 confirm(.createManaged)
             } label: {
-                Label("New session", systemImage: "plus.rectangle.on.rectangle")
+                Label(createTitle, systemImage: "plus.rectangle.on.rectangle")
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 52)
                     .font(.headline)
