@@ -6,6 +6,23 @@ import Testing
 @MainActor
 struct MacSessionListStatsTabTests {
     @Test
+    func staleConnectionRequestsCannotReopenDeletedServers() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let files = RemoteFileTabManager(defaults: defaults)
+        let state = TerminalTestComposition.makeManager().sessionState
+        for pro in [false, true] {
+            #expect(throws: CancellationError.self) {
+                try SessionListActions.validateAccess(
+                    to: UUID(), view: .terminal, state: state, files: files, stats: nil,
+                    available: [], hasProAccess: pro
+                )
+            }
+        }
+    }
+
+    @Test
     func freeAccessAllowsOneServerAcrossAllViewsAndOneTabPerKind() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -33,6 +50,28 @@ struct MacSessionListStatsTabTests {
             to: other, view: .terminal, state: state, files: files, stats: stats,
             available: [other], hasProAccess: false
         )
+    }
+
+    @Test
+    func onlyAmbiguousDisconnectedPanesNeedCheckpointLookup() {
+        var pane = TerminalPaneState(paneId: UUID(), tabId: UUID(), serverId: UUID())
+        var reads = 0
+        func checkpoint() -> Bool { reads += 1; return true }
+        func status() -> SessionConnectionStatus {
+            SessionConnectionStatus(pane: pane, hasResumeCheckpoint: checkpoint())
+        }
+        pane.connectionState = .connected
+        #expect(status() == .connected)
+        pane.connectionState = .disconnected
+        pane.disconnectReason = .sessionEnded
+        #expect(status() == .ended)
+        pane.disconnectReason = .transportInterrupted
+        pane.remoteSessionStatus = .background
+        #expect(status() == .resumable)
+        #expect(reads == 0)
+        pane.remoteSessionStatus = .off
+        #expect(status() == .resumable)
+        #expect(reads == 1)
     }
 
     @Test
@@ -70,6 +109,10 @@ struct MacSessionListStatsTabTests {
             statsTabs: statsTabs
         )
         #expect(entries.map(\.id.view) == [.terminal, .files, .stats])
+        var order = SessionTabOrder()
+        let moved = order.move(statsTab.id, to: terminalTab.id, orderedIDs: entries.map(\.id.tabID), for: server.id)
+        #expect(moved)
+        #expect(actions.orderedDestinations(for: server.id, order: order) == order.ordered(entries, for: server.id).map(\.id))
         #expect(entries[2].id == .stats(serverID: server.id, tabID: statsTab.id))
         #expect(entries[2].title == String(localized: "Activity Monitor"))
 
@@ -148,7 +191,7 @@ struct MacSessionListStatsTabTests {
         var order = SessionTabOrder()
         #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab2, tab3])
 
-        let moved = order.move(tab3, to: tab1, in: entriesA, for: serverA)
+        let moved = order.move(tab3, to: tab1, orderedIDs: entriesA.map(\.id.tabID), for: serverA)
         #expect(moved)
         #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab3, tab1, tab2])
 
@@ -172,7 +215,7 @@ struct MacSessionListStatsTabTests {
         #expect(order.ordered(entriesA, for: serverA).map(\.id.tabID) == [tab1, tab3, tab2])
 
         // Moving onto itself is a no-op.
-        let movedSame = order.move(tab3, to: tab3, in: entriesA, for: serverA)
+        let movedSame = order.move(tab3, to: tab3, orderedIDs: entriesA.map(\.id.tabID), for: serverA)
         #expect(!movedSame)
 
         // Round-trip through RawRepresentable (AppStorage persistence).

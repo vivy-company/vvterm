@@ -164,14 +164,14 @@ struct SessionListSection<ServerMenu: View>: View {
     private func entries(for server: Server) -> [SessionListEntry] {
         guard !isLocked(server) else { return [] }
         #if os(macOS)
-        let raw = SessionListEntry.entries(
+        return SessionListEntry.entries(
             server: server,
             tabManager: tabManager,
             fileTabs: fileTabs,
             fileBrowser: fileBrowser,
-            statsTabs: statsTabs
+            statsTabs: statsTabs,
+            order: tabOrder
         )
-        return tabOrder.ordered(raw, for: server.id)
         #else
         return SessionListEntry.entries(
             server: server, tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser
@@ -296,10 +296,7 @@ struct SessionListSection<ServerMenu: View>: View {
                 guard try await actions.perform(
                     request, for: server, appLock: appLock, store: storeManager, servers: serverManager
                 ), !Task.isCancelled else { return }
-                #if os(macOS)
-                collapsed.remove(server.id)
-                #endif
-                onOpen(server)
+                didOpen(server)
             } catch SessionListActions.OpenError.fileTabLimit {
                 presentation = .fileTabLimit
             } catch SessionListActions.OpenError.tabLimit {
@@ -407,7 +404,13 @@ struct SessionListSection<ServerMenu: View>: View {
                     statusIndicator: SessionListEntry.serverStatusIndicator(for: entries),
                     showsTabButtons: !isLocked(server),
                     hasStatsTab: statsTabs.hasOpenTab(for: server.id),
-                    onOpenStats: { request = .open(server.id, .stats) },
+                    onOpenStats: {
+                        if let tab = statsTabs.tab(for: server.id) {
+                            select(.stats(serverID: server.id, tabID: tab.id))
+                        } else {
+                            request = .open(server.id, .stats)
+                        }
+                    },
                     onNewFiles: { request = .open(server.id, .files) },
                     onNewTerminal: { request = .open(server.id, .terminal) },
                     options: {
@@ -472,12 +475,13 @@ struct SessionListSection<ServerMenu: View>: View {
     private func groupRows(server: Server, entries: [SessionListEntry]) -> some View {
         #if os(macOS)
         let coordinateSpace = "vvterm.tabGroup.\(server.id.uuidString)"
+        let destinations = entries.map(\.id)
         VStack(alignment: .leading, spacing: SessionTabLiveReorderPolicy.rowSpacing) {
             ForEach(entries) { entry in
                 let isDragged = activeTabDrag?.serverID == server.id
                     && activeTabDrag?.tabID == entry.id.tabID
                 let offsetY = isDragged ? (activeTabDrag?.visualOffsetY ?? 0) : 0
-                sessionRow(entry, server: server, isDragging: isDragged)
+                sessionRow(entry, server: server, isDragging: isDragged, destinations: destinations)
                     .offset(y: offsetY)
                     .zIndex(isDragged ? 10 : 0)
                     .highPriorityGesture(
@@ -491,7 +495,11 @@ struct SessionListSection<ServerMenu: View>: View {
             }
         }
         .coordinateSpace(name: coordinateSpace)
-        .animation(liveReorderAnimation, value: entries.map(\.id))
+        .modifier(SidebarTabHoverTracking(
+            destinations: destinations,
+            isDragging: activeTabDrag != nil || activeServerDrag != nil
+        ))
+        .animation(liveReorderAnimation, value: destinations)
         tabAction(server: server, entries: entries)
         #else
         ForEach(entries) { entry in
@@ -752,9 +760,8 @@ struct SessionListSection<ServerMenu: View>: View {
     ) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(coordinateSpace))
             .onChanged { gesture in
-                let liveEntries = entries(for: server)
-                guard liveEntries.count > 1,
-                      let currentIndex = liveEntries.firstIndex(where: { $0.id.tabID == entry.id.tabID }) else {
+                let ids = actions.orderedDestinations(for: server.id, order: tabOrder).map(\.tabID)
+                guard ids.count > 1, let currentIndex = ids.firstIndex(of: entry.id.tabID) else {
                     return
                 }
 
@@ -771,13 +778,13 @@ struct SessionListSection<ServerMenu: View>: View {
                     pointerY: gesture.location.y,
                     grabOffsetInRow: grabOffset,
                     currentIndex: currentIndex,
-                    count: liveEntries.count
+                    count: ids.count
                 )
 
                 if resolved.targetIndex != currentIndex {
                     var order = tabOrder
-                    let targetTabID = liveEntries[resolved.targetIndex].id.tabID
-                    if order.move(entry.id.tabID, to: targetTabID, in: liveEntries, for: server.id) {
+                    let targetTabID = ids[resolved.targetIndex]
+                    if order.move(entry.id.tabID, to: targetTabID, orderedIDs: ids, for: server.id) {
                         withAnimation(liveReorderAnimation) {
                             tabOrder = order
                         }
@@ -805,15 +812,39 @@ struct SessionListSection<ServerMenu: View>: View {
         }
     }
 
+    private func didOpen(_ server: Server) {
+        #if os(macOS)
+        if collapsed.contains(server.id) { collapsed.remove(server.id) }
+        guard selectedServerID != server.id else { return }
+        #endif
+        onOpen(server)
+    }
+
+    private func select(_ destination: SessionDestination) {
+        #if os(macOS)
+        guard let current = serverManager.stateStore.server(withID: destination.serverID),
+              !isLocked(current),
+              !serverManager.isServerLocked(current, hasProAccess: storeManager.allowsProFeatures) else { return }
+        // Keep prompts and replacement of in-flight requests on the cancellable task path.
+        if request == nil, !(appLock.fullAppLockEnabled && appLock.isAppLocked),
+           appLock.canAccessServerWithoutPrompt(current) {
+            if actions.select(destination) { didOpen(current) }
+            return
+        }
+        #endif
+        request = .select(destination)
+    }
+
     @ViewBuilder
     private func sessionRow(
         _ entry: SessionListEntry,
         server: Server? = nil,
         inset: Bool = false,
-        isDragging: Bool = false
+        isDragging: Bool = false,
+        destinations: [SessionDestination] = []
     ) -> some View {
         let selected = isSelected(entry)
-        let button = Button { request = .select(entry.id) } label: {
+        let button = Button { select(entry.id) } label: {
             SessionListRow(entry: entry, isSelected: selected)
                 .padding(.horizontal, inset ? 16 : 0)
                 .padding(.vertical, inset ? 10 : 0)
@@ -838,7 +869,7 @@ struct SessionListSection<ServerMenu: View>: View {
         ) {
             button
         }
-        .contextMenu { tabActions(for: entry) }
+        .contextMenu { tabActions(for: entry, in: destinations) }
         #else
         button
             .contextMenu { tabActions(for: entry) }
@@ -855,11 +886,10 @@ struct SessionListSection<ServerMenu: View>: View {
     }
 
     @ViewBuilder
-    private func tabActions(for entry: SessionListEntry) -> some View {
+    private func tabActions(for entry: SessionListEntry, in ordered: [SessionDestination] = []) -> some View {
         #if os(macOS)
-        if case .files(let id, let tab) = entry.id, let server = servers.first(where: { $0.id == id }) {
+        if case .files(let id, let tab) = entry.id {
             Button("Duplicate Tab") { request = .duplicateFile(id, tab) }
-            let ordered = entries(for: server).map(\.id)
             ForEach(SessionTabOrder.FileGroup.allCases, id: \.self) { group in
                 let targets = SessionTabOrder.fileTabs(group, relativeTo: entry.id, in: ordered)
                 Button(group.title, role: .destructive) {

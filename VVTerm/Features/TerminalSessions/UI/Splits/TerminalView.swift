@@ -30,7 +30,7 @@ struct TerminalTabView: View {
     @ObservedObject var audioService: AudioService
     @ObservedObject var voiceRecordingOperation: VoiceRecordingOperationCoordinator
     #if os(macOS)
-    var macClosingPaneId: UUID? = nil
+    @ObservedObject var macPaneCloseAnimator: MacTerminalPaneCloseAnimator
     var macPaneChromeActions: MacTerminalPaneChromeActions? = nil
     #endif
 
@@ -110,7 +110,8 @@ struct TerminalTabView: View {
                 rootPaneId: tab.rootPaneId,
                 focusedPaneId: tab.focusedPaneId,
                 isSplitZoomed: isSplitZoomed,
-                closingPaneId: macClosingPaneId,
+                closingPaneId: macPaneCloseAnimator.closingPaneId(for: tab.id),
+                onCloseFinished: { macPaneCloseAnimator.animationFinished(for: tab.id, paneId: $0) },
                 dividerColor: dividerColor,
                 onFocusPane: { focusPane($0) },
                 onUpdateRatio: { node, ratio in

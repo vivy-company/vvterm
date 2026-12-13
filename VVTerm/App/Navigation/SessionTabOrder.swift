@@ -8,6 +8,13 @@ nonisolated enum SessionTabLiveReorderPolicy {
     static var rowStride: CGFloat { rowHeight + rowSpacing }
     static let overscrollMargin: CGFloat = 4
 
+    static func rowIndex(at y: CGFloat, count: Int) -> Int? {
+        guard y.isFinite, y >= 0,
+              let index = Int(exactly: (y / rowStride).rounded(.down)),
+              index < count, y - CGFloat(index) * rowStride < rowHeight else { return nil }
+        return index
+    }
+
     static func resolve(
         pointerY: CGFloat,
         grabOffsetInRow: CGFloat,
@@ -150,16 +157,21 @@ nonisolated struct SessionTabOrder: RawRepresentable, Equatable, Sendable {
 
     @MainActor
     func ordered(_ entries: [SessionListEntry], for serverID: UUID) -> [SessionListEntry] {
-        guard let saved = idsByServer[serverID.uuidString], !saved.isEmpty else {
-            return SessionListEntry.ordered(entries)
-        }
+        ordered(entries, for: serverID) { ($0.id.tabID, $0.createdAt) }
+    }
+
+    @MainActor
+    func ordered<T>(_ items: [T], for serverID: UUID, key: (T) -> (id: UUID, createdAt: Date)) -> [T] {
+        guard items.count > 1 else { return items }
+        let saved = idsByServer[serverID.uuidString] ?? []
         let ranks = Dictionary(saved.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: min)
-        return entries.sorted { lhs, rhs in
-            let leftRank = ranks[lhs.id.tabID] ?? Int.max
-            let rightRank = ranks[rhs.id.tabID] ?? Int.max
+        return items.sorted {
+            let lhs = key($0), rhs = key($1)
+            let leftRank = ranks[lhs.id] ?? Int.max
+            let rightRank = ranks[rhs.id] ?? Int.max
             if leftRank != rightRank { return leftRank < rightRank }
             if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
-            return lhs.id.tabID.uuidString < rhs.id.tabID.uuidString
+            return lhs.id.uuidString < rhs.id.uuidString
         }
     }
 
@@ -189,14 +201,12 @@ nonisolated struct SessionTabOrder: RawRepresentable, Equatable, Sendable {
     }
 
     /// Reorder a single tab within its server's visible sidebar tabs.
-    @MainActor
     mutating func move(
         _ sourceTabID: UUID,
         to targetTabID: UUID,
-        in entries: [SessionListEntry],
+        orderedIDs current: [UUID],
         for serverID: UUID
     ) -> Bool {
-        let current = ordered(entries, for: serverID).map(\.id.tabID)
         guard let from = current.firstIndex(of: sourceTabID),
               let to = current.firstIndex(of: targetTabID),
               from != to else {

@@ -6,13 +6,13 @@ import SwiftUI
 /// beside a macOS anchor view (for example, to the trailing edge of a sidebar row).
 @MainActor
 final class MacFloatingTooltipPresenter {
-    weak var anchorView: NSView?
     private var panel: NSPanel?
 
     private static let shadowPadding: CGFloat = 16
 
     func show<Content: View>(
         relativeTo anchorView: NSView,
+        rect: NSRect,
         @ViewBuilder content: () -> Content
     ) {
         guard let parentWindow = anchorView.window else { return }
@@ -30,7 +30,7 @@ final class MacFloatingTooltipPresenter {
         )
         guard cardSize.width > 0, cardSize.height > 0 else { return }
 
-        let anchorRectInWindow = anchorView.convert(anchorView.bounds, to: nil)
+        let anchorRectInWindow = anchorView.convert(rect, to: nil)
         let anchorRectOnScreen = parentWindow.convertToScreen(anchorRectInWindow)
         let screenFrame = (parentWindow.screen ?? NSScreen.main)?.visibleFrame
 
@@ -117,39 +117,6 @@ final class MacFloatingTooltipPresenter {
         }
 
         return NSPoint(x: round(x), y: round(y))
-    }
-}
-
-/// Invisible NSView anchor that reports its AppKit view to SwiftUI for tooltip positioning.
-struct MacTooltipAnchorRepresentable: NSViewRepresentable {
-    let onViewChange: (NSView?) -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = AnchorNSView()
-        view.onWindowChange = onViewChange
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        if let anchor = nsView as? AnchorNSView {
-            anchor.onWindowChange = onViewChange
-            onViewChange(anchor.window == nil ? nil : anchor)
-        }
-    }
-
-    static func dismantleNSView(_ nsView: NSView, coordinator: ()) {
-        (nsView as? AnchorNSView)?.onWindowChange?(nil)
-    }
-
-    private final class AnchorNSView: NSView {
-        var onWindowChange: ((NSView?) -> Void)?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            onWindowChange?(window == nil ? nil : self)
-        }
     }
 }
 

@@ -5,6 +5,7 @@ import QuartzCore
 import SwiftUI
 
 enum MacTerminalSplitTileAnimation {
+    static let closingScale: CGFloat = 0.90
     static let spring: Animation = .spring(response: 0.28, dampingFraction: 0.86)
 }
 
@@ -329,17 +330,29 @@ final class MacTerminalPaneCloseAnimator: ObservableObject {
         guard let liveTab = tabManager.sessionState.tab(id: tab.id, for: tab.serverId),
               liveTab.allPaneIds.contains(paneId) else { return }
 
-        guard #available(macOS 14, *), !reduceMotion, liveTab.hasSplits else {
+        guard !reduceMotion, liveTab.hasSplits else {
             tabManager.closePane(tab: liveTab, paneId: paneId)
             return
         }
         let id = tab.id
-        withAnimation(MacTerminalSplitTileAnimation.spring, completionCriteria: .removed) {
-            pendingClosures[id] = PendingClosure(tab: liveTab, paneId: paneId, tabManager: tabManager)
-        } completion: { [weak self] in
-            guard self?.closingPaneId(for: id) == paneId else { return }
-            self?.finalizePendingClose(for: id)
+        let pending = PendingClosure(tab: liveTab, paneId: paneId, tabManager: tabManager)
+        if #available(macOS 14, *) {
+            withAnimation(MacTerminalSplitTileAnimation.spring, completionCriteria: .removed) {
+                pendingClosures[id] = pending
+            } completion: { [weak self] in
+                self?.animationFinished(for: id, paneId: paneId)
+            }
+        } else {
+            // The tile reports when its scale reaches the final value on macOS 13.
+            withAnimation(MacTerminalSplitTileAnimation.spring) {
+                pendingClosures[id] = pending
+            }
         }
+    }
+
+    func animationFinished(for tabId: UUID, paneId: UUID) {
+        guard closingPaneId(for: tabId) == paneId else { return }
+        finalizePendingClose(for: tabId)
     }
 
     func finalizePendingClose(for tabId: UUID) {
@@ -363,6 +376,7 @@ private struct AnimatableTileRectModifier: ViewModifier, Animatable {
     var height: CGFloat
     var scale: CGFloat
     var opacity: Double
+    let onCloseFinished: () -> Void
 
     var animatableData: AnimatablePair<
         AnimatablePair<CGFloat, CGFloat>,
@@ -398,6 +412,9 @@ private struct AnimatableTileRectModifier: ViewModifier, Animatable {
             .scaleEffect(scale)
             .opacity(opacity)
             .position(x: x + safeWidth / 2, y: y + safeHeight / 2)
+            .onChange(of: scale == MacTerminalSplitTileAnimation.closingScale) { finished in
+                if #unavailable(macOS 14), finished { onCloseFinished() }
+            }
     }
 }
 
@@ -411,6 +428,7 @@ struct MacTerminalSplitTileCanvas<PaneContent: View>: View {
     let focusedPaneId: UUID
     let isSplitZoomed: Bool
     let closingPaneId: UUID?
+    let onCloseFinished: (UUID) -> Void
     let dividerColor: Color
     let onFocusPane: (UUID) -> Void
     let onUpdateRatio: (TerminalSplitNode, Double) -> Void
@@ -452,7 +470,9 @@ struct MacTerminalSplitTileCanvas<PaneContent: View>: View {
             ZStack(alignment: .topLeading) {
                 ForEach(resolved.panes) { pane in
                     let isHiddenByZoom = zoomActive && !pane.isClosing && pane.id != focusedPaneId
-                    let scale: CGFloat = pane.isClosing ? 0.90 : (isHiddenByZoom ? 0.96 : 1.0)
+                    let scale = pane.isClosing
+                        ? MacTerminalSplitTileAnimation.closingScale
+                        : (isHiddenByZoom ? 0.96 : 1.0)
                     let opacity: Double = (pane.isClosing || isHiddenByZoom) ? 0 : 1
                     let insertionAnchor = UnitPoint(
                         x: proxy.size.width > 0 ? pane.rect.midX / proxy.size.width : 0.5,
@@ -481,7 +501,8 @@ struct MacTerminalSplitTileCanvas<PaneContent: View>: View {
                                 width: max(pane.rect.width, 0),
                                 height: max(pane.rect.height, 0),
                                 scale: scale,
-                                opacity: opacity
+                                opacity: opacity,
+                                onCloseFinished: { onCloseFinished(pane.id) }
                             )
                         )
                         .allowsHitTesting(!isHiddenByZoom && !pane.isClosing)

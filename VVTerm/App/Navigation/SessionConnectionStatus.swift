@@ -15,15 +15,15 @@ nonisolated enum SessionConnectionStatus: Equatable, Sendable {
     case resumable
     case failed(String)
 
-    init(pane: TerminalPaneState, hasResumeCheckpoint: Bool) {
+    init(pane: TerminalPaneState, hasResumeCheckpoint: @autoclosure () -> Bool) {
         switch pane.connectionState {
         case .idle, .disconnected:
             switch pane.disconnectReason {
             case .sessionEnded, .startupActionCompleted, .externalRemoteSessionTerminated:
                 self = .ended
             default:
-                if hasResumeCheckpoint || pane.remoteSessionStatus == .background
-                    || pane.remoteSessionStatus == .foreground {
+                if pane.remoteSessionStatus == .background || pane.remoteSessionStatus == .foreground
+                    || hasResumeCheckpoint() {
                     self = .resumable
                 } else {
                     self = .ended

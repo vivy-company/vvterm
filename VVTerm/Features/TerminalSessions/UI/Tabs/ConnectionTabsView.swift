@@ -377,6 +377,7 @@ struct ConnectionTerminalContainer: View {
                 server: server,
                 fileTab: selectedFileTab,
                 initialPath: selectedFileTab.seedPath,
+                isActive: selectedView == .files,
                 connectionActions: {
                     #if os(iOS)
                     TerminalSessionMenuActions(
@@ -645,21 +646,21 @@ struct ConnectionTerminalContainer: View {
                 }
             },
             selectPrevious: {
-                let entries = orderedMacSidebarEntries()
+                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
                 guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
                       currentIndex > 0 else { return }
-                actions.select(entries[currentIndex - 1].id)
+                actions.select(entries[currentIndex - 1])
             },
             selectNext: {
-                let entries = orderedMacSidebarEntries()
+                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
                 guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
                       currentIndex < entries.count - 1 else { return }
-                actions.select(entries[currentIndex + 1].id)
+                actions.select(entries[currentIndex + 1])
             },
             selectIndex: { index in
-                let entries = orderedMacSidebarEntries()
+                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
                 guard entries.indices.contains(index) else { return }
-                actions.select(entries[index].id)
+                actions.select(entries[index])
             }
         )
         #else
@@ -705,20 +706,9 @@ struct ConnectionTerminalContainer: View {
     }
 
     #if os(macOS)
-    private func orderedMacSidebarEntries() -> [SessionListEntry] {
-        let entries = SessionListEntry.entries(
-            server: server,
-            tabManager: tabManager,
-            fileTabs: fileTabManager,
-            fileBrowser: fileBrowser,
-            statsTabs: statsTabManager
-        )
-        return sessionTabOrder.ordered(entries, for: server.id)
-    }
-
-    private func currentMacSidebarEntryIndex(in entries: [SessionListEntry]) -> Int? {
+    private func currentMacSidebarEntryIndex(in entries: [SessionDestination]) -> Int? {
         entries.firstIndex { entry in
-            switch entry.id {
+            switch entry {
             case .terminal(_, let tabID):
                 return selectedView == .terminal && selectedTabId == tabID
             case .files(_, let tabID):

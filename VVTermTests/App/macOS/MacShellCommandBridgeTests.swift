@@ -1,10 +1,46 @@
 #if os(macOS)
+import Combine
 import Foundation
 import Testing
 @testable import VVTerm
 
 @MainActor
 struct MacShellCommandBridgeTests {
+    @Test
+    func publishesOnlyCompleteChangesAndStillRefreshesActions() {
+        let bridge = MacShellCommandBridge()
+        let server = UUID()
+        let pane = UUID()
+        var snapshots: [MacShellCommandSnapshot] = []
+        let subscription = bridge.$snapshot.dropFirst().sink { snapshots.append($0) }
+        defer { subscription.cancel() }
+        var selected: Int?
+        for index in 0...1 {
+            bridge.update(
+                ownerId: "one", serverViewTabActions: nil,
+                splitActions: TerminalSplitActions(
+                    perform: { _ in selected = index }, isEnabled: { _ in true }, isZoomed: { false }
+                ),
+                activeServerId: server, activePaneId: pane
+            )
+        }
+        #expect(snapshots == [bridge.snapshot])
+        bridge.splitActions?.perform(.splitRight)
+        #expect(selected == 1)
+        bridge.update(
+            ownerId: "one", serverViewTabActions: nil,
+            splitActions: TerminalSplitActions(
+                perform: { _ in }, isEnabled: { _ in true }, isZoomed: { true }
+            ),
+            activeServerId: server, activePaneId: pane
+        )
+        #expect(snapshots.count == 2)
+        #expect(bridge.snapshot.isSplitZoomed)
+        bridge.clear(ownerId: "one")
+        #expect(snapshots.count == 3)
+        #expect(snapshots.last == .inactive)
+    }
+
     @Test
     func commandStateIsIsolatedPerSceneBridge() {
         let first = MacShellCommandBridge()

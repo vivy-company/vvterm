@@ -99,7 +99,13 @@ struct ServerGroupHeading<Options: View>: View {
         .padding(.leading, 14)
         .padding(.trailing, 5)
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .background {
+            SidebarHoverArea { anchor in
+                let inside = anchor != nil
+                if hovering != inside { hovering = inside }
+            }
+        }
+        .onDisappear { hovering = false }
     }
 
     private func toggle() {

@@ -10,41 +10,40 @@ struct SidebarSessionRow<Content: View>: View {
     let close: () -> Void
     @ViewBuilder let content: () -> Content
 
-    @State private var hovering = false
+    @Environment(\.sidebarTabHover) private var hover
     @State private var hoverTooltipTask: Task<Void, Never>?
     @State private var tooltipPresenter: MacFloatingTooltipPresenter?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
+    private var hovering: Bool { hover?.destination == entry.id }
+
     var body: some View {
+        let showsClose = (hovering || voiceOver) && !isDragging
         HStack(spacing: 4) {
             content()
                 .foregroundStyle(
                     Color(nsColor: selected || hovering || isDragging ? .labelColor : .secondaryLabelColor)
                 )
-            if (hovering || voiceOver) && !isDragging {
-                SidebarCloseButton(title: "Close Tab", action: {
-                    cancelTooltip()
-                    close()
-                })
+            SidebarCloseButton(title: "Close Tab") {
+                cancelTooltip()
+                close()
             }
+            .opacity(showsClose ? 1 : 0)
+            .allowsHitTesting(showsClose)
+            .accessibilityHidden(!showsClose)
+            .disabled(!showsClose)
         }
         .padding(.trailing, 6)
         .background {
-            if hovering && !isDragging {
-                MacTooltipAnchorRepresentable { view in
-                    tooltipPresenter?.anchorView = view
-                    if view == nil {
-                        tooltipPresenter?.dismiss()
-                    }
+            ZStack {
+                if selected {
+                    Color.clear.adaptiveGlassAccessible(interactive: false)
                 }
+                // Keep the pointer highlight in place when selection changes.
+                Capsule().fill(hovering || isDragging ? Color.sidebarHoverFill : .clear)
             }
-        }
-        .background {
-            if selected {
-                Color.clear.adaptiveGlassAccessible().allowsHitTesting(false)
-            } else if hovering || isDragging {
-                Capsule().fill(Color.sidebarHoverFill)
-            }
+            .allowsHitTesting(false)
+            .transaction { $0.animation = nil }
         }
         .overlay {
             if isDragging && !selected {
@@ -60,28 +59,20 @@ struct SidebarSessionRow<Content: View>: View {
             y: isDragging ? 3 : 0
         )
         .contentShape(Capsule())
-        .onHover { isHovering in
-            hovering = isHovering
-            if isHovering && !isDragging {
-                scheduleTooltip()
+        .onChange(of: hovering) { inside in
+            if inside, !isDragging, let hover {
+                scheduleTooltip(for: hover)
             } else {
                 cancelTooltip()
             }
         }
-        .onChange(of: isDragging) { dragging in
-            if dragging {
-                cancelTooltip()
-            }
-        }
+        .onDisappear { cancelTooltip() }
         .onChange(of: selected) { _ in
-            cancelTooltip()
-        }
-        .onDisappear {
             cancelTooltip()
         }
     }
 
-    private func scheduleTooltip() {
+    private func scheduleTooltip(for hover: SidebarTabHover) {
         hoverTooltipTask?.cancel()
         if tooltipPresenter == nil {
             tooltipPresenter = MacFloatingTooltipPresenter()
@@ -92,10 +83,14 @@ struct SidebarSessionRow<Content: View>: View {
                   hovering,
                   !isDragging,
                   let presenter = tooltipPresenter,
-                  let anchorView = presenter.anchorView else {
+                  let anchor = hover.anchor, anchor.window != nil else {
                 return
             }
-            presenter.show(relativeTo: anchorView) {
+            let row = CGRect(
+                x: 0, y: CGFloat(hover.rowIndex) * SessionTabLiveReorderPolicy.rowStride,
+                width: anchor.bounds.width, height: SessionTabLiveReorderPolicy.rowHeight
+            )
+            presenter.show(relativeTo: anchor, rect: row) {
                 SidebarTabTooltipCard(serverName: serverName, entry: entry)
             }
         }

@@ -15,6 +15,7 @@ struct ServerStatsView: View {
     @ObservedObject private var volumeVisibilityStore: ServerVolumeVisibilityStore
     private let securityApprovalActions: ServerStatsSecurityApprovalActions
     private let isDockerUnlocked: Bool
+    private let isActive: Bool
     @State private var isShowingAppearanceSettings = false
     @State private var isShowingDockerUpgrade = false
 
@@ -23,7 +24,8 @@ struct ServerStatsView: View {
         backgroundColor: Color,
         sharedClientProvider: @escaping () -> SSHClient? = { nil },
         dependencies: ServerStatsScreenDependencies,
-        isDockerUnlocked: Bool
+        isDockerUnlocked: Bool,
+        isActive: Bool = true
     ) {
         self.server = server
         self.backgroundColor = backgroundColor
@@ -35,6 +37,7 @@ struct ServerStatsView: View {
         _volumeVisibilityStore = ObservedObject(wrappedValue: dependencies.volumeVisibilityStore)
         self.securityApprovalActions = dependencies.securityApprovalActions
         self.isDockerUnlocked = isDockerUnlocked
+        self.isActive = isActive
     }
 
     var body: some View {
@@ -49,7 +52,8 @@ struct ServerStatsView: View {
             preferences: currentPreferences,
             volumeVisibilityStore: volumeVisibilityStore,
             securityApprovalActions: securityApprovalActions,
-            isDockerUnlocked: isDockerUnlocked
+            isDockerUnlocked: isDockerUnlocked,
+            isActive: isActive
         ) {
             isShowingAppearanceSettings = true
         } showDockerUpgrade: {

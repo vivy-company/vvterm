@@ -209,7 +209,16 @@ extension TerminalTabManagerLifecycleTests {
                 }
                 let animator = MacTerminalPaneCloseAnimator()
                 animator.animateClose(tab: tab, paneId: pane, tabManager: manager, reduceMotion: reduceMotion)
-                if reduceMotion { #expect(manager.sessionState.paneState(for: pane) == nil) }
+                if reduceMotion {
+                    #expect(manager.sessionState.paneState(for: pane) == nil)
+                } else if #unavailable(macOS 14) {
+                    #expect(animator.closingPaneId(for: tab.id) == pane)
+                    #expect(manager.sessionState.paneState(for: pane) != nil)
+                    animator.animationFinished(for: tab.id, paneId: tab.rootPaneId)
+                    #expect(animator.closingPaneId(for: tab.id) == pane)
+                    animator.animationFinished(for: tab.id, paneId: pane)
+                    #expect(manager.sessionState.paneState(for: pane) == nil)
+                }
                 animator.finalizeAll()
                 animator.finalizeAll()
                 #expect(animator.closingPaneId(for: tab.id) == nil)

@@ -28,7 +28,7 @@ struct SessionListEntry: Identifiable {
 
     static func entries(server: Server, tabManager: TerminalTabManager,
                         fileTabs: RemoteFileTabManager, fileBrowser: RemoteFileBrowserStore,
-                        statsTabs: StatsTabManager? = nil) -> [Self] {
+                        statsTabs: StatsTabManager? = nil, order: SessionTabOrder = SessionTabOrder()) -> [Self] {
         let backend = tabManager.remoteSessionCoordinator.backendMetadata.first {
             $0.identifier == server.remoteSessionBackendIdentifier
         }?.displayName ?? server.remoteSessionBackendIdentifier.rawValue
@@ -39,11 +39,16 @@ struct SessionListEntry: Identifiable {
                     ? LocalizedFormat.string("Terminal tab %lld", Int64(index) + 1) : title, createdAt: tab.createdAt,
                  panes: tab.allPaneIds.map { paneID in
                      let state = tabManager.sessionState.paneState(for: paneID)
-                     let checkpoint = tabManager.transportCoordinator.hasEternalTerminalCheckpoint(for: paneID)
-                         || tabManager.transportCoordinator.hasMoshCheckpoint(for: paneID)
+                     let status = state.map {
+                         SessionConnectionStatus(
+                             pane: $0,
+                             hasResumeCheckpoint: tabManager.transportCoordinator.hasEternalTerminalCheckpoint(for: paneID)
+                                 || tabManager.transportCoordinator.hasMoshCheckpoint(for: paneID)
+                         )
+                     }
                      return Pane(id: paneID,
                                  title: tabManager.titleStore.displayTitle(forPane: paneID, fallback: tab.title) ?? tab.title,
-                                 status: state.map { SessionConnectionStatus(pane: $0, hasResumeCheckpoint: checkpoint) } ?? .ended,
+                                 status: status ?? .ended,
                                  transport: state?.activeTransport ?? .ssh,
                                  remoteSession: (state?.remoteSessionStatus ?? .off).shortLabel(backendName: backend))
                  }, fileStatus: nil, path: nil)
@@ -77,14 +82,7 @@ struct SessionListEntry: Identifiable {
         } else {
             stats = []
         }
-        return ordered(terminals + files + stats)
-    }
-
-    static func ordered(_ entries: [Self]) -> [Self] {
-        entries.sorted {
-            if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
-            return $0.id.tabID.uuidString < $1.id.tabID.uuidString
-        }
+        return order.ordered(terminals + files + stats, for: server.id)
     }
 
     static func serverStatusIndicator(for entries: [Self]) -> SessionConnectionStatus.Indicator? {

@@ -31,6 +31,8 @@ struct SessionListActions {
         to id: UUID, view: ConnectionViewTabID, state: TerminalSessionStateStore,
         files: RemoteFileTabManager, stats: StatsTabManager?, available: Set<UUID>, hasProAccess: Bool
     ) throws {
+        // A queued open can begin after deletion has already cleared the server's tabs.
+        guard available.contains(id) else { throw CancellationError() }
         guard !hasProAccess else { return }
         // Old snapshots can reference deleted servers. Do not discard data during sync.
         let others = available.subtracting([id])
@@ -100,6 +102,20 @@ struct SessionListActions {
         guard let tab else { throw OpenError.fileTabLimit }
         fileBrowser.prepareNewTab(tab, duplicating: source)
         return select(.files(serverID: id, tabID: tab.id))
+    }
+
+    /// Keyboard navigation and dragging only need identity and order, never pane or file details.
+    func orderedDestinations(for id: UUID, order: SessionTabOrder) -> [SessionDestination] {
+        var tabs: [(destination: SessionDestination, createdAt: Date)] = tabManager.sessionState.tabs(for: id).map {
+            (.terminal(serverID: id, tabID: $0.id), $0.createdAt)
+        }
+        for tab in fileTabs.tabs(for: id) {
+            tabs.append((.files(serverID: id, tabID: tab.id), tab.createdAt))
+        }
+        if let tab = statsTabs?.tab(for: id) {
+            tabs.append((.stats(serverID: id, tabID: tab.id), tab.createdAt))
+        }
+        return order.ordered(tabs, for: id) { ($0.destination.tabID, $0.createdAt) }.map { $0.destination }
     }
 
     /// Select existing state only. Stale list rows must never create a replacement session.

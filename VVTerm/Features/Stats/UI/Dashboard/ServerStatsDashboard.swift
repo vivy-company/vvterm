@@ -9,6 +9,7 @@ struct ServerStatsDashboard: View {
     @ObservedObject var volumeVisibilityStore: ServerVolumeVisibilityStore
     let securityApprovalActions: ServerStatsSecurityApprovalActions
     let isDockerUnlocked: Bool
+    var isActive = true
     let showAppearanceSettings: () -> Void
     let showDockerUpgrade: () -> Void
     @State private var approvalRequestInFlight: ServerSecurityApprovalRequest?
@@ -75,14 +76,23 @@ struct ServerStatsDashboard: View {
                 .padding()
             }
         }
-        .task(id: makeTaskKey()) {
+        .task(id: isActive ? makeTaskKey() : nil) {
+            guard !Task.isCancelled else { return }
+            guard isActive else {
+                statsCollector.pauseCollecting()
+                return
+            }
             await statsCollector.startCollecting(
                 for: server,
                 using: sharedClientProvider(),
                 collectDocker: isDockerUnlocked
             )
         }
-        .task(id: approvalRequestInFlight?.id) {
+        .task(id: isActive ? approvalRequestInFlight?.id : nil) {
+            guard isActive else {
+                approvalRequestInFlight = nil
+                return
+            }
             await performSecurityApprovalIfNeeded()
         }
         .onDisappear {
@@ -98,7 +108,7 @@ struct ServerStatsDashboard: View {
     }
 
     private var hostKeyRequest: ServerSecurityApprovalRequest? {
-        guard let request = statsCollector.securityApproval,
+        guard isActive, let request = statsCollector.securityApproval,
               case .hostKey = request else {
             return nil
         }

@@ -95,6 +95,27 @@ struct ServerGroupDragPreviewTests {
     }
 
     @Test
+    func hoverIncludesTheLastRowButExcludesGapsAndOutsidePoints() {
+        let stride = SessionTabLiveReorderPolicy.rowStride
+        let height = SessionTabLiveReorderPolicy.rowHeight
+        func index(_ y: CGFloat) -> Int? {
+            SessionTabLiveReorderPolicy.rowIndex(at: y, count: 3)
+        }
+        #expect(index(0) == 0)
+        #expect(index(height) == nil)
+        #expect(index(stride) == 1)
+        #expect(index(2 * stride - 1) == nil)
+        #expect(index(2 * stride) == 2)
+        #expect(index(2 * stride + height - 0.5) == 2)
+        #expect(index(2 * stride + height) == nil)
+        #expect(index(3 * stride) == nil)
+        #expect(index(-1) == nil)
+        #expect(index(.nan) == nil)
+        #expect(index(.greatestFiniteMagnitude) == nil)
+        #expect(SessionTabLiveReorderPolicy.rowIndex(at: 0, count: 0) == nil)
+    }
+
+    @Test
     func liveReorderPolicySwapsAtHalfStrideWithContinuousVisualPosition() {
         let stride = SessionTabLiveReorderPolicy.rowStride
         let grabOffset: CGFloat = 16

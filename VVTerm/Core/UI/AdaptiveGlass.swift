@@ -9,10 +9,10 @@ import SwiftUI
 extension View {
     /// Apply adaptive glass effect with capsule shape
     @ViewBuilder
-    func adaptiveGlass() -> some View {
+    func adaptiveGlass(interactive: Bool = true) -> some View {
         if #available(iOS 26, macOS 26, *) {
             #if swift(>=6.1)
-            self.glassEffect(.regular.interactive(), in: .capsule)
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: .capsule)
             #else
             self.background(.ultraThinMaterial, in: Capsule())
             #endif
@@ -111,14 +111,15 @@ extension View {
 
     /// Apply glass effect with accessibility support
     @ViewBuilder
-    func adaptiveGlassAccessible() -> some View {
-        self.modifier(AccessibleGlassModifier())
+    func adaptiveGlassAccessible(interactive: Bool = true) -> some View {
+        self.modifier(AccessibleGlassModifier(interactive: interactive))
     }
 }
 
 // MARK: - Accessible Glass Modifier
 
 private struct AccessibleGlassModifier: ViewModifier {
+    let interactive: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
@@ -127,7 +128,7 @@ private struct AccessibleGlassModifier: ViewModifier {
                 .background(.regularMaterial, in: Capsule())
         } else {
             content
-                .adaptiveGlass()
+                .adaptiveGlass(interactive: interactive)
         }
     }
 }

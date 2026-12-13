@@ -15,6 +15,25 @@ private struct TerminalCommandBridgeHost<Content: View>: View {
     }
 }
 
+/// Keep a visited screen until its tab closes or the server changes. Its size must
+/// not drive the layout of the terminal or its sibling screen.
+private struct MacTabLayer<Content: View>: View {
+    let isSelected: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var hasAppeared = false
+
+    var body: some View {
+        if isSelected || hasAppeared {
+            content()
+                .onAppear { hasAppeared = true }
+                .opacity(isSelected ? 1 : 0)
+                .allowsHitTesting(isSelected)
+                .accessibilityHidden(!isSelected)
+                .disabled(!isSelected)
+        }
+    }
+}
+
 extension ConnectionTerminalContainer {
     var platformBody: some View {
         TerminalCommandBridgeHost { commandBridge in
@@ -103,7 +122,8 @@ extension ConnectionTerminalContainer {
             serverViewTabActions: serverViewTabActions(),
             splitActions: splitActions,
             activeServerId: server.id,
-            activePaneId: splitActions == nil ? nil : selectedTab?.focusedPaneId
+            activePaneId: splitActions == nil ? nil : selectedTab?.focusedPaneId,
+            splitLayout: splitActions == nil ? nil : selectedTab?.layout
         )
     }
 
@@ -198,11 +218,12 @@ extension ConnectionTerminalContainer {
 
     func platformChrome(backgroundColor: Color) -> some View {
         let surfaceBackground = selectedView.backgroundColor(terminalBackground: backgroundColor)
+        let showsHeader = selectedView != .terminal || serverTabs.isEmpty
         return ZStack {
             terminalLayer
                 .zIndex(selectedView == .terminal ? 1 : 0)
 
-            if selectedView != .terminal || serverTabs.isEmpty {
+            if showsHeader || selectedFileTab != nil || statsTabManager.hasOpenTab(for: server.id) {
                 VStack(spacing: 0) {
                     MacConnectionHeaderBar(
                         server: server,
@@ -267,17 +288,26 @@ extension ConnectionTerminalContainer {
                         }
                     )
 
-                    ZStack {
-                        statsLayer(backgroundColor: surfaceBackground)
-
-                        if selectedView == .files {
-                            filesLayer
+                    surfaceBackground
+                        .overlay {
+                            if let tab = statsTabManager.tab(for: server.id) {
+                                MacTabLayer(isSelected: selectedView == .stats) {
+                                    statsLayer(backgroundColor: surfaceBackground)
+                                }
+                                .id(tab.id)
+                            }
                         }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay {
+                            MacTabLayer(isSelected: selectedView == .files) {
+                                filesLayer
+                            }
+                            .id(selectedFileTabId)
+                        }
                 }
-                .background(surfaceBackground)
-                .zIndex(2)
+                .opacity(showsHeader ? 1 : 0)
+                .allowsHitTesting(showsHeader)
+                .accessibilityHidden(!showsHeader)
+                .zIndex(showsHeader ? 2 : 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -285,18 +315,15 @@ extension ConnectionTerminalContainer {
         .ignoresSafeArea(.container, edges: .top)
     }
 
-    @ViewBuilder
     private func statsLayer(backgroundColor: Color) -> some View {
-        if selectedView == .stats {
-            ServerStatsView(
-                server: server,
-                backgroundColor: backgroundColor,
-                sharedClientProvider: { tabManager.transportCoordinator.sharedStatsClient(for: server.id) },
-                dependencies: statsDependencies,
-                isDockerUnlocked: storeManager.allowsProFeatures
-            )
-            .zIndex(1)
-        }
+        ServerStatsView(
+            server: server,
+            backgroundColor: backgroundColor,
+            sharedClientProvider: { tabManager.transportCoordinator.sharedStatsClient(for: server.id) },
+            dependencies: statsDependencies,
+            isDockerUnlocked: storeManager.allowsProFeatures,
+            isActive: selectedView == .stats
+        )
     }
 
     @ViewBuilder
@@ -315,11 +342,13 @@ extension ConnectionTerminalContainer {
                 voiceSettingsStore: voiceInputRuntimeStore.settingsStore,
                 audioService: voiceRuntime.audioService,
                 voiceRecordingOperation: voiceRuntime.recordingOperation,
-                macClosingPaneId: macPaneCloseAnimator.closingPaneId(for: tab.id),
+                macPaneCloseAnimator: macPaneCloseAnimator,
                 macPaneChromeActions: macPaneChromeActions
             )
+            .onDisappear { macPaneCloseAnimator.finalizePendingClose(for: tab.id) }
             .opacity(isVisible ? 1 : 0)
             .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
             .zIndex(isVisible ? 1 : 0)
         }
     }

@@ -78,6 +78,48 @@ final class ServerSidebarUITests: XCTestCase {
         app.buttons["Cancel"].click()
     }
 
+    func testSidebarAndShortcutsSwitchBetweenFilesAndActivityMonitor() throws {
+        let (app, id) = try launchSidebar(withFileTab: true)
+        defer { app.terminate() }
+        let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab."))
+        let files = tabs.element(boundBy: 0)
+        let stats = tabs.element(boundBy: 1)
+        XCTAssertTrue(files.waitForExistence(timeout: 5))
+        files.click()
+        app.buttons["vvterm.sessions.server.\(id)"].hover()
+        let openStats = app.buttons["vvterm.sessions.openStats.\(id)"]
+        XCTAssertTrue(openStats.waitForExistence(timeout: 3))
+        openStats.click()
+        XCTAssertTrue(stats.waitForExistence(timeout: 3))
+        func expectSelection(_ tab: XCUIElement) {
+            let selected = NSPredicate(format: "selected == true")
+            let expectation = XCTNSPredicateExpectation(predicate: selected, object: tab)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 3), .completed)
+        }
+        expectSelection(stats)
+        files.click()
+        expectSelection(files)
+
+        // Move between adjacent tabs without first leaving the group.
+        let close = app.buttons["Close Tab"]
+        for row in [stats, files, stats] {
+            row.hover()
+            let overRow = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in
+                    close.exists && close.isHittable && abs(close.frame.midY - row.frame.midY) < 1
+                },
+                object: app
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [overRow], timeout: 3), .completed)
+            XCTAssertTrue(files.isSelected)
+        }
+        app.typeKey("2", modifierFlags: .command)
+        expectSelection(stats)
+        app.typeKey("1", modifierFlags: .command)
+        expectSelection(files)
+        XCTAssertEqual(tabs.count, 2)
+    }
+
     func testFileTabMenuUsesSidebarDirections() throws {
         let (app, _) = try launchSidebar(withFileTab: true)
         defer { app.terminate() }
@@ -90,6 +132,32 @@ final class ServerSidebarUITests: XCTestCase {
             XCTAssertFalse(app.menuItems[title].isEnabled)
         }
         app.typeKey(.escape, modifierFlags: [])
+    }
+
+    func testHoverSurvivesSelectionAndSidebarReopeningUnderStillPointer() throws {
+        let (app, _) = try launchSidebar(withFileTab: true)
+        defer { app.terminate() }
+        let tab = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vvterm.sessions.tab.")).firstMatch
+        let close = app.buttons["Close Tab"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        app.buttons["vvterm.sidebar.addServer"].hover()
+        let frame = tab.frame
+        tab.hover()
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        XCTAssertEqual(tab.frame.width, frame.width, accuracy: 1)
+        tab.click()
+        XCTAssertTrue(close.isHittable)
+        XCTAssertEqual(tab.frame.width, frame.width, accuracy: 1)
+
+        // Only the sidebar moves. There is no mouse move to repair a missed enter.
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(tab.waitForNonExistence(timeout: 3))
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(tab.waitForExistence(timeout: 3))
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        XCTAssertTrue(close.isHittable)
+        app.buttons["vvterm.sidebar.addServer"].hover()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 3))
     }
 
     func testHoveringOverTabRevealsCloseAndCancelKeepsTheTab() throws {
@@ -175,6 +243,12 @@ final class ServerSidebarUITests: XCTestCase {
         XCTAssertEqual(newTab.frame.midY, heading.frame.midY, accuracy: 1)
         heading.click()
         XCTAssertTrue(tabs.firstMatch.waitForNonExistence(timeout: 3))
+        let files = app.buttons["vvterm.sessions.addFiles.\(id)"]
+        XCTAssertTrue(files.waitForExistence(timeout: 3))
+        files.hover()
+        XCTAssertTrue(newTab.isHittable)
+        newTab.hover()
+        XCTAssertTrue(newTab.isHittable)
         newTab.click()
         XCTAssertTrue(tabs.element(boundBy: 1).waitForExistence(timeout: 3))
     }

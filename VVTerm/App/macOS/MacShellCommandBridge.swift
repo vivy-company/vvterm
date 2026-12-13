@@ -26,6 +26,9 @@ struct MacShellCommandSnapshot: Equatable {
     var hasTabActions = false
     var hasSplitActions = false
     var hasLocalDiscovery = false
+    // Directional actions and the zoom title can change without a focus change.
+    var splitLayout: TerminalSplitNode?
+    var isSplitZoomed = false
 
     static let inactive = MacShellCommandSnapshot()
 }
@@ -126,33 +129,36 @@ final class MacShellCommandBridge: ObservableObject {
         serverViewTabActions: ServerViewTabActions?,
         splitActions: TerminalSplitActions?,
         activeServerId: UUID?,
-        activePaneId: UUID?
+        activePaneId: UUID?,
+        splitLayout: TerminalSplitNode? = nil
     ) {
         dispatcher.install(
             ownerId: ownerId,
             tabActions: serverViewTabActions,
             splitActions: splitActions
         )
-        snapshot.ownerId = ownerId
-        snapshot.activeServerId = activeServerId
-        snapshot.activePaneId = activePaneId
-        snapshot.hasTabActions = serverViewTabActions != nil
-        snapshot.hasSplitActions = splitActions != nil
+        let next = MacShellCommandSnapshot(
+            ownerId: ownerId,
+            activeServerId: activeServerId,
+            activePaneId: activePaneId,
+            hasTabActions: serverViewTabActions != nil,
+            hasSplitActions: splitActions != nil,
+            hasLocalDiscovery: snapshot.hasLocalDiscovery,
+            splitLayout: splitLayout,
+            isSplitZoomed: splitActions?.isZoomed() == true
+        )
+        if snapshot != next { snapshot = next }
     }
 
     func clear(ownerId: String) {
         guard snapshot.ownerId == ownerId else { return }
         dispatcher.clear(ownerId: ownerId)
-        snapshot.ownerId = nil
-        snapshot.activeServerId = nil
-        snapshot.activePaneId = nil
-        snapshot.hasTabActions = false
-        snapshot.hasSplitActions = false
+        snapshot = MacShellCommandSnapshot(hasLocalDiscovery: snapshot.hasLocalDiscovery)
     }
 
     func setLocalDiscovery(_ action: (() -> Void)?) {
         dispatcher.setLocalDiscovery(action)
-        snapshot.hasLocalDiscovery = action != nil
+        if snapshot.hasLocalDiscovery != (action != nil) { snapshot.hasLocalDiscovery = action != nil }
     }
 }
 #endif
