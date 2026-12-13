@@ -87,6 +87,23 @@ private final class ServerCloudKitRecordTransportStub: CloudKitRecordChangeTrans
 @MainActor
 struct ServerCloudKitClientTests {
     @Test
+    func equalDisplayNamesPreserveBothServerIdentities() async throws {
+        let transport = ServerCloudKitRecordTransportStub()
+        let date = Date(timeIntervalSinceReferenceDate: 9000)
+        let workspaceID = UUID()
+        let servers = [UUID(), UUID()].map { makeServer(id: $0, workspaceID: workspaceID, name: "Build") }
+        transport.changesResult = .success(CloudKitRawRecordChanges(
+            changes: servers.map { .record(serverRecord($0, transport: transport, now: date)) },
+            isFullFetch: true,
+            checkpoint: CloudKitRecordChangeCheckpoint(id: UUID())
+        ))
+        let client = ServerCloudKitClient(transport: transport, now: { date })
+        let changes = try await client.fetchServerChanges(forceFullFetch: true)
+        #expect(changes.servers.count == 2)
+        #expect(Set(changes.servers.map(\.id)) == Set(servers.map(\.id)))
+    }
+
+    @Test
     func rawChangesDecodeAndDedupeWithLastEventWinning() async throws {
         let transport = ServerCloudKitRecordTransportStub()
         let fallbackDate = Date(timeIntervalSinceReferenceDate: 9_000)
