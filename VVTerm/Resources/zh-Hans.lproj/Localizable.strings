@@ -2340,5 +2340,7 @@
 /* SSH security */
 "Key exchange" = "密钥交换";
 "Require post-quantum" = "要求后量子保护";
+"Requires OpenSSH 10.6 or a compatible server." = "需要 OpenSSH 10.6 或兼容的服务器。";
 "SSH key exchange failed the security policy." = "SSH 密钥交换不符合安全策略。";
 "SSH did not use post-quantum key exchange with %@." = "SSH 与 %@ 连接时未使用后量子密钥交换。";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "部分已保存的 SSH 密钥未能加密。请检查钥匙串并重新启动 VVTerm。";

@@ -249,6 +249,17 @@ extension SSHSession {
             let publicKeyData = config.credentials.publicKey
             logger.info("Attempting publickey auth for user: \(username)")
 
+            if let file = try SSHKeyGenerator.openSSHFile(keyData),
+               let seeds = try SSHKeyGenerator.compositeSeeds(file, passphrase: passphrase) {
+                authResult = file.publicBlob.withUnsafeBytes { blob in
+                    seeds.withUnsafeBytes { secret in
+                        vvssh_composite_auth(session, username, blob.bindMemory(to: UInt8.self).baseAddress,
+                                             blob.count, secret.bindMemory(to: UInt8.self).baseAddress)
+                    }
+                }
+                break
+            }
+
             authResult = keyData.withUnsafeBytes { rawBuffer -> Int32 in
                 guard let baseAddress = rawBuffer.bindMemory(to: CChar.self).baseAddress else {
                     return LIBSSH2_ERROR_ALLOC

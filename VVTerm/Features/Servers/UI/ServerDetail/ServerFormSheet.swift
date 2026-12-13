@@ -847,9 +847,8 @@ struct ServerFormSheet: View {
             }
             form.sshKey = privateKey
         }
-        if let passphrase = loadedKey.passphrase {
-            form.sshPassphrase = passphrase
-        }
+        form.sshPassphrase = loadedKey.passphrase ?? ""
+        form.authMethod = form.sshPassphrase.isEmpty ? .sshKey : .sshKeyWithPassphrase
         form.sshPublicKey = loadedKey.publicKey
     }
 

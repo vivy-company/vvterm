@@ -1086,6 +1086,44 @@ final class KeychainManager {
         return []
     }
 
+    /// Update server copies first so a failed write leaves the library key available for retry.
+    /// No credential identity, binding, sync preference or index entry changes.
+    func protectLegacySSHKeys() async throws {
+        for scope in readScopes {
+            guard let index = try store.get(sshKeysIndexKey, scope: scope) else { continue }
+            let entries = try JSONDecoder().decode([SSHKeyEntry].self, from: index)
+            for entry in entries where entry.hasPassphrase {
+                try Task.checkCancellation()
+                let key = storedKeyDataKey(for: entry.id)
+                let passKey = storedKeyPassphraseKey(for: entry.id)
+                guard let type = entry.keyType, type != .composite, let publicKey = entry.publicKey,
+                      let privateKey = try store.get(key, scope: scope),
+                      let bytes = try store.get(passKey, scope: scope),
+                      let passphrase = String(data: bytes, encoding: .utf8), !passphrase.isEmpty else { continue }
+                let protected = try await Task.detached(priority: .utility) {
+                    try SSHKeyGenerator.protectLegacy(
+                        privateKey, type: type, publicKey: publicKey, passphrase: passphrase
+                    )
+                }.value
+                try Task.checkCancellation()
+                guard let protected, readScopes.contains(scope),
+                      try store.get(key, scope: scope) == privateKey,
+                      try store.get(passKey, scope: scope) == bytes else { continue }
+
+                for serverKey in try store.keys(in: scope) where serverKey.hasSuffix(".sshkey") {
+                    guard case .server(let id) = credentialSyncUnit(forCredentialKey: serverKey),
+                          try store.get(serverKey, scope: scope) == privateKey,
+                          try store.get(sshPassphraseKey(for: id), scope: scope) == bytes,
+                          let binding = try store.get(credentialBindingKey(for: id), scope: scope),
+                          try JSONDecoder().decode(ServerCredentialBinding.self, from: binding)
+                            .authMethod == .sshKeyWithPassphrase else { continue }
+                    try store.set(protected, forKey: serverKey, scope: scope)
+                }
+                try store.set(protected, forKey: key, scope: scope)
+            }
+        }
+    }
+
     /// Save the SSH key index
     private func saveSSHKeysIndex(_ keys: [SSHKeyEntry]) throws {
         let data = try JSONEncoder().encode(keys)

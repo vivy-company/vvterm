@@ -258,8 +258,8 @@ struct SSHKeyRow: View {
                     .fontWeight(.medium)
 
                 HStack(spacing: 8) {
-                    if let keyType = key.keyType {
-                        Text(keyType.displayName)
+                    if let algorithm = key.algorithmLabel {
+                        Text(algorithm)
                             .font(.caption)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -286,6 +286,7 @@ struct SSHKeyRow: View {
     private var keyIcon: String {
         if let keyType = key.keyType {
             switch keyType {
+            case .composite: return "lock.shield.fill"
             case .ed25519: return "cpu"
             case .rsa4096: return "lock.doc.fill"
             }
@@ -303,7 +304,7 @@ struct AddSSHKeySheet: View {
     @EnvironmentObject private var coordinator: SSHKeySettingsCoordinator
 
     @State private var name: String = ""
-    @State private var keyContent: String = ""
+    @State private var keyContent = Data()
     @State private var passphrase: String = ""
     @State private var showingKeyImporter = false
     @State private var isSaving = false
@@ -330,9 +331,7 @@ struct AddSSHKeySheet: View {
                     }
 
                     if !keyContent.isEmpty {
-                        Label(String(localized: "Key loaded"), systemImage: "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.green)
+                        LabeledContent("Key Type", value: SSHKeyGenerator.algorithmHint(keyContent) ?? String(localized: "Automatic"))
                     }
                 }
 
@@ -369,7 +368,7 @@ struct AddSSHKeySheet: View {
                     #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: confirmationRole, action: saveKey) {
+                    Button(role: confirmationRole, action: { isSaving = true }) {
                         #if os(iOS)
                         Label("Save", systemImage: "checkmark")
                             .labelStyle(.iconOnly)
@@ -392,6 +391,11 @@ struct AddSSHKeySheet: View {
             }
         }
         .adaptiveSoftScrollEdges()
+        .overlay { if isSaving { ProgressView() } }
+        .disabled(isSaving)
+        .task(id: isSaving) {
+            if isSaving { await saveKey() }
+        }
         .onAppear {
             coordinator.clearFailure(for: .importKey)
         }
@@ -408,21 +412,14 @@ struct AddSSHKeySheet: View {
         !name.isEmpty && !keyContent.isEmpty
     }
 
-    private func extractKeyName(from keyContent: String) -> String {
-        // Try to extract name from key comment (last part of public key or first line comment)
-        if keyContent.contains("PRIVATE KEY") {
-            return ""
-        }
-        return ""
-    }
-
     private func pasteKeyFromClipboard() {
-        if let key = Clipboard.readString() {
-            keyContent = key
-            if name.isEmpty {
-                name = extractKeyName(from: key)
-            }
+        guard let key = Clipboard.readString() else { return }
+        guard key.utf8.count <= SSHKeyGenerator.maximumKeyBytes else {
+            error = String(localized: "Invalid key data")
+            return
         }
+        error = nil
+        keyContent = Data(key.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
     }
 
     private func handleKeyImport(_ result: Result<[URL], Error>) {
@@ -436,8 +433,15 @@ struct AddSSHKeySheet: View {
             defer { url.stopAccessingSecurityScopedResource() }
 
             do {
-                let content = try String(contentsOf: url, encoding: .utf8)
-                keyContent = content
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                guard let data = try handle.read(upToCount: SSHKeyGenerator.maximumKeyBytes + 1),
+                      data.count <= SSHKeyGenerator.maximumKeyBytes,
+                      String(data: data, encoding: .utf8) != nil else {
+                    throw SSHKeyGeneratorError.invalidKeyData
+                }
+                error = nil
+                keyContent = data
 
                 // Auto-fill name from filename
                 if name.isEmpty {
@@ -452,19 +456,12 @@ struct AddSSHKeySheet: View {
         }
     }
 
-    private func saveKey() {
-        isSaving = true
+    private func saveKey() async {
         error = nil
 
-        guard let keyData = keyContent.data(using: .utf8) else {
-            error = String(localized: "Failed to encode key data")
-            isSaving = false
-            return
-        }
-
-        guard let entry = coordinator.storeImportedKey(
+        guard let entry = await coordinator.storeImportedKey(
             name: name,
-            privateKey: keyData,
+            privateKey: keyContent,
             passphrase: passphrase.isEmpty ? nil : passphrase
         ) else {
             isSaving = false
@@ -497,7 +494,7 @@ struct GenerateSSHKeySheet: View {
     @EnvironmentObject private var coordinator: SSHKeySettingsCoordinator
 
     @State private var name: String = ""
-    @State private var keyType: SSHKeyType = .ed25519
+    @State private var keyType: SSHKeyType = .composite
     @State private var passphrase: String = ""
     @State private var confirmPassphrase: String = ""
     @State private var isGenerating = false
@@ -512,13 +509,10 @@ struct GenerateSSHKeySheet: View {
                 Section {
                     Picker("Algorithm", selection: $keyType) {
                         ForEach(SSHKeyType.allCases) { type in
-                            VStack(alignment: .leading) {
-                                Text(type.displayName)
-                            }
-                            .tag(type)
+                            Text(type.displayName).tag(type)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                 } header: {
                     Text("Key Type")
                 } footer: {
@@ -562,7 +556,7 @@ struct GenerateSSHKeySheet: View {
                     #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: confirmationRole, action: generateKey) {
+                    Button(role: confirmationRole, action: { isGenerating = true }) {
                         #if os(iOS)
                         Label("Generate", systemImage: "checkmark")
                             .labelStyle(.iconOnly)
@@ -578,6 +572,11 @@ struct GenerateSSHKeySheet: View {
             }
         }
         .adaptiveSoftScrollEdges()
+        .overlay { if isGenerating { ProgressView() } }
+        .disabled(isGenerating)
+        .task(id: isGenerating) {
+            if isGenerating { await generateKey() }
+        }
         .onAppear {
             coordinator.clearFailure(for: .generateKey)
         }
@@ -594,21 +593,15 @@ struct GenerateSSHKeySheet: View {
         !name.isEmpty && (passphrase.isEmpty || passphrase == confirmPassphrase)
     }
 
-    private func generateKey() {
-        isGenerating = true
-
-        Task {
-            if let entry = coordinator.generateAndStoreKey(
-                name: name,
-                passphrase: passphrase.isEmpty ? nil : passphrase,
-                keyType: keyType
-            ) {
-                isGenerating = false
-                onSave(entry)
-                dismiss()
-            } else {
-                isGenerating = false
-            }
+    private func generateKey() async {
+        defer { isGenerating = false }
+        if let entry = await coordinator.generateAndStoreKey(
+            name: name,
+            passphrase: passphrase.isEmpty ? nil : passphrase,
+            keyType: keyType
+        ) {
+            onSave(entry)
+            dismiss()
         }
     }
 
@@ -636,8 +629,8 @@ struct KeyDetailsSheet: View {
             Form {
                 Section {
                     LabeledContent(String(localized: "Key Name"), value: keyEntry.name)
-                    if let keyType = keyEntry.keyType {
-                        LabeledContent(String(localized: "Key Type"), value: keyType.displayName)
+                    if let algorithm = keyEntry.algorithmLabel {
+                        LabeledContent(String(localized: "Key Type"), value: algorithm)
                     }
                     LabeledContent(String(localized: "Added")) {
                         Text(keyEntry.createdAt, style: .date)

@@ -331,8 +331,20 @@ struct SSHKeyEntry: Identifiable, Codable, Hashable {
     var hasPassphrase: Bool
     var createdAt: Date
     var updatedAt: Date
-    var keyType: SSHKeyType?
+    // Older clients decode the entire index with a closed two-case enum.
+    // Keep its wire values and derive newer algorithms from the public key.
+    private var legacyKeyType: SSHKeyType?
     var publicKey: String?
+
+    var keyType: SSHKeyType? {
+        if publicKey?.hasPrefix("ssh-mldsa44-ed25519 ") == true { return .composite }
+        if publicKey?.hasPrefix("ssh-ed25519 ") == true { return .ed25519 }
+        return legacyKeyType
+    }
+
+    var algorithmLabel: String? {
+        keyType?.displayName ?? publicKey?.split(separator: " ").first.map(String.init)
+    }
 
     init(
         id: UUID = UUID(),
@@ -348,7 +360,7 @@ struct SSHKeyEntry: Identifiable, Codable, Hashable {
         self.hasPassphrase = hasPassphrase
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
-        self.keyType = keyType
+        self.legacyKeyType = keyType == .composite ? nil : keyType
         self.publicKey = publicKey
     }
 
@@ -358,7 +370,7 @@ struct SSHKeyEntry: Identifiable, Codable, Hashable {
         case hasPassphrase
         case createdAt
         case updatedAt
-        case keyType
+        case legacyKeyType = "keyType"
         case publicKey
     }
 
@@ -369,7 +381,8 @@ struct SSHKeyEntry: Identifiable, Codable, Hashable {
         hasPassphrase = try container.decode(Bool.self, forKey: .hasPassphrase)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
-        keyType = try container.decodeIfPresent(SSHKeyType.self, forKey: .keyType)
+        let rawType = try container.decodeIfPresent(String.self, forKey: .legacyKeyType)
+        legacyKeyType = rawType.flatMap(SSHKeyType.init(rawValue:))
         publicKey = try container.decodeIfPresent(String.self, forKey: .publicKey)
     }
 }

@@ -2343,5 +2343,7 @@
 /* SSH security */
 "Key exchange" = "การแลกเปลี่ยนกุญแจ";
 "Require post-quantum" = "ต้องใช้การป้องกันหลังยุคควอนตัม";
+"Requires OpenSSH 10.6 or a compatible server." = "ต้องใช้ OpenSSH 10.6 หรือเซิร์ฟเวอร์ที่เข้ากันได้";
 "SSH key exchange failed the security policy." = "การแลกเปลี่ยนกุญแจ SSH ไม่เป็นไปตามนโยบายความปลอดภัย";
 "SSH did not use post-quantum key exchange with %@." = "SSH ไม่ได้ใช้การแลกเปลี่ยนกุญแจหลังยุคควอนตัมกับ %@";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "เข้ารหัสกุญแจ SSH ที่บันทึกไว้ได้ไม่ครบ ตรวจสอบพวงกุญแจแล้วเริ่ม VVTerm ใหม่";

@@ -2343,5 +2343,7 @@
 /* SSH security */
 "Key exchange" = "Intercambio de claves";
 "Require post-quantum" = "Exigir protección poscuántica";
+"Requires OpenSSH 10.6 or a compatible server." = "Requiere OpenSSH 10.6 o un servidor compatible.";
 "SSH key exchange failed the security policy." = "El intercambio de claves SSH no cumple la política de seguridad.";
 "SSH did not use post-quantum key exchange with %@." = "SSH no usó el intercambio de claves poscuántico con %@.";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "No se pudieron cifrar todas las claves SSH guardadas. Revisa el llavero y reinicia VVTerm.";

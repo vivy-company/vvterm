@@ -2342,5 +2342,7 @@
 /* SSH security */
 "Key exchange" = "Key exchange";
 "Require post-quantum" = "Require post-quantum";
+"Requires OpenSSH 10.6 or a compatible server." = "Requires OpenSSH 10.6 or a compatible server.";
 "SSH key exchange failed the security policy." = "SSH key exchange failed the security policy.";
 "SSH did not use post-quantum key exchange with %@." = "SSH did not use post-quantum key exchange with %@.";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm.";

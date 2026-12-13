@@ -2388,5 +2388,7 @@
 /* SSH security */
 "Key exchange" = "Trao đổi khóa";
 "Require post-quantum" = "Yêu cầu bảo vệ hậu lượng tử";
+"Requires OpenSSH 10.6 or a compatible server." = "Cần OpenSSH 10.6 hoặc máy chủ tương thích.";
 "SSH key exchange failed the security policy." = "Trao đổi khóa SSH không đáp ứng chính sách bảo mật.";
 "SSH did not use post-quantum key exchange with %@." = "SSH không dùng trao đổi khóa hậu lượng tử với %@.";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Không thể mã hóa tất cả khóa SSH đã lưu. Kiểm tra Chuỗi khóa và khởi động lại VVTerm.";

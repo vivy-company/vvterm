@@ -30,9 +30,10 @@ nonisolated enum SSHKeySettingsFailure: Error, Equatable, Sendable {
 
 @MainActor
 protocol SSHKeySettingsRepository: AnyObject {
+    func protectLegacyKeys() async throws
     func loadKeys() -> [SSHKeyEntry]
-    func storeImportedKey(_ request: ImportedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry
-    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry
+    func storeImportedKey(_ request: ImportedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry
+    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry
     func deleteKey(id: UUID) throws(SSHKeySettingsFailure)
 }
 
@@ -53,6 +54,10 @@ final class SSHKeySettingsCoordinator: ObservableObject {
         self.repository = repository
     }
 
+    func protectLegacyKeys() async throws {
+        try await repository.protectLegacyKeys()
+    }
+
     func loadKeys() {
         keys = repository.loadKeys()
     }
@@ -69,9 +74,9 @@ final class SSHKeySettingsCoordinator: ObservableObject {
         name: String,
         privateKey: Data,
         passphrase: String?
-    ) -> SSHKeyEntry? {
+    ) async -> SSHKeyEntry? {
         do {
-            let entry = try repository.storeImportedKey(ImportedSSHKeyRequest(
+            let entry = try await repository.storeImportedKey(ImportedSSHKeyRequest(
                 name: name,
                 privateKey: privateKey,
                 passphrase: passphrase
@@ -89,9 +94,9 @@ final class SSHKeySettingsCoordinator: ObservableObject {
         name: String,
         passphrase: String?,
         keyType: SSHKeyType
-    ) -> SSHKeyEntry? {
+    ) async -> SSHKeyEntry? {
         do {
-            let entry = try repository.generateAndStoreKey(GeneratedSSHKeyRequest(
+            let entry = try await repository.generateAndStoreKey(GeneratedSSHKeyRequest(
                 name: name,
                 comment: name.replacingOccurrences(of: " ", with: "_"),
                 passphrase: passphrase,

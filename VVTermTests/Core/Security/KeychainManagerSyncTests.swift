@@ -6,6 +6,50 @@ import Testing
 @Suite(.serialized)
 struct KeychainManagerSyncTests {
     @Test
+    func settingsSaveEncryptedKeysAndRejectWrongImportPassphrases() async throws {
+        let fixture = Fixture(syncEnabled: false)
+        let coordinator = SSHKeySettingsLiveComposition.makeCoordinator(keychain: fixture.manager)
+        let pass = UUID().uuidString
+        let saved = await coordinator.generateAndStoreKey(name: "New", passphrase: pass, keyType: .composite)
+        let entry = try #require(saved)
+        let stored = try #require(try fixture.manager.getStoredSSHKeyData(for: entry.id))
+        #expect(try OpenSSHPrivateKey(stored.key).isEncrypted)
+        let invalid = await coordinator.storeImportedKey(
+            name: "Wrong", privateKey: stored.key, passphrase: UUID().uuidString
+        )
+        #expect(invalid == nil)
+        #expect(coordinator.failure(for: .importKey) == .invalidKeyData)
+        #expect(fixture.manager.getStoredSSHKeys().count == 1)
+        let imported = await coordinator.storeImportedKey(name: "OK", privateKey: stored.key, passphrase: pass)
+        #expect(imported?.keyType == .composite)
+        #expect(imported?.publicKey == entry.publicKey?.split(separator: " ").prefix(2).joined(separator: " "))
+    }
+
+    @Test(arguments: [false, true])
+    func legacyProtectionKeepsServerAndLibraryInSync(sync: Bool) async throws {
+        let fixture = Fixture(syncEnabled: sync)
+        let key = try SSHKeyGenerator.generate(type: .ed25519, passphrase: nil)
+        let pass = UUID().uuidString
+        let entry = try fixture.manager.storeSSHKeyEntry(
+            name: "Work", privateKey: key.privateKey, passphrase: pass,
+            keyType: .ed25519, publicKey: key.publicKey
+        )
+        let server = makeServer(connectionMode: .standard, authMethod: .sshKeyWithPassphrase)
+        var credentials = ServerCredentials(serverId: server.id)
+        credentials.privateKey = key.privateKey
+        credentials.passphrase = pass
+        try fixture.manager.storeCredentials(credentials, for: server)
+
+        try await fixture.manager.protectLegacySSHKeys()
+        let stored = try #require(try fixture.manager.getStoredSSHKeyData(for: entry.id))
+        #expect(stored.key != key.privateKey)
+        #expect(try SSHKeyGenerator.inspect(stored.key, passphrase: pass).publicKey == key.publicKey)
+        #expect(try fixture.manager.getCredentials(for: server).privateKey == stored.key)
+        try await fixture.manager.protectLegacySSHKeys()
+        #expect(try fixture.manager.getStoredSSHKeyData(for: entry.id)?.key == stored.key)
+    }
+
+    @Test
     func enablingSyncCopiesEverySelectedCredentialBeforeRemovingLocalCopies() throws {
         let fixture = Fixture(syncEnabled: false)
         let server = makeServer(connectionMode: .cloudflare, authMethod: .sshKeyWithPassphrase)

@@ -2344,5 +2344,7 @@
 /* SSH security */
 "Key exchange" = "Výměna klíčů";
 "Require post-quantum" = "Vyžadovat postkvantovou ochranu";
+"Requires OpenSSH 10.6 or a compatible server." = "Vyžaduje OpenSSH 10.6 nebo kompatibilní server.";
 "SSH key exchange failed the security policy." = "Výměna klíčů SSH nesplňuje zásady zabezpečení.";
 "SSH did not use post-quantum key exchange with %@." = "SSH při spojení s %@ nepoužilo postkvantovou výměnu klíčů.";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "Některé uložené klíče SSH se nepodařilo zašifrovat. Zkontrolujte klíčenku a restartujte VVTerm.";

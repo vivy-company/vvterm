@@ -12,11 +12,12 @@ private final class SSHKeySettingsRepositorySpy: SSHKeySettingsRepository {
     var generateFailure: SSHKeySettingsFailure?
     var deleteFailure: SSHKeySettingsFailure?
 
+    func protectLegacyKeys() async throws {}
     func loadKeys() -> [SSHKeyEntry] {
         loadedKeys
     }
 
-    func storeImportedKey(_ request: ImportedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func storeImportedKey(_ request: ImportedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         importedRequests.append(request)
         if let importFailure { throw importFailure }
         let entry = Self.entry(name: request.name)
@@ -24,7 +25,7 @@ private final class SSHKeySettingsRepositorySpy: SSHKeySettingsRepository {
         return entry
     }
 
-    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         generatedRequests.append(request)
         if let generateFailure { throw generateFailure }
         let entry = Self.entry(name: request.name, keyType: request.keyType)
@@ -75,12 +76,12 @@ struct SSHKeySettingsCoordinatorTests {
     }
 
     @Test
-    func importStoresExactRequestAndReloadsPublishedKeys() {
+    func importStoresExactRequestAndReloadsPublishedKeys() async {
         let repository = SSHKeySettingsRepositorySpy()
         let coordinator = SSHKeySettingsCoordinator(repository: repository)
         let privateKey = Data("private".utf8)
 
-        let entry = coordinator.storeImportedKey(
+        let entry = await coordinator.storeImportedKey(
             name: "Imported",
             privateKey: privateKey,
             passphrase: "secret"
@@ -97,11 +98,11 @@ struct SSHKeySettingsCoordinatorTests {
     }
 
     @Test
-    func generationPreservesCommentPolicyAndReloadsPublishedKeys() {
+    func generationPreservesCommentPolicyAndReloadsPublishedKeys() async {
         let repository = SSHKeySettingsRepositorySpy()
         let coordinator = SSHKeySettingsCoordinator(repository: repository)
 
-        let entry = coordinator.generateAndStoreKey(
+        let entry = await coordinator.generateAndStoreKey(
             name: "Work Key",
             passphrase: nil,
             keyType: .rsa4096
@@ -138,12 +139,12 @@ struct SSHKeySettingsCoordinatorTests {
     }
 
     @Test
-    func importAndGenerationFailuresRemainDistinct() {
+    func importAndGenerationFailuresRemainDistinct() async {
         let repository = SSHKeySettingsRepositorySpy()
         let coordinator = SSHKeySettingsCoordinator(repository: repository)
         repository.importFailure = .keychainEncodingFailed
 
-        #expect(coordinator.storeImportedKey(
+        #expect(await coordinator.storeImportedKey(
             name: "Import",
             privateKey: Data(),
             passphrase: nil
@@ -151,7 +152,7 @@ struct SSHKeySettingsCoordinatorTests {
         #expect(coordinator.failure(for: .importKey) == .keychainEncodingFailed)
 
         repository.generateFailure = .keyGenerationFailed
-        #expect(coordinator.generateAndStoreKey(
+        #expect(await coordinator.generateAndStoreKey(
             name: "Generate",
             passphrase: nil,
             keyType: .ed25519
@@ -200,5 +201,19 @@ struct SSHKeySettingsCoordinatorTests {
             for: .deleteKey,
             failure: failure
         ) == "Failed to delete key: Invalid key data")
+    }
+}
+
+@MainActor
+struct SSHKeyEntryCompatibilityTests {
+    @Test
+    func compositeKeysDoNotBreakOlderIndexes() throws {
+        let key = try SSHKeyGenerator.generate(type: .composite, passphrase: nil)
+        let entry = SSHKeyEntry(name: "Test", keyType: .composite, publicKey: key.publicKey)
+        let data = try JSONEncoder().encode([entry])
+        let raw = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        #expect(raw?.first?["keyType"] == nil)
+        let decoded = try JSONDecoder().decode([SSHKeyEntry].self, from: data)
+        #expect(decoded.first?.keyType == .composite)
     }
 }

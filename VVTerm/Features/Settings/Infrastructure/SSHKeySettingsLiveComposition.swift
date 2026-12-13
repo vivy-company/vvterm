@@ -8,33 +8,46 @@ private final class KeychainSSHKeySettingsRepository: SSHKeySettingsRepository {
         self.keychain = keychain
     }
 
+    func protectLegacyKeys() async throws {
+        try await keychain.protectLegacySSHKeys()
+    }
+
     func loadKeys() -> [SSHKeyEntry] {
         keychain.getStoredSSHKeys()
     }
 
-    func storeImportedKey(_ request: ImportedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func storeImportedKey(_ request: ImportedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         do {
+            let key = try await Task.detached(priority: .userInitiated) {
+                try SSHKeyGenerator.inspect(request.privateKey, passphrase: request.passphrase)
+            }.value
+            try Task.checkCancellation()
             return try keychain.storeSSHKeyEntry(
                 name: request.name,
-                privateKey: request.privateKey,
-                passphrase: request.passphrase
+                privateKey: key.privateKey,
+                passphrase: request.passphrase,
+                publicKey: key.publicKey
             )
         } catch {
             throw Self.failure(for: error)
         }
     }
 
-    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         do {
-            let key = try SSHKeyGenerator.generate(
-                type: request.keyType,
-                comment: request.comment
-            )
+            let key = try await Task.detached(priority: .userInitiated) {
+                try SSHKeyGenerator.generate(
+                    type: request.keyType,
+                    comment: request.comment,
+                    passphrase: request.passphrase
+                )
+            }.value
+            try Task.checkCancellation()
             return try keychain.storeSSHKeyEntry(
                 name: request.name,
                 privateKey: key.privateKey,
                 passphrase: request.passphrase,
-                keyType: key.keyType,
+                keyType: request.keyType,
                 publicKey: key.publicKey
             )
         } catch {
@@ -85,13 +98,14 @@ enum SSHKeySettingsLiveComposition {
 #if DEBUG
 @MainActor
 private final class PreviewSSHKeySettingsRepository: SSHKeySettingsRepository {
+    func protectLegacyKeys() async throws {}
     func loadKeys() -> [SSHKeyEntry] { [] }
 
-    func storeImportedKey(_ request: ImportedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func storeImportedKey(_ request: ImportedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         throw .unavailable
     }
 
-    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) throws(SSHKeySettingsFailure) -> SSHKeyEntry {
+    func generateAndStoreKey(_ request: GeneratedSSHKeyRequest) async throws(SSHKeySettingsFailure) -> SSHKeyEntry {
         throw .unavailable
     }
 

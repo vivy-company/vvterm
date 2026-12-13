@@ -2343,5 +2343,7 @@
 /* SSH security */
 "Key exchange" = "鍵交換";
 "Require post-quantum" = "耐量子方式を必須にする";
+"Requires OpenSSH 10.6 or a compatible server." = "OpenSSH 10.6 または互換サーバーが必要です。";
 "SSH key exchange failed the security policy." = "SSH 鍵交換がセキュリティポリシーを満たしていません。";
 "SSH did not use post-quantum key exchange with %@." = "%@ との SSH 接続で耐量子鍵交換が使用されませんでした。";
+"Could not encrypt all saved SSH keys. Check Keychain and restart VVTerm." = "保存済みの SSH 鍵の一部を暗号化できませんでした。キーチェーンを確認し、VVTerm を再起動してください。";
