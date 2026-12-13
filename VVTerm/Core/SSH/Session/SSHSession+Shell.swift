@@ -502,8 +502,7 @@ extension SSHSession {
                 await waitForSocket()
                 continue
             }
-            logger.warning("PTY resize failed: \(result)")
-            return
+            throw SSHError.socketError("PTY resize failed: \(result)")
         }
     }
 }

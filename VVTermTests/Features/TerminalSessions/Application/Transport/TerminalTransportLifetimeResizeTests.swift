@@ -42,6 +42,7 @@ struct TerminalTransportLifetimeResizeTests {
                 debounce: .milliseconds(30)
             ) {
                 await recorder.record(cols: cols, rows: rows)
+                return true
             }
         }
 
@@ -50,7 +51,7 @@ struct TerminalTransportLifetimeResizeTests {
     }
 
     @Test
-    func duplicateResizeAfterSettlementIsSuppressed() async {
+    func duplicateResizePreservesPendingSend() async {
         let lifetime = TerminalTransportLifetime()
         let paneId = UUID()
         let shellId = UUID()
@@ -66,14 +67,36 @@ struct TerminalTransportLifetimeResizeTests {
         )
 
         lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+            guard !Task.isCancelled else { return false }
             await recorder.record(cols: 120, rows: 40)
+            return true
         }
         lifetime.scheduleCoalescedResize(for: paneId, state: state, debounce: .zero) {
+            guard !Task.isCancelled else { return false }
             await recorder.record(cols: 120, rows: 40)
+            return true
         }
 
         try? await Task.sleep(for: .milliseconds(30))
         #expect(await recorder.values() == [[120, 40]])
+    }
+
+    @Test
+    func failedResizeCanRetryAndSuccessfulSizeIsSuppressed() async {
+        let lifetime = TerminalTransportLifetime()
+        let pane = UUID()
+        let size = TerminalTransportLifetime.SSHResizeState(
+            clientIdentity: ObjectIdentifier(lifetime), shellId: UUID(), cols: 80, rows: 24, pixelSize: nil
+        )
+        var attempts = 0
+        for _ in 0..<3 {
+            lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
+                attempts += 1
+                return attempts > 1
+            }
+            await Task.yield()
+        }
+        #expect(attempts == 2)
     }
 
     @Test
@@ -97,6 +120,7 @@ struct TerminalTransportLifetimeResizeTests {
             debounce: .milliseconds(40)
         ) {
             await recorder.record(cols: 140, rows: 44)
+            return true
         }
         lifetime.cancelQueuedIO(for: paneId)
 

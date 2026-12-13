@@ -163,7 +163,7 @@ final class TerminalTransportCoordinator {
                 client: route.client,
                 shellId: route.shellId,
                 for: paneId
-            ) == true else { return }
+            ) == true else { return false }
             do {
                 try await route.client.resize(
                     cols: cols,
@@ -171,8 +171,11 @@ final class TerminalTransportCoordinator {
                     pixelSize: pixelSize,
                     for: route.shellId
                 )
+                return true
             } catch {
+                guard !Task.isCancelled else { return false }
                 logger.warning("Failed to resize PTY: \(error.localizedDescription, privacy: .public)")
+                return false
             }
         }
     }

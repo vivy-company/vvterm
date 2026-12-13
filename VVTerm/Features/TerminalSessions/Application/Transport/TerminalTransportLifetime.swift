@@ -17,7 +17,11 @@ final class TerminalTransportLifetime {
 
     private var writeQueuesByPane: [UUID: TerminalTransportWriteQueue] = [:]
     private var lastSSHResizeByPane: [UUID: SSHResizeState] = [:]
-    private var pendingResizeTasksByPane: [UUID: Task<Void, Never>] = [:]
+    private struct PendingResize {
+        let state: SSHResizeState
+        let task: Task<Void, Never>
+    }
+    private var pendingResizes: [UUID: PendingResize] = [:]
 
     init(staleShellStartThreshold: TimeInterval = 120) {
         registry = TerminalTransportRegistry(
@@ -51,48 +55,39 @@ final class TerminalTransportLifetime {
         for paneId: UUID,
         state: SSHResizeState,
         debounce: Duration,
-        dispatch: @MainActor @escaping @Sendable () async -> Void
+        dispatch: @MainActor @escaping @Sendable () async -> Bool
     ) {
-        pendingResizeTasksByPane.removeValue(forKey: paneId)?.cancel()
-
-        if lastSSHResizeByPane[paneId] == state {
-            return
-        }
-
-        if debounce <= .zero {
-            lastSSHResizeByPane[paneId] = state
-            let task = Task(priority: .userInitiated) {
-                await dispatch()
-            }
-            pendingResizeTasksByPane[paneId] = task
-            return
-        }
+        // A duplicate must not cancel the only task that can send this size.
+        if pendingResizes[paneId]?.state == state { return }
+        pendingResizes.removeValue(forKey: paneId)?.task.cancel()
+        guard lastSSHResizeByPane[paneId] != state else { return }
 
         let task = Task(priority: .userInitiated) { [weak self] in
-            try? await Task.sleep(for: debounce)
-            guard !Task.isCancelled, let self else { return }
-            guard self.lastSSHResizeByPane[paneId] != state else {
-                self.pendingResizeTasksByPane.removeValue(forKey: paneId)
-                return
-            }
-            self.lastSSHResizeByPane[paneId] = state
-            await dispatch()
+            if debounce > .zero { try? await Task.sleep(for: debounce) }
+            guard !Task.isCancelled else { return }
+            // A replacement can arrive while the transport is suspended.
+            // Until it returns, the previous size is no longer certain.
+            self?.lastSSHResizeByPane[paneId] = nil
+            let sent = await dispatch()
+            guard !Task.isCancelled else { return }
+            self?.pendingResizes[paneId] = nil
+            if sent { self?.lastSSHResizeByPane[paneId] = state }
         }
-        pendingResizeTasksByPane[paneId] = task
+        pendingResizes[paneId] = PendingResize(state: state, task: task)
     }
 
     func cancelQueuedIO(for paneId: UUID) {
         writeQueuesByPane.removeValue(forKey: paneId)?.cancel()
-        pendingResizeTasksByPane.removeValue(forKey: paneId)?.cancel()
+        pendingResizes.removeValue(forKey: paneId)?.task.cancel()
         lastSSHResizeByPane.removeValue(forKey: paneId)
     }
 
     func drain() -> TerminalTransportRegistry<EternalTerminalRuntime>.DrainResult {
         let drainedTransports = registry.drain()
         let queues = Array(writeQueuesByPane.values)
-        let resizeTasks = Array(pendingResizeTasksByPane.values)
+        let resizeTasks = pendingResizes.values.map(\.task)
         writeQueuesByPane.removeAll()
-        pendingResizeTasksByPane.removeAll()
+        pendingResizes.removeAll()
         lastSSHResizeByPane.removeAll()
         for queue in queues {
             queue.cancel()
