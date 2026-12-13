@@ -293,7 +293,7 @@ extension ConnectionTerminalContainer {
 
                     surfaceBackground
                         .overlay {
-                            if let tab = statsTabManager.tab(for: server.id) {
+                            if server.connectionMode.supportsSSHServices, let tab = statsTabManager.tab(for: server.id) {
                                 MacTabLayer(isSelected: selectedView == .stats) {
                                     statsLayer(backgroundColor: surfaceBackground)
                                 }
@@ -301,10 +301,12 @@ extension ConnectionTerminalContainer {
                             }
                         }
                         .overlay {
-                            MacTabLayer(isSelected: selectedView == .files) {
-                                filesLayer
+                            if server.connectionMode.supportsSSHServices {
+                                MacTabLayer(isSelected: selectedView == .files) {
+                                    filesLayer
+                                }
+                                .id(selectedFileTabId)
                             }
-                            .id(selectedFileTabId)
                         }
                 }
                 .opacity(showsHeader ? 1 : 0)

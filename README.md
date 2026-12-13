@@ -66,6 +66,8 @@ Select **Rex** as the transport and enter one address. VVTerm uses the host or s
 - `https://host` requires a trusted certificate and a private endpoint that permits access.
 - `/path/to/server.sock` must be accessible from the app sandbox on this device.
 
+Direct HTTPS and local socket connections show only the terminal. Use SSH for Files and Stats.
+
 Choose **Browse Rex Sessions** in the terminal menu to open a session in another tab. The picker groups terminals by session on the current Rex server, including terminals created outside VVTerm.
 
 For an SSH server, you can also select **Rex** under **Session Persistence**. The SSH host needs a running Rex server and the `rex` command. VVTerm opens the control and terminal streams through the Rex SSH helper. Rex sessions require API revision 31. They do not support custom startup commands, Mosh or Eternal Terminal.

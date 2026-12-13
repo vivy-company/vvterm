@@ -33,28 +33,29 @@ struct ServerGroupHeading<Options: View>: View {
             .accessibilityIdentifier("vvterm.sessions.server.\(server.id)")
 
             if showsTabButtons {
-                ServerGroupHeadingIconButton(
-                    systemImage: "chart.bar.xaxis",
-                    help: hasStatsTab ? String(localized: "Show Activity Monitor") : String(localized: "Open Activity Monitor"),
-                    action: onOpenStats
-                )
-                .focused($focus, equals: .stats)
-                .accessibilityLabel(Text(hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor"))
-                .accessibilityValue(Text(verbatim: server.name))
-                .accessibilityIdentifier("vvterm.sessions.openStats.\(server.id)")
-                .opacity(showsControls ? 1 : 0)
+                if server.connectionMode.supportsSSHServices {
+                    ServerGroupHeadingIconButton(
+                        systemImage: "chart.bar.xaxis",
+                        help: hasStatsTab ? String(localized: "Show Activity Monitor") : String(localized: "Open Activity Monitor"),
+                        action: onOpenStats
+                    )
+                    .focused($focus, equals: .stats)
+                    .accessibilityLabel(Text(hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor"))
+                    .accessibilityValue(Text(verbatim: server.name))
+                    .accessibilityIdentifier("vvterm.sessions.openStats.\(server.id)")
+                    .opacity(showsControls ? 1 : 0)
 
-                ServerGroupHeadingIconButton(
-                    systemImage: "folder",
-                    help: String(localized: "New Files"),
-                    action: onNewFiles
-                )
-                .focused($focus, equals: .files)
-                .accessibilityLabel(Text("New Files"))
-                .accessibilityValue(Text(verbatim: server.name))
-                .accessibilityIdentifier("vvterm.sessions.addFiles.\(server.id)")
-                .opacity(showsControls ? 1 : 0)
-
+                    ServerGroupHeadingIconButton(
+                        systemImage: "folder",
+                        help: String(localized: "New Files"),
+                        action: onNewFiles
+                    )
+                    .focused($focus, equals: .files)
+                    .accessibilityLabel(Text("New Files"))
+                    .accessibilityValue(Text(verbatim: server.name))
+                    .accessibilityIdentifier("vvterm.sessions.addFiles.\(server.id)")
+                    .opacity(showsControls ? 1 : 0)
+                }
                 ServerGroupHeadingIconButton(
                     systemImage: "terminal",
                     help: String(localized: "New Terminal"),

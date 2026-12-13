@@ -347,6 +347,19 @@ struct TerminalReconnectUITestHarness: View {
     private func prepareFixture() async {
         guard case .preparing = fixtureState else { return }
 
+        if Foundation.ProcessInfo.processInfo.arguments.contains("--vvterm-ui-test-rex-route") {
+            let server = Server(
+                id: Self.serverId, workspaceId: Self.workspaceId, name: "Rex",
+                host: "rex.example", port: 443, username: "", connectionMode: .rex
+            )
+            await serverManager.loadData()
+            await tabManager.resetForTesting()
+            serverManager.stateStore.replaceCollections(servers: [server], workspaces: serverManager.stateStore.workspaces)
+            tabManager.sessionState.selectView(.stats, for: server.id)
+            fixtureState = .ready(server)
+            return
+        }
+
         do {
             let username = try fixtureUsername()
             let privateKey = try fixturePrivateKey()

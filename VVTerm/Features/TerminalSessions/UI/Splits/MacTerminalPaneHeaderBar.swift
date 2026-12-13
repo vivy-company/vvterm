@@ -265,21 +265,22 @@ struct MacTerminalPaneHeaderBar: View {
                     }
                 }
 
-                Button {
-                    chromeActions.onOpenNewFiles()
-                } label: {
-                    Label("New Files", systemImage: "folder")
-                }
+                if server.connectionMode.supportsSSHServices {
+                    Button {
+                        chromeActions.onOpenNewFiles()
+                    } label: {
+                        Label("New Files", systemImage: "folder")
+                    }
 
-                Button {
-                    chromeActions.onOpenStats()
-                } label: {
-                    Label(
-                        chromeActions.hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
-                        systemImage: "chart.bar.xaxis"
-                    )
+                    Button {
+                        chromeActions.onOpenStats()
+                    } label: {
+                        Label(
+                            chromeActions.hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
+                            systemImage: "chart.bar.xaxis"
+                        )
+                    }
                 }
-
                 Divider()
 
                 Button {

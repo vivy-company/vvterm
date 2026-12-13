@@ -56,6 +56,12 @@ struct SessionListActions {
     ) async throws -> Bool {
         let id = server.id
         guard request.serverID == id else { return false }
+        if !server.connectionMode.supportsSSHServices {
+            switch request {
+            case .open(_, .terminal), .select(.terminal): break
+            default: return false
+            }
+        }
         // TerminalTabManager checks access after it finishes its own unlock.
         if request != .open(id, .terminal) {
             guard await appLock.ensureServerUnlocked(server), !Task.isCancelled,
@@ -105,15 +111,18 @@ struct SessionListActions {
     }
 
     /// Keyboard navigation and dragging only need identity and order, never pane or file details.
-    func orderedDestinations(for id: UUID, order: SessionTabOrder) -> [SessionDestination] {
+    func orderedDestinations(for server: Server, order: SessionTabOrder) -> [SessionDestination] {
+        let id = server.id
         var tabs: [(destination: SessionDestination, createdAt: Date)] = tabManager.sessionState.tabs(for: id).map {
             (.terminal(serverID: id, tabID: $0.id), $0.createdAt)
         }
-        for tab in fileTabs.tabs(for: id) {
-            tabs.append((.files(serverID: id, tabID: tab.id), tab.createdAt))
-        }
-        if let tab = statsTabs?.tab(for: id) {
-            tabs.append((.stats(serverID: id, tabID: tab.id), tab.createdAt))
+        if server.connectionMode.supportsSSHServices {
+            for tab in fileTabs.tabs(for: id) {
+                tabs.append((.files(serverID: id, tabID: tab.id), tab.createdAt))
+            }
+            if let tab = statsTabs?.tab(for: id) {
+                tabs.append((.stats(serverID: id, tabID: tab.id), tab.createdAt))
+            }
         }
         return order.ordered(tabs, for: id) { ($0.destination.tabID, $0.createdAt) }.map { $0.destination }
     }

@@ -104,11 +104,13 @@ struct ServerTerminalRoute: View {
         return route.connectingServer
     }
 
+    private var availableTabs: ConnectionViewTabConfiguration {
+        guard let selectedServer else { return viewTabConfig.configuration }
+        return viewTabConfig.configuration.forConnection(selectedServer.connectionMode)
+    }
+
     private var selectedView: ConnectionViewTabID {
-        guard selectedServer != nil else {
-            return viewTabConfig.effectiveDefaultTab()
-        }
-        return viewTabConfig.effectiveView(for: terminalContent.state.selectedView)
+        availableTabs.effectiveView(for: selectedServer == nil ? nil : terminalContent.state.selectedView)
     }
 
     private var selectedTab: TerminalTab? {
@@ -139,7 +141,7 @@ struct ServerTerminalRoute: View {
 
     private var hasNavigationContext: Bool {
         route.isConnecting
-            || (selectedServer != nil && selectedView == .stats && !viewTabConfig.isTabVisible(.terminal))
+            || (selectedServer != nil && selectedView == .stats && !availableTabs.visibleTabs.contains(.terminal))
             || !terminalContent.state.tabs.isEmpty
             || !fileTabs.tabs(for: route.serverId).isEmpty
     }
@@ -295,17 +297,17 @@ struct ServerTerminalRoute: View {
             }
         }
 
-        if let server = selectedServer, viewTabConfig.currentVisibleTabs.count > 1 {
+        if let server = selectedServer, availableTabs.orderedVisibleTabs.count > 1 {
             if #available(iOS 27.1, *) {
                 ConnectionViewPickerToolbar(
                     selection: selectedViewBinding(for: server.id),
-                    tabs: viewTabConfig.currentVisibleTabs
+                    tabs: availableTabs.orderedVisibleTabs
                 )
             } else {
                 ToolbarItem(placement: .principal) {
                     ConnectionViewSegmentedPicker(
                         selection: selectedViewBinding(for: server.id),
-                        tabs: viewTabConfig.currentVisibleTabs
+                        tabs: availableTabs.orderedVisibleTabs
                     )
                     .fixedSize()
                 }
@@ -391,12 +393,12 @@ struct ServerTerminalRoute: View {
     private func selectedViewBinding(for serverId: UUID) -> Binding<ConnectionViewTabID> {
         Binding(
             get: {
-                viewTabConfig.effectiveView(
+                availableTabs.effectiveView(
                     for: tabManager.connectionViewSelections.selection(for: serverId)
                 )
             },
             set: { newValue in
-                tabManager.sessionState.selectView(viewTabConfig.effectiveView(for: newValue), for: serverId)
+                tabManager.sessionState.selectView(availableTabs.effectiveView(for: newValue), for: serverId)
             }
         )
     }
@@ -628,7 +630,7 @@ struct ServerTerminalRoute: View {
     }
 
     private func openNewTab(for server: Server, browseRex: Bool = false) {
-        guard viewTabConfig.isTabVisible(.terminal) else { return }
+        guard availableTabs.visibleTabs.contains(.terminal) else { return }
         guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
             showingTabLimitAlert = true
             return
@@ -637,7 +639,7 @@ struct ServerTerminalRoute: View {
         Task {
             do {
                 let tab = try await tabManager.openTab(for: server, browseRex: browseRex)
-                tabManager.sessionState.selectView(viewTabConfig.effectiveView(for: .terminal), for: server.id)
+                tabManager.sessionState.selectView(availableTabs.effectiveView(for: .terminal), for: server.id)
                 tabManager.sessionState.selectTab(tab.id, for: server.id)
             } catch {
                 // No-op: user cancelled biometric auth or open failed.
@@ -673,7 +675,7 @@ struct ServerTerminalRoute: View {
 
         guard let newTab else { return }
         fileBrowser.prepareNewTab(newTab, duplicating: sourceTab)
-        tabManager.sessionState.selectView(viewTabConfig.effectiveView(for: .files), for: server.id)
+        tabManager.sessionState.selectView(availableTabs.effectiveView(for: .files), for: server.id)
     }
 
     private func disconnect(_ server: Server) {

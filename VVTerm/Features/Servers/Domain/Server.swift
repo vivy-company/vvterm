@@ -271,7 +271,8 @@ nonisolated enum SSHConnectionMode: String, Codable, CaseIterable, Identifiable,
     case cloudflare
 
     var id: String { rawValue }
-    var usesSSHCredentials: Bool { self != .tailscale && self != .rex }
+    var supportsSSHServices: Bool { self != .rex }
+    var usesSSHCredentials: Bool { supportsSSHServices && self != .tailscale }
     var supportsRexPersistence: Bool { self != .mosh && self != .eternalTerminal }
 
     init(from decoder: Decoder) throws {

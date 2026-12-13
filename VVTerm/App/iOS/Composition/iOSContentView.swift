@@ -69,10 +69,6 @@ struct iOSContentView: View {
         self.makeLocalDiscoveryManager = makeLocalDiscoveryManager
     }
 
-    private var preferredConnectView: ConnectionViewTabID {
-        viewTabConfig.effectiveDefaultTab()
-    }
-
     private var usesAdaptiveNavigation: Bool {
         // Keep one native navigation owner as a Duo changes display and width.
         if #available(iOS 27.1, *) { return true }
@@ -279,7 +275,8 @@ struct iOSContentView: View {
                 guard resolveConnection(for: attemptID, as: .succeeded) else {
                     return
                 }
-                tabManager.sessionState.selectView(preferredConnectView, for: server.id)
+                let tabs = viewTabConfig.configuration.forConnection(server.connectionMode)
+                tabManager.sessionState.selectView(tabs.effectiveDefaultTab, for: server.id)
             } catch is SessionListActions.OpenError {
                 if resolveConnection(for: attemptID, as: .failed) { showingTabLimitAlert = true }
             } catch {
@@ -321,7 +318,8 @@ struct iOSContentView: View {
         let pendingConnection = PendingConnection(
             operationID: UUID(),
             task: Task {
-                let view: ConnectionViewTabID = viewTabConfig.isTabVisible(.terminal) ? .terminal : preferredConnectView
+                let tabs = viewTabConfig.configuration.forConnection(server.connectionMode)
+                let view = tabs.effectiveView(for: .terminal)
                 return try await SessionListActions(
                     tabManager: tabManager, fileTabs: fileTabs, fileBrowser: fileBrowser
                 ).perform(

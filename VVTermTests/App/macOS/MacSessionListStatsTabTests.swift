@@ -112,9 +112,17 @@ struct MacSessionListStatsTabTests {
         var order = SessionTabOrder()
         let moved = order.move(statsTab.id, to: terminalTab.id, orderedIDs: entries.map(\.id.tabID), for: server.id)
         #expect(moved)
-        #expect(actions.orderedDestinations(for: server.id, order: order) == order.ordered(entries, for: server.id).map(\.id))
+        #expect(actions.orderedDestinations(for: server, order: order) == order.ordered(entries, for: server.id).map(\.id))
         #expect(entries[2].id == .stats(serverID: server.id, tabID: statsTab.id))
         #expect(entries[2].title == String(localized: "Activity Monitor"))
+
+        var direct = server
+        direct.connectionMode = .rex
+        let rexRows = SessionListEntry.entries(
+            server: direct, tabManager: manager, fileTabs: fileTabs, fileBrowser: fileBrowser, statsTabs: statsTabs
+        )
+        #expect(rexRows.map(\.id.view) == [.terminal])
+        #expect(actions.orderedDestinations(for: direct, order: order).map(\.view) == [.terminal])
 
         #expect(actions.select(.stats(serverID: server.id, tabID: statsTab.id)))
         #expect(manager.connectionViewSelections.selection(for: server.id) == .stats)

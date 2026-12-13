@@ -191,21 +191,22 @@ struct MacConnectionHeaderBar: View {
                 Label("New Terminal", systemImage: "terminal")
             }
 
-            Button {
-                onOpenNewFiles()
-            } label: {
-                Label("New Files", systemImage: "folder")
-            }
+            if server.connectionMode.supportsSSHServices {
+                Button {
+                    onOpenNewFiles()
+                } label: {
+                    Label("New Files", systemImage: "folder")
+                }
 
-            Button {
-                onOpenStats()
-            } label: {
-                Label(
-                    hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
-                    systemImage: "chart.bar.xaxis"
-                )
+                Button {
+                    onOpenStats()
+                } label: {
+                    Label(
+                        hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor",
+                        systemImage: "chart.bar.xaxis"
+                    )
+                }
             }
-
             Divider()
 
             Button {

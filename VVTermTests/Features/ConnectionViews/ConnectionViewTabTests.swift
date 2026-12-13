@@ -2,6 +2,20 @@ import XCTest
 @testable import VVTerm
 
 final class ConnectionViewTabTests: XCTestCase {
+    func testDirectRexOffersOnlyTerminalEvenWhenItIsHiddenGlobally() {
+        let settings = ConnectionViewTabConfiguration(
+            order: [.stats, .files, .terminal], visibleTabs: [.stats, .files], defaultTab: .stats
+        )
+        let direct = settings.forConnection(.rex)
+        XCTAssertEqual(direct.orderedVisibleTabs, [.terminal])
+        XCTAssertEqual(direct.defaultTab, .terminal)
+        for selection in ConnectionViewTabID.allCases {
+            XCTAssertEqual(direct.effectiveView(for: selection), .terminal)
+        }
+        XCTAssertEqual(settings.forConnection(.rexSSH), settings)
+        XCTAssertEqual(settings.forConnection(.standard), settings)
+    }
+
     func testRawValuesPreserveStoredTabIdentifiers() throws {
         XCTAssertEqual(ConnectionViewTabID.stats.rawValue, "stats")
         XCTAssertEqual(ConnectionViewTabID.terminal.rawValue, "terminal")

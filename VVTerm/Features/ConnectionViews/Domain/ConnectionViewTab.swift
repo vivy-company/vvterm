@@ -41,6 +41,11 @@ nonisolated struct ConnectionViewTabConfiguration: Codable, Equatable, Sendable 
         self.defaultTab = defaultTab
     }
 
+    func forConnection(_ mode: SSHConnectionMode) -> Self {
+        guard !mode.supportsSSHServices else { return self }
+        return Self(order: order, visibleTabs: [.terminal], defaultTab: .terminal)
+    }
+
     var orderedVisibleTabs: [ConnectionViewTabID] {
         order.filter(visibleTabs.contains)
     }

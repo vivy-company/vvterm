@@ -53,6 +53,7 @@ struct SessionListEntry: Identifiable {
                                  remoteSession: (state?.remoteSessionStatus ?? .off).shortLabel(backendName: backend))
                  }, fileStatus: nil, path: nil)
         }
+        guard server.connectionMode.supportsSSHServices else { return order.ordered(terminals, for: server.id) }
         let files = fileTabs.tabs(for: server.id).map { tab in
             let state = fileBrowser.state(for: tab)
             let path = state.currentPath ?? tab.lastKnownPath ?? tab.seedPath

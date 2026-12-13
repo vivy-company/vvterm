@@ -540,7 +540,7 @@ struct SessionListSection<ServerMenu: View>: View {
                     .accessibilityIdentifier("vvterm.serverList.connect.\(server.id)")
                 }
                 #if os(iOS)
-                if !entries.isEmpty && viewTabConfig.isTabVisible(.terminal) {
+                if !entries.isEmpty && viewTabConfig.configuration.forConnection(server.connectionMode).visibleTabs.contains(.terminal) {
                     Button { request = .open(server.id, .terminal) } label: {
                         Text("New Tab")
                             .font(.footnote.weight(.medium))
@@ -578,19 +578,21 @@ struct SessionListSection<ServerMenu: View>: View {
             Label("New Terminal", systemImage: "terminal")
         }
 
-        Button {
-            request = .open(server.id, .files)
-        } label: {
-            Label("New Files", systemImage: "folder")
-        }
+        if server.connectionMode.supportsSSHServices {
+            Button {
+                request = .open(server.id, .files)
+            } label: {
+                Label("New Files", systemImage: "folder")
+            }
 
-        Button {
-            request = .open(server.id, .stats)
-        } label: {
-            Label(
-                statsTabs.hasOpenTab(for: server.id) ? "Show Activity Monitor" : "Open Activity Monitor",
-                systemImage: "chart.bar.xaxis"
-            )
+            Button {
+                request = .open(server.id, .stats)
+            } label: {
+                Label(
+                    statsTabs.hasOpenTab(for: server.id) ? "Show Activity Monitor" : "Open Activity Monitor",
+                    systemImage: "chart.bar.xaxis"
+                )
+            }
         }
     }
     #endif
@@ -760,7 +762,7 @@ struct SessionListSection<ServerMenu: View>: View {
     ) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(coordinateSpace))
             .onChanged { gesture in
-                let ids = actions.orderedDestinations(for: server.id, order: tabOrder).map(\.tabID)
+                let ids = actions.orderedDestinations(for: server, order: tabOrder).map(\.tabID)
                 guard ids.count > 1, let currentIndex = ids.firstIndex(of: entry.id.tabID) else {
                     return
                 }

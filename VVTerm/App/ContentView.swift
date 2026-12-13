@@ -87,12 +87,12 @@ struct ContentView: View {
     /// Whether the selected server has an open terminal, file, or stats tab.
     private var selectedServerHasOpenConnectionSurface: Bool {
         guard let selected = selectedServer else { return false }
-        return hasOpenConnectionSurface(for: selected.id)
+        return hasOpenConnectionSurface(for: selected)
     }
 
     /// Whether any server has an open terminal, file, or stats tab.
     private var hasOpenConnectionSurfaces: Bool {
-        serverManager.servers.contains { hasOpenConnectionSurface(for: $0.id) }
+        serverManager.servers.contains { hasOpenConnectionSurface(for: $0) }
     }
 
     private var macSidebarContentIdentity: String {
@@ -160,11 +160,11 @@ struct ContentView: View {
         }
     }
 
-    private func hasOpenConnectionSurface(for serverId: UUID) -> Bool {
-        terminalNavigation.state.tabCountsByServer[serverId, default: 0] > 0
-            || !fileTabs.tabs(for: serverId).isEmpty
-            || statsTabs.hasOpenTab(for: serverId)
-            || terminalNavigation.state.connectedServerIds.contains(serverId)
+    private func hasOpenConnectionSurface(for server: Server) -> Bool {
+        terminalNavigation.state.tabCountsByServer[server.id, default: 0] > 0
+            || terminalNavigation.state.connectedServerIds.contains(server.id)
+            || (server.connectionMode.supportsSSHServices
+                && (!fileTabs.tabs(for: server.id).isEmpty || statsTabs.hasOpenTab(for: server.id)))
     }
 
     private func openRequestedServer() async {
@@ -176,7 +176,7 @@ struct ContentView: View {
         )
         do {
             guard try await actions.perform(
-                .open(id, viewTabConfigurationManager.configuration.defaultTab), for: server,
+                .open(id, viewTabConfigurationManager.configuration.forConnection(server.connectionMode).defaultTab), for: server,
                 appLock: appLockManager, store: storeManager, servers: serverManager
             ), !Task.isCancelled else { return }
             selectedServer = serverManager.stateStore.server(withID: id)

@@ -175,9 +175,14 @@ struct ConnectionTerminalContainer: View {
     }
     #endif
 
+    private var availableTabs: ConnectionViewTabConfiguration {
+        viewTabConfig.configuration.forConnection(server.connectionMode)
+    }
+
     /// Selected view type - persisted per server
     var selectedView: ConnectionViewTabID {
         #if os(macOS)
+        guard server.connectionMode.supportsSSHServices else { return .terminal }
         if let stored = terminalContent.state.selectedView, hasOpenTab(for: stored) {
             return stored
         }
@@ -186,7 +191,7 @@ struct ConnectionTerminalContainer: View {
         if statsTabManager.hasOpenTab(for: server.id) { return .stats }
         return terminalContent.state.selectedView ?? viewTabConfig.configuration.defaultTab
         #else
-        viewTabConfig.effectiveView(
+        availableTabs.effectiveView(
             for: terminalContent.state.selectedView
         )
         #endif
@@ -206,7 +211,7 @@ struct ConnectionTerminalContainer: View {
     #endif
 
     var visibleViewTabs: [ConnectionViewTabID] {
-        viewTabConfig.currentVisibleTabs
+        availableTabs.orderedVisibleTabs
     }
 
     var shouldShowViewPicker: Bool {
@@ -224,18 +229,18 @@ struct ConnectionTerminalContainer: View {
     var selectedViewBinding: Binding<ConnectionViewTabID> {
         Binding(
             get: {
-                viewTabConfig.effectiveView(
+                availableTabs.effectiveView(
                     for: terminalContent.state.selectedView
                 )
             },
             set: { newValue in
-                let current = viewTabConfig.effectiveView(
+                let current = availableTabs.effectiveView(
                     for: tabManager.connectionViewSelections.selection(for: server.id)
                 )
                 guard current != newValue else { return }
                 DispatchQueue.main.async {
                     tabManager.sessionState.selectView(
-                        viewTabConfig.effectiveView(for: newValue),
+                        availableTabs.effectiveView(for: newValue),
                         for: server.id
                     )
                 }
@@ -455,7 +460,7 @@ struct ConnectionTerminalContainer: View {
 
     func openNewTab(selectTerminalViewOnSuccess: Bool = false, browseRex: Bool = false) {
         #if os(iOS)
-        guard viewTabConfig.isTabVisible(.terminal) else { return }
+        guard availableTabs.visibleTabs.contains(.terminal) else { return }
         #endif
         guard tabManager.sessionState.canOpenNewTab(hasProAccess: storeManager.allowsProFeatures) else {
             showingTabLimitAlert = true
@@ -471,7 +476,7 @@ struct ConnectionTerminalContainer: View {
                         tabManager.sessionState.selectView(.terminal, for: server.id)
                         #else
                         tabManager.sessionState.selectView(
-                            viewTabConfig.effectiveView(for: .terminal),
+                            availableTabs.effectiveView(for: .terminal),
                             for: server.id
                         )
                         #endif
@@ -485,7 +490,7 @@ struct ConnectionTerminalContainer: View {
     }
 
     private func openRemoteFileLink(_ url: URL) -> Bool {
-        guard let url = TerminalLinkPolicy.destination(url.absoluteString), url.isFileURL else { return false }
+        guard server.connectionMode.supportsSSHServices, let url = TerminalLinkPolicy.destination(url.absoluteString), url.isFileURL else { return false }
         guard let tab = fileTabManager.openTab(
             for: server,
             seedPath: nil,
@@ -502,6 +507,7 @@ struct ConnectionTerminalContainer: View {
     }
 
     func openNewFileTab(selectFilesViewOnSuccess: Bool = false) {
+        guard server.connectionMode.supportsSSHServices else { return }
         guard fileTabManager.canOpenNewTab(
             for: server.id,
             hasProAccess: storeManager.allowsProFeatures
@@ -535,7 +541,7 @@ struct ConnectionTerminalContainer: View {
             tabManager.sessionState.selectView(.files, for: server.id)
             #else
             tabManager.sessionState.selectView(
-                viewTabConfig.effectiveView(for: .files),
+                availableTabs.effectiveView(for: .files),
                 for: server.id
             )
             #endif
@@ -646,19 +652,19 @@ struct ConnectionTerminalContainer: View {
                 }
             },
             selectPrevious: {
-                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
+                let entries = actions.orderedDestinations(for: server, order: sessionTabOrder)
                 guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
                       currentIndex > 0 else { return }
                 actions.select(entries[currentIndex - 1])
             },
             selectNext: {
-                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
+                let entries = actions.orderedDestinations(for: server, order: sessionTabOrder)
                 guard let currentIndex = currentMacSidebarEntryIndex(in: entries),
                       currentIndex < entries.count - 1 else { return }
                 actions.select(entries[currentIndex + 1])
             },
             selectIndex: { index in
-                let entries = actions.orderedDestinations(for: server.id, order: sessionTabOrder)
+                let entries = actions.orderedDestinations(for: server, order: sessionTabOrder)
                 guard entries.indices.contains(index) else { return }
                 actions.select(entries[index])
             }
