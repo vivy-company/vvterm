@@ -1,0 +1,83 @@
+name: Validate VVTerm
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check repository rules
+        run: |
+          if git rev-parse --verify -q HEAD^ >/dev/null; then
+            git diff --check HEAD^ HEAD
+          fi
+          ./scripts/lint.sh --all
+      - name: Scan for secrets
+        run: |
+          brew install gitleaks
+          ./scripts/tests/lint.sh
+          gitleaks dir --redact --no-banner .
+      - name: Check attributions and native libraries
+        run: |
+          python3 -B scripts/verify_attributions.py
+          ./scripts/build.sh verify
+      - name: Check localizations
+        run: python3 -B scripts/check_localizations.py
+
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test macOS
+        run: |
+          xcodebuild -project VVTerm.xcodeproj -scheme VVTermUnitTests \
+            -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
+            -only-testing:VVTermTests/TerminalTabManagerDependencyIsolationTests \
+            -only-testing:VVTermTests/MacSessionListStatsTabTests \
+            -only-testing:VVTermTests/ServerFreeTierPolicyTests \
+            -only-testing:VVTermTests/ServerCloudKitClientTests \
+            -only-testing:VVTermTests/SSHExecOutputBudgetTests \
+            -only-testing:VVTermTests/KeychainManagerSyncTests \
+            -only-testing:VVTermTests/RemoteFileSortTests \
+            -only-testing:VVTermTests/ShellTransportStateTests \
+            -only-testing:VVTermTests/MoshSSHFallbackPolicyTests \
+            -only-testing:VVTermTests/RemoteTmuxOwnershipTests \
+            -only-testing:VVTermTests/RemotePsmuxCommandBuilderTests \
+            -only-testing:VVTermTests/RemoteTmuxUnixCommandBuilderTests \
+            -only-testing:VVTermTests/RemoteTmuxAvailabilityTests \
+            -only-testing:VVTermTests/TerminalTabManagerLifecycleTests \
+            test
+      - name: Build and test iOS
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
+              | select(.name | startswith("iPhone"))] | last | .udid')
+          xcodebuild -project VVTerm.xcodeproj -scheme VVTerm \
+            -destination "platform=iOS Simulator,id=$device" -onlyUsePackageVersionsFromResolvedFile \
+            -parallel-testing-enabled NO \
+            -only-testing:VVTermTests/TerminalKeyboardRouteActivationPolicyTests \
+            -only-testing:VVTermTests/TerminalKeyboardCoordinatorTests \
+            -only-testing:VVTermTests/TerminalTabManagerDependencyIsolationTests \
+            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesResponderAndAccessoryWhileTyping \
+            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesUserHiddenKeyboardIntent \
+            test
