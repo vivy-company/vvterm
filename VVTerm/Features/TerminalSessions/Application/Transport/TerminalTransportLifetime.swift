@@ -19,6 +19,7 @@ final class TerminalTransportLifetime {
     private var lastSSHResizeByPane: [UUID: SSHResizeState] = [:]
     private struct PendingResize {
         let state: SSHResizeState
+        var waitingForDebounce: Bool
         let task: Task<Void, Never>
     }
     private var pendingResizes: [UUID: PendingResize] = [:]
@@ -51,29 +52,35 @@ final class TerminalTransportLifetime {
     /// Coalesces rapid resize bursts (such as split-pane animations or divider
     /// drags) so only the final settled geometry is sent over SSH, while
     /// immediate resizes (such as initial shell attach) dispatch right away.
+    @discardableResult
     func scheduleCoalescedResize(
         for paneId: UUID,
         state: SSHResizeState,
         debounce: Duration,
         dispatch: @MainActor @escaping @Sendable () async -> Bool
-    ) {
-        // A duplicate must not cancel the only task that can send this size.
-        if pendingResizes[paneId]?.state == state { return }
+    ) -> Task<Void, Never>? {
+        // Initial attachment can expedite a delayed resize, but never interrupt a send.
+        if let pending = pendingResizes[paneId], pending.state == state,
+           debounce > .zero || !pending.waitingForDebounce {
+            return pending.task
+        }
         pendingResizes.removeValue(forKey: paneId)?.task.cancel()
-        guard lastSSHResizeByPane[paneId] != state else { return }
+        guard lastSSHResizeByPane[paneId] != state else { return nil }
 
         let task = Task(priority: .userInitiated) { [weak self] in
             if debounce > .zero { try? await Task.sleep(for: debounce) }
             guard !Task.isCancelled else { return }
             // A replacement can arrive while the transport is suspended.
             // Until it returns, the previous size is no longer certain.
+            self?.pendingResizes[paneId]?.waitingForDebounce = false
             self?.lastSSHResizeByPane[paneId] = nil
             let sent = await dispatch()
             guard !Task.isCancelled else { return }
             self?.pendingResizes[paneId] = nil
             if sent { self?.lastSSHResizeByPane[paneId] = state }
         }
-        pendingResizes[paneId] = PendingResize(state: state, task: task)
+        pendingResizes[paneId] = PendingResize(state: state, waitingForDebounce: debounce > .zero, task: task)
+        return task
     }
 
     func cancelQueuedIO(for paneId: UUID) {

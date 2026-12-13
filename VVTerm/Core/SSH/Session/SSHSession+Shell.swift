@@ -477,9 +477,6 @@ extension SSHSession {
         pixelSize: TerminalPixelSize? = nil,
         for shellId: UUID
     ) async throws {
-        guard let state = shellChannels[shellId] else {
-            throw SSHError.notConnected
-        }
         guard let wireSize = TerminalGeometryConversion.gridSize(cols: cols, rows: rows) else {
             throw SSHError.unknown("Invalid terminal size \(cols)x\(rows)")
         }
@@ -488,6 +485,8 @@ extension SSHSession {
         // is nonblocking, so an EAGAIN result has not transmitted the resize.
         while true {
             try Task.checkCancellation()
+            // The channel can close while waitForSocket suspends this actor.
+            guard let state = shellChannels[shellId] else { throw SSHError.notConnected }
             let result = libssh2_channel_request_pty_size_ex(
                 state.channel,
                 wireSize.cols,

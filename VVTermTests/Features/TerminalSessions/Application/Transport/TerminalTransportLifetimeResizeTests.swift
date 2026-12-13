@@ -82,6 +82,27 @@ struct TerminalTransportLifetimeResizeTests {
     }
 
     @Test
+    func immediateAttachExpeditesTheSameDelayedSize() async {
+        let lifetime = TerminalTransportLifetime()
+        let pane = UUID()
+        let size = TerminalTransportLifetime.SSHResizeState(
+            clientIdentity: ObjectIdentifier(lifetime), shellId: UUID(), cols: 80, rows: 24, pixelSize: nil
+        )
+        var sent = false
+        let delayed = lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .seconds(5)) {
+            Issue.record("The delayed resize was replaced")
+            return false
+        }
+        let immediate = lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
+            sent = true
+            return true
+        }
+        #expect(delayed?.isCancelled == true)
+        await immediate?.value
+        #expect(sent)
+    }
+
+    @Test
     func failedResizeCanRetryAndSuccessfulSizeIsSuppressed() async {
         let lifetime = TerminalTransportLifetime()
         let pane = UUID()
@@ -90,11 +111,11 @@ struct TerminalTransportLifetimeResizeTests {
         )
         var attempts = 0
         for _ in 0..<3 {
-            lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
+            let task = lifetime.scheduleCoalescedResize(for: pane, state: size, debounce: .zero) {
                 attempts += 1
                 return attempts > 1
             }
-            await Task.yield()
+            await task?.value
         }
         #expect(attempts == 2)
     }
