@@ -148,10 +148,39 @@ final class NoticePresentationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Build host"].exists)
         XCTAssertTrue(app.staticTexts["Empty session"].exists)
         XCTAssertTrue(app.buttons["New terminal in this session"].exists)
-        let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tests · Shell")).firstMatch
+        let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tests · Worker 1")).firstMatch
         XCTAssertTrue(terminal.waitForExistence(timeout: 5))
+        XCTAssertTrue(terminal.label.contains("swift"))
+        XCTAssertTrue(terminal.label.contains("Compile sample 1"))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tests · Worker 2")).firstMatch.exists)
         terminal.tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRexSessionsScrollAboveActions() {
+        let app = launchNoticeHarness(
+            additionalArguments: ["--vvterm-ui-test-connection-banner-handoff", "--vvterm-ui-test-rex-picker"]
+        )
+        let list = app.collectionViews.firstMatch
+        let create = app.buttons["tmuxNewSessionButton"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        list.swipeUp()
+        XCTAssertLessThanOrEqual(list.frame.maxY, create.frame.minY)
+        let last = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tests · Worker 18")).firstMatch
+        for _ in 0..<5 {
+            if last.isHittable && last.frame.maxY <= list.frame.maxY { break }
+            list.swipeUp()
+        }
+        let preview = XCTAttachment(screenshot: app.screenshot())
+        preview.name = "Rex session list after scrolling"
+        preview.lifetime = .keepAlways
+        add(preview)
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, list.frame.maxY)
+        last.tap()
+        XCTAssertTrue(create.waitForNonExistence(timeout: 5))
     }
 
     @MainActor

@@ -19,11 +19,15 @@ struct RemoteSessionAttachPromptSheet: View {
     var body: some View {
         #if os(iOS)
         NavigationStack {
-            contentBody
-            .navigationTitle(title)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                contentBody
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                Divider()
                 actionRow
+                    .background(Color(uiColor: .systemGroupedBackground))
             }
+            .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     closeButton
@@ -94,12 +98,7 @@ struct RemoteSessionAttachPromptSheet: View {
         ForEach(prompt.rexSessions) { session in
             Section {
                 ForEach(session.terminals) { terminal in
-                    let title = [terminal.window, terminal.label].compactMap { $0 }.filter { !$0.isEmpty }
-                    sessionRow(
-                        title.isEmpty ? String(localized: "Terminal") : title.joined(separator: " · "),
-                        details: String(terminal.id.rawValue.suffix(8)),
-                        attachment: RemoteSessionAttachment(identifier: terminal.id, ownership: .external)
-                    )
+                    rexRow(terminal)
                 }
                 if session.terminals.isEmpty {
                     Button {
@@ -119,6 +118,20 @@ struct RemoteSessionAttachPromptSheet: View {
         }
     }
 
+    private func rexRow(_ terminal: RexRemoteSessionBackend.Choice) -> some View {
+        let labels = [terminal.window, terminal.label].compactMap { $0 }.filter { !$0.isEmpty }
+        let activity = [terminal.program, terminal.title].compactMap { value in
+            value?.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }.filter { !$0.isEmpty }
+        let title = activity.isEmpty ? labels : activity
+        let details = (activity.isEmpty ? [] : labels) + [String(terminal.id.rawValue.suffix(8))]
+        return sessionRow(
+            title.isEmpty ? String(localized: "Terminal") : title.joined(separator: " · "),
+            details: details.joined(separator: " · "),
+            attachment: RemoteSessionAttachment(identifier: terminal.id, ownership: .external)
+        )
+    }
+
     private func sessionRow(_ title: String, details: String, attachment: RemoteSessionAttachment) -> some View {
         Button {
             confirm(.attachExisting(attachment))
@@ -126,7 +139,7 @@ struct RemoteSessionAttachPromptSheet: View {
             HStack(spacing: 10) {
                 Image(systemName: "terminal").foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).lineLimit(1).truncationMode(.middle)
+                    Text(title).lineLimit(attachment.identifier.backendIdentifier == .rex ? 2 : 1).truncationMode(.middle)
                     Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)

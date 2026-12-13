@@ -1,9 +1,23 @@
 import Foundation
 import CloudKit
+import RexCore
 import Testing
 @testable import VVTerm
 
 struct RexEndpointTests {
+    @Test func browserPrefersScriptAndForegroundNamesWithoutPaths() {
+        #expect(RexRemoteSessionBackend.programName(from: [
+            "foreground": ["script": "/tmp/tool.js", "argv0": "node", "name": "node"]
+        ]) == "tool.js")
+        #expect(RexRemoteSessionBackend.programName(from: [
+            "foreground": ["argv0": "/usr/bin/vim", "name": "vim.basic"], "child": ["name": "zsh"]
+        ]) == "vim")
+        #expect(RexRemoteSessionBackend.programName(from: [
+            "foreground": .null, "child": ["argv0": "-zsh"]
+        ]) == "zsh")
+        #expect(RexRemoteSessionBackend.programName(from: nil) == nil)
+    }
+
     @Test func onlyAbsoluteUnixSocketsAreForwarded() throws {
         #expect(try RexEndpoint.socketPath(status: #"{"endpoint":"unix:///tmp/rex.sock"}"#) == "/tmp/rex.sock")
         for endpoint in ["tcp://localhost:22", "unix://host/socket", "unix:///tmp/\\u0000", "unix:///" + String(repeating: "a", count: 110)] {

@@ -21,6 +21,8 @@ nonisolated enum RexRemoteSessionBackend {
         let id: RemoteSessionIdentifier
         let window: String?
         let label: String?
+        let program: String?
+        let title: String?
     }
 
     static func sessions(using client: RexClient) async throws -> [SessionGroup] {
@@ -30,16 +32,8 @@ nonisolated enum RexRemoteSessionBackend {
             // list_blocks includes detached blocks that are absent from the window layout.
             do {
                 let view = try await client.attach(session.id).view
-                let blocks = try await client.blocks(in: session.id)
+                let terminals = try await choices(in: view, using: client)
                 try await client.detach(session.id)
-                let terminals = try blocks.compactMap { pane -> Choice? in
-                    guard pane.creator == "com.superlogical.terminal"
-                        || pane.flavor?.hasPrefix("com.superlogical.terminal.") == true else { return nil }
-                    let block = Block(sessionID: session.id, blockID: pane.id)
-                    let window = view.windows?.first { $0.id == pane.windowID }
-                    return Choice(id: try RexTerminalRuntime.identifier(for: block),
-                                  window: window?.label, label: pane.label)
-                }
                 groups.append(SessionGroup(id: session.id, label: session.label, terminals: terminals))
             } catch RexError.server(_, 404, _) {
                 // A session can be removed between the list and attach operations.
@@ -47,6 +41,55 @@ nonisolated enum RexRemoteSessionBackend {
             }
         }
         return groups
+    }
+
+    private static func choices(in view: SessionView, using client: RexClient) async throws -> [Choice] {
+        let terminals = try await client.blocks(in: view.sessionID).filter {
+            $0.creator == "com.superlogical.terminal"
+                || $0.flavor?.hasPrefix("com.superlogical.terminal.") == true
+        }
+        // Each terminal needs two requests. Keep below the client's 32-request limit.
+        return try await withThrowingTaskGroup(of: (Int, Choice).self) { group in
+            var rows = [Choice?](repeating: nil, count: terminals.count)
+            for (index, pane) in terminals.enumerated() {
+                try Task.checkCancellation()
+                if index >= 8, let (slot, choice) = try await group.next() { rows[slot] = choice }
+                group.addTask {
+                    let block = Block(sessionID: view.sessionID, blockID: pane.id)
+                    let window = view.windows?.first { $0.id == pane.windowID }
+                    async let process = metadata(.terminalProcess, on: block, using: client)
+                    async let title = metadata(.terminalTitle, on: block, using: client)
+                    let choice = try await Choice(
+                        id: RexTerminalRuntime.identifier(for: block), window: window?.label, label: pane.label,
+                        program: programName(from: process), title: title?["title"]?.string
+                    )
+                    return (index, choice)
+                }
+            }
+            for try await (slot, choice) in group { rows[slot] = choice }
+            return rows.compactMap { $0 }
+        }
+    }
+
+    private static func metadata(_ method: BlockMethod, on block: Block, using client: RexClient) async throws -> JSON? {
+        do {
+            return try await client.call(method, on: block, timeout: .seconds(2)).payload
+        } catch RexError.server, RexError.timedOut {
+            // A terminal can still be opened when its process or title is unavailable.
+            return nil
+        }
+    }
+
+    static func programName(from payload: JSON?) -> String? {
+        for process in [payload?["foreground"], payload?["child"]] {
+            for key in ["script", "argv0", "name"] {
+                guard let value = process?[key]?.string,
+                      let file = value.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last else { continue }
+                let name = file.drop(while: { $0 == "-" }).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty { return name }
+            }
+        }
+        return nil
     }
 
     static func newWindow(in session: String, using client: RexClient, retryKey: UUID) async throws -> RexTerminalRuntime {

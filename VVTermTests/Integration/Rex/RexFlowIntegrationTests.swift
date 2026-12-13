@@ -149,6 +149,32 @@ struct RexFlowIntegrationTests {
         await route.disconnect()
     }
 
+    @Test func browserReadsForegroundProgramAndTitleForTheRightBlock() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let endpoint = try RexEndpoint.direct(host: path, port: 443)
+        let owner = try await RexEndpoint.connect(endpoint)
+        let first = try await owner.create(label: "Build").terminal
+        try await owner.attach(first.sessionID)
+        let second = try await owner.newWindow(in: first.sessionID).terminal
+        try await owner.write("printf '\\033]2;Compile examples\\007'; exec sleep 60\n", to: second)
+        let browser = try await RexEndpoint.connect(endpoint)
+        let target = try RexTerminalRuntime.identifier(for: second)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+        while try await owner.call(.terminalProcess, on: second).payload["foreground"]?["name"]?.string != "sleep" {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let sessions = try await RexRemoteSessionBackend.sessions(using: browser)
+        let group = try #require(sessions.first { $0.id == first.sessionID })
+        let terminal = try #require(group.terminals.first { $0.id == target })
+        #expect(terminal.program == "sleep")
+        #expect(terminal.title == "Compile examples")
+        #expect(group.terminals.first { $0.id != target }?.program != "sleep")
+        try await owner.destroy(first.sessionID)
+        await browser.close()
+        await owner.close()
+    }
+
     @Test @MainActor func browserListsOtherClientsAndOpensTheChosenWindow() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
         let owner = try await RexEndpoint.connect(RexEndpoint.direct(host: path, port: 443))
