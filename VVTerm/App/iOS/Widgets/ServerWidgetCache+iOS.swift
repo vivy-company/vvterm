@@ -61,6 +61,9 @@ nonisolated extension WidgetReading {
         storage = stats.volumes.first {
             ($0.mountPoint == "/" || $0.mountPoint == "C:\\") && $0.total > 0 && $0.used <= $0.total
         }?.percent
+        if stats.networkRxTotal > 0 || stats.networkTxTotal > 0 || stats.networkRxSpeed > 0 || stats.networkTxSpeed > 0 {
+            network = Network(download: stats.networkRxSpeed, upload: stats.networkTxSpeed)
+        }
         guard isValid(at: now) else { return nil }
     }
 }
@@ -89,22 +92,30 @@ actor ServerWidgetCache {
             data.access = .resolve(entitlement, now: now)
         }
         let eligible = Set(data.servers.filter { $0.name != nil && $0.supportsSSH }.map(\.id))
+        data.failedChecks = previous.failedChecks?.filter { eligible.contains($0.key) && $0.value <= now }
         data.readings = previous.readings.filter { eligible.contains($0.key) && $0.value.allSatisfy { $0.isValid(at: now) } }
         persist(data, previous: previous)
     }
 
-    func record(_ readings: [UUID: WidgetReading]) {
+    func record(_ readings: [UUID: WidgetReading], failures: [UUID: Date] = [:]) {
         let now = Date()
         guard let previous = saved, previous.access.allowsStats(at: now) else { return }
         // Rate limit only successful writes. Retry a rejected first sample on the next poll.
         let fresh = readings.filter { id, sample in
-            let last = previous.readings[id]?.last?.date ?? .distantPast
-            return sample.isValid(at: now) && sample.date.timeIntervalSince(last) >= 10 &&
+            let last = previous.lastCheck(id)
+            let ready = previous.failedChecks?[id] != nil ? sample.date > last : sample.date.timeIntervalSince(last) >= 10
+            return sample.isValid(at: now) && ready &&
                 previous.servers.contains { $0.id == id && $0.name != nil && $0.supportsSSH }
         }
-        guard !fresh.isEmpty else { return }
+        guard !fresh.isEmpty || !failures.isEmpty else { return }
         var data = previous
+        for (id, date) in failures where date > previous.lastCheck(id) && date <= now {
+            guard previous.servers.contains(where: { $0.id == id && $0.automaticChecks }) else { continue }
+            if data.failedChecks == nil { data.failedChecks = [:] }
+            data.failedChecks?[id] = date
+        }
         for (id, sample) in fresh {
+            data.failedChecks?[id] = nil
             let recent = (previous.readings[id] ?? []).suffix(ServerWidgetData.historyLimit - 1)
             data.readings[id] = recent.filter { sample.date.timeIntervalSince($0.date) < 6 * 3600 } + [sample]
         }
@@ -122,9 +133,9 @@ actor ServerWidgetCache {
         guard let saved, saved.access.allowsStats(at: now) else { return [] }
         return saved.servers.filter {
             ids.contains($0.id) && $0.automaticChecks &&
-                saved.readings[$0.id]?.last?.needsRefresh(at: now, interval: interval) != false
+                now.timeIntervalSince(saved.lastCheck($0.id)) >= interval
         }.sorted {
-            (saved.readings[$0.id]?.last?.date ?? .distantPast) < (saved.readings[$1.id]?.last?.date ?? .distantPast)
+            saved.lastCheck($0.id) < saved.lastCheck($1.id)
         }.map(\.id)
     }
 

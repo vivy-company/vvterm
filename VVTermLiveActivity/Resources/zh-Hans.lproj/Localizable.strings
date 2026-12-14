@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "存储";
 "Unavailable" = "不可用";
+"Online" = "在线";
+"Check failed" = "检查失败";
+"Status" = "状态";
+"Network" = "网络";
+"Unknown" = "未知";
+"Failed" = "失败";

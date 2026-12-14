@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "Сховище";
 "Unavailable" = "Недоступно";
+"Online" = "У мережі";
+"Check failed" = "Збій перевірки";
+"Status" = "Статус";
+"Network" = "Мережа";
+"Unknown" = "Невідомо";
+"Failed" = "Не вдалося";

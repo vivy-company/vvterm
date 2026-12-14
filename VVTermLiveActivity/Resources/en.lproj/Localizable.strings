@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "Storage";
 "Unavailable" = "Unavailable";
+"Online" = "Online";
+"Check failed" = "Check failed";
+"Status" = "Status";
+"Network" = "Network";
+"Unknown" = "Unknown";
+"Failed" = "Failed";

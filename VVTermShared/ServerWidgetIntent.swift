@@ -34,7 +34,7 @@ nonisolated struct WidgetServerQuery: EntityStringQuery {
 }
 
 nonisolated enum WidgetMetric: String, AppEntity, CaseIterable {
-    case cpu, memory, gpu, storage
+    case cpu, memory, gpu, storage, network, status, uptime
 
     var id: String { rawValue }
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Metric" }
@@ -45,6 +45,9 @@ nonisolated enum WidgetMetric: String, AppEntity, CaseIterable {
         case .memory: "RAM"
         case .gpu: "GPU"
         case .storage: "Storage"
+        case .network: "Network"
+        case .status: "Status"
+        case .uptime: "Uptime"
         }
     }
 
@@ -62,6 +65,7 @@ nonisolated enum WidgetMetric: String, AppEntity, CaseIterable {
         case .memory: sample.memory
         case .gpu: sample.gpu
         case .storage: sample.storage
+        case .network, .status, .uptime: nil
         }
     }
 }
@@ -111,7 +115,7 @@ struct ServerWidgetIntent: WidgetConfigurationIntent, ServerPickingIntent {
         case .accessoryInline, .accessoryCircular: limit = 1
         case .accessoryRectangular, .systemSmall: limit = 2
         case .systemMedium: limit = 3
-        default: limit = WidgetMetric.allCases.count
+        default: limit = 4
         }
         let requested = metrics.isEmpty ? [.cpu, .memory] : metrics
         var result: [WidgetMetric] = []

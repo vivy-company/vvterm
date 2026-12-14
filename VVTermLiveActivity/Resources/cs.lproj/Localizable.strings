@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "Úložiště";
 "Unavailable" = "Nedostupné";
+"Online" = "Online";
+"Check failed" = "Kontrola selhala";
+"Status" = "Stav";
+"Network" = "Síť";
+"Unknown" = "Neznámé";
+"Failed" = "Neúspěšné";

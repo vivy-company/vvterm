@@ -43,12 +43,22 @@ struct ServerStatsWidget: Widget {
 }
 
 struct ServerWidgetEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     let metrics: [WidgetMetric]
     let servers: [WidgetServer]
     let access: WidgetStatsAccess
     let readings: [UUID: [WidgetReading]]
     var needsFirstServer = false
+    var failedChecks: [UUID: Date] = [:]
+
+    func check(_ server: WidgetServer) -> WidgetCheck {
+        guard server.name != nil, access.allowsStats(at: date) else { return .unknown }
+        return WidgetCheck(reading: reading(server), failure: failedChecks[server.id], at: date)
+    }
+
+    func lastCheck(_ server: WidgetServer) -> Date {
+        max(reading(server)?.date ?? .distantPast, failedChecks[server.id] ?? .distantPast)
+    }
 
     var isMonitor: Bool { !metrics.isEmpty }
 
@@ -91,7 +101,8 @@ private struct ServerProvider<Configuration: WidgetConfigurationIntent & ServerP
                 return WidgetReading(date: date, cpu: Double(values[(i + index) % values.count]),
                                      memory: Double(38 + values[(i + index + 3) % values.count] / 2),
                                      uptime: 186000, memoryCapacity: 8_589_934_592,
-                                     gpu: Double(values[i]), storage: 64)
+                                     gpu: Double(values[i]), storage: 64,
+                                     network: .init(download: UInt64(values[i]) * 124_000, upload: UInt64(values[i]) * 7200))
             }
         }
         return ServerWidgetEntry(date: now, metrics: metrics, servers: servers, access: .lifetime, readings: readings)
@@ -107,7 +118,8 @@ private struct ServerProvider<Configuration: WidgetConfigurationIntent & ServerP
         let readings = !metrics.isEmpty && data.access.allowsStats(at: now)
             ? data.readings.filter { ids.contains($0.key) } : [:]
         return ServerWidgetEntry(date: now, metrics: metrics, servers: servers, access: data.access,
-                                 readings: readings, needsFirstServer: data.servers.isEmpty)
+                                 readings: readings, needsFirstServer: data.servers.isEmpty,
+                                 failedChecks: data.failedChecks?.filter { ids.contains($0.key) } ?? [:])
     }
 
     func timeline(for configuration: Configuration, in context: Context) async -> Timeline<ServerWidgetEntry> {
@@ -126,8 +138,18 @@ private struct ServerProvider<Configuration: WidgetConfigurationIntent & ServerP
                                              access: .verify, readings: [:]))
             reload = min(next, until)
         }
+        // Expire status even when iOS defers the next background check.
+        if entry.metrics.contains(.status) {
+            let expiries = entry.servers.map { entry.lastCheck($0).addingTimeInterval(ServerWidgetData.interval) }
+            for expiry in Set(expiries) where expiry > entry.date && entry.access.allowsStats(at: expiry) {
+                var expired = entry
+                expired.date = expiry
+                entries.append(expired)
+            }
+            entries.sort { $0.date < $1.date }
+        }
         let needsCheck = entry.servers.contains {
-            $0.automaticChecks && entry.reading($0)?.needsRefresh(at: entry.date) != false
+            $0.automaticChecks && entry.date.timeIntervalSince(entry.lastCheck($0)) >= ServerWidgetData.interval
         }
         if needsCheck || !entry.access.allowsStats(at: entry.date) {
             // Only a real timeline requests background work. Gallery and configuration previews never connect.

@@ -181,7 +181,7 @@ nonisolated struct OpenBSDStatsCollector: PlatformStatsCollector {
         return (user, system, idle)
     }
 
-    private func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
+    func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
         var totalRx: UInt64 = 0
         var totalTx: UInt64 = 0
 
@@ -196,6 +196,7 @@ nonisolated struct OpenBSDStatsCollector: PlatformStatsCollector {
             // OpenBSD netstat -ibn format varies, try to find Ibytes/Obytes columns
             if parts.count >= 10 {
                 if let ibytes = UInt64(parts[4]), let obytes = UInt64(parts[5]) {
+                    guard ibytes <= UInt64.max - totalRx, obytes <= UInt64.max - totalTx else { return (0, 0) }
                     totalRx += ibytes
                     totalTx += obytes
                 }

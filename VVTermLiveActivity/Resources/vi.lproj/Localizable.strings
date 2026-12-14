@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "Lưu trữ";
 "Unavailable" = "Không khả dụng";
+"Online" = "Trực tuyến";
+"Check failed" = "Kiểm tra thất bại";
+"Status" = "Trạng thái";
+"Network" = "Mạng";
+"Unknown" = "Không rõ";
+"Failed" = "Thất bại";

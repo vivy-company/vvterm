@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "ストレージ";
 "Unavailable" = "利用不可";
+"Online" = "オンライン";
+"Check failed" = "確認失敗";
+"Status" = "ステータス";
+"Network" = "ネットワーク";
+"Unknown" = "不明";
+"Failed" = "失敗";

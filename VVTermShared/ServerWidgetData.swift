@@ -36,6 +36,20 @@ nonisolated struct WidgetServer: Identifiable, Codable, Equatable, Sendable {
     var label: String { name ?? "•••• \(id.uuidString.prefix(4))" }
 }
 
+nonisolated enum WidgetCheck: Equatable, Sendable {
+    case online, failed, unknown
+
+    init(reading: WidgetReading?, failure: Date?, at now: Date) {
+        let success = reading?.date ?? .distantPast
+        let last = max(success, failure ?? .distantPast)
+        guard last <= now, now.timeIntervalSince(last) < ServerWidgetData.interval else {
+            self = .unknown
+            return
+        }
+        self = last == success ? .online : .failed
+    }
+}
+
 nonisolated struct WidgetReading: Codable, Equatable, Sendable {
     let date: Date
     let cpu: Double
@@ -44,6 +58,12 @@ nonisolated struct WidgetReading: Codable, Equatable, Sendable {
     var memoryCapacity: UInt64?
     var gpu: Double?
     var storage: Double?
+    var network: Network?
+
+    struct Network: Codable, Equatable, Sendable {
+        let download: UInt64
+        let upload: UInt64
+    }
 
     func isValid(at now: Date) -> Bool {
         date <= now && date.timeIntervalSince1970 > 0 &&
@@ -51,10 +71,6 @@ nonisolated struct WidgetReading: Codable, Equatable, Sendable {
             (gpu.map { (0...100).contains($0) } ?? true) &&
             (storage.map { (0...100).contains($0) } ?? true) &&
             (uptime.map { $0.isFinite && $0 > 0 } ?? true)
-    }
-
-    func needsRefresh(at now: Date, interval: TimeInterval = ServerWidgetData.interval) -> Bool {
-        !isValid(at: now) || now.timeIntervalSince(date) >= interval
     }
 }
 
@@ -86,6 +102,11 @@ nonisolated struct ServerWidgetData: Codable, Equatable, Sendable {
     var servers: [WidgetServer] = []
     var access: WidgetStatsAccess = .verify
     var readings: [UUID: [WidgetReading]] = [:]
+    var failedChecks: [UUID: Date]?
+
+    func lastCheck(_ id: UUID) -> Date {
+        max(readings[id]?.last?.date ?? .distantPast, failedChecks?[id] ?? .distantPast)
+    }
 
     static func read(from file: URL? = file) -> Self {
         guard let file, let handle = try? FileHandle(forReadingFrom: file) else { return Self() }
@@ -93,6 +114,7 @@ nonisolated struct ServerWidgetData: Codable, Equatable, Sendable {
         let limit = 4 * 1024 * 1024
         guard let data = try? handle.read(upToCount: limit + 1), data.count <= limit,
               let value = try? JSONDecoder().decode(Self.self, from: data),
+              (value.failedChecks?.count ?? 0) <= maximumServers,
               value.servers.count <= maximumServers, value.readings.count <= maximumHistories,
               value.readings.values.allSatisfy({ $0.count <= historyLimit }) else { return Self() }
         return value

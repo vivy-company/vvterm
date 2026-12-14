@@ -178,6 +178,7 @@ nonisolated extension DarwinStatsCollector {
             guard network.hasPrefix("<Link#"), shouldIncludeNetworkInterface(iface) else { continue }
 
             if let ibytes = UInt64(parts[6]), let obytes = UInt64(parts[9]) {
+                guard ibytes <= UInt64.max - totalRx, obytes <= UInt64.max - totalTx else { return (0, 0) }
                 totalRx += ibytes
                 totalTx += obytes
             }

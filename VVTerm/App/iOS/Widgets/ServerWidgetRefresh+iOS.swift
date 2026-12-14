@@ -54,20 +54,34 @@ final class ServerWidgetRefresh {
         let due = await sync.cache.due(Set(selected.keys), now: Date(), interval: interval)
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
         var readings: [UUID: WidgetReading] = [:]
+        var failures: [UUID: Date] = [:]
         for id in due {
             guard !Task.isCancelled, ContinuousClock.now < deadline, store.isPro,
                   !lock.fullAppLockEnabled else { break }
             guard !runtime.isCollecting(for: id),
                   let server = servers.stateStore.server(withID: id),
-                  server.allowsWidgetChecks,
-                  let stats = try? await probe.read(server, metrics: selected[id] ?? [], deadline: deadline),
-                  let current = servers.stateStore.server(withID: id),
+                  server.allowsWidgetChecks else { continue }
+            let started = Date()
+            let result: ServerStats?
+            do {
+                result = try await probe.read(server, metrics: selected[id] ?? [], deadline: deadline)
+            } catch is CancellationError {
+                break
+            } catch {
+                // A timeout or authentication failure does not prove that the host is offline.
+                if !Task.isCancelled { failures[id] = started }
+                result = nil
+            }
+            guard let current = servers.stateStore.server(withID: id),
                   ServerCredentialBinding(server: current) == ServerCredentialBinding(server: server),
-                  !current.requiresBiometricUnlock else { continue }
-            readings[id] = WidgetReading(stats: stats, now: Date())
+                  current.allowsWidgetChecks else {
+                failures[id] = nil
+                continue
+            }
+            if let result { readings[id] = WidgetReading(stats: result, now: Date()) }
         }
-        guard !readings.isEmpty, store.isPro, !lock.fullAppLockEnabled else { return }
-        await sync.cache.record(readings)
+        guard !Task.isCancelled, store.isPro, !lock.fullAppLockEnabled else { return }
+        await sync.cache.record(readings, failures: failures)
     }
 
     @available(iOS 17, *)

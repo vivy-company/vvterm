@@ -175,8 +175,8 @@ struct ServerWidgetTests {
         #expect(intent.monitorMetrics(for: .accessoryCircular) == [.cpu])
         let query = WidgetMetric.defaultQuery
         let options = try await query.suggestedEntities()
-        #expect(options == [.cpu, .memory, .gpu, .storage])
-        intent.metrics = try await query.entities(for: ["gpu", "gpu", "storage", "unknown", "memory", "cpu"])
+        #expect(options == [.cpu, .memory, .gpu, .storage, .network, .status, .uptime])
+        intent.metrics = try await query.entities(for: ["gpu", "gpu", "storage", "unknown", "memory", "cpu", "status", "uptime", "network"])
         for (family, limit) in [(WidgetFamily.accessoryCircular, 1), (.accessoryInline, 1),
                                 (.accessoryRectangular, 2), (.systemSmall, 2), (.systemMedium, 3),
                                 (.systemLarge, 4), (.systemExtraLarge, 4)] {

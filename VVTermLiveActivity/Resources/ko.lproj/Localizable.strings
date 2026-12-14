@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "저장소";
 "Unavailable" = "사용 불가";
+"Online" = "온라인";
+"Check failed" = "확인 실패";
+"Status" = "상태";
+"Network" = "네트워크";
+"Unknown" = "알 수 없음";
+"Failed" = "실패";

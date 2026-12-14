@@ -169,7 +169,7 @@ nonisolated struct FreeBSDStatsCollector: PlatformStatsCollector {
         return (totalMemory, used, free, cached, buffers)
     }
 
-    private func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
+    func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
         var totalRx: UInt64 = 0
         var totalTx: UInt64 = 0
 
@@ -183,6 +183,7 @@ nonisolated struct FreeBSDStatsCollector: PlatformStatsCollector {
             if iface.hasPrefix("lo") || iface.hasPrefix("pflog") || iface.hasPrefix("enc") { continue }
 
             if let ibytes = UInt64(parts[6]), let obytes = UInt64(parts[9]) {
+                guard ibytes <= UInt64.max - totalRx, obytes <= UInt64.max - totalTx else { return (0, 0) }
                 totalRx += ibytes
                 totalTx += obytes
             }

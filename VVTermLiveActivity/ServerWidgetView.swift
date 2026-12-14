@@ -37,10 +37,10 @@ struct ServerWidgetView: View {
                         } else if let reading = entry.reading(first) {
                             HStack(spacing: 6) {
                                 ForEach(entry.metrics) { metric in
-                                    metricText(metric, reading)
+                                    metricText(metric, reading, first)
                                 }
                             }
-                            age(reading)
+                            age(displayDate(first, reading))
                         } else {
                             status(first)
                         }
@@ -68,15 +68,28 @@ struct ServerWidgetView: View {
         return ServerWidgetRoute(id: server.id, destination: destination).url
     }
 
-    private func metricText(_ metric: WidgetMetric, _ reading: WidgetReading) -> Text {
+    private func metricText(_ metric: WidgetMetric, _ reading: WidgetReading, _ server: WidgetServer) -> Text {
+        switch metric {
+        case .network:
+            guard let network = reading.network else { return Text("Unavailable") }
+            return Text(verbatim: network.incoming + " " + network.outgoing)
+        case .uptime: return Text("↑ \(reading.uptimeText)")
+        case .status: return Text(entry.check(server).label)
+        default: break
+        }
         let value = metric.value(in: reading).map(percent) ?? "—"
         return Text("\(Text(metric.label)) \(value)")
+    }
+
+    // A failed check updates Status, but the other metrics still belong to the last good reading.
+    private func displayDate(_ server: WidgetServer, _ reading: WidgetReading) -> Date {
+        entry.metrics == [.status] ? entry.lastCheck(server) : reading.date
     }
 
     @ViewBuilder
     private func inline(_ server: WidgetServer) -> some View {
         if let metric = entry.metrics.first, let reading = entry.reading(server) {
-            Text("\(server.label) · \(metricText(metric, reading)) · \(reading.date, style: .time)")
+            Text("\(server.label) · \(metricText(metric, reading, server)) · \(displayDate(server, reading), style: .time)")
         } else if entry.isMonitor {
             status(server)
         } else {
@@ -87,7 +100,19 @@ struct ServerWidgetView: View {
     @ViewBuilder
     private func circular(_ server: WidgetServer) -> some View {
         if let metric = entry.metrics.first, let reading = entry.reading(server) {
-            if let value = metric.value(in: reading) {
+            if metric == .network || metric == .uptime || metric == .status {
+                VStack(spacing: 1) {
+                    Image(systemName: metric.icon)
+                    if metric == .network, let network = reading.network {
+                        Text(network.incoming)
+                        Text(network.outgoing)
+                    } else {
+                        metricText(metric, reading, server).lineLimit(2)
+                    }
+                }
+                .font(.caption2.bold())
+                .accessibilityElement(children: .combine)
+            } else if let value = metric.value(in: reading) {
                 Gauge(value: value, in: 0...100) {
                     Image(systemName: metric.icon)
                 } currentValueLabel: {
@@ -102,7 +127,10 @@ struct ServerWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 1) {
-                    if entry.isMonitor {
+                    if entry.check(server) == .failed {
+                        Image(systemName: "exclamationmark.triangle")
+                        Text("Check failed").font(.caption2).lineLimit(2)
+                    } else if entry.isMonitor {
                         Image(systemName: entry.access.allowsStats(at: entry.date) ? "chart.bar" : "lock.fill")
                         Text(server.label).font(.caption2.bold())
                     } else {
@@ -235,19 +263,19 @@ struct ServerWidgetView: View {
             HStack(spacing: 4) {
                 title(server).layoutPriority(1)
                 Spacer(minLength: 0)
-                if family != .systemSmall, let sample = entry.reading(server) { age(sample) }
+                if family != .systemSmall, let sample = entry.reading(server) { age(displayDate(server, sample)) }
             }
             if let reading = entry.reading(server) {
                 let history = entry.readings[server.id] ?? []
                 if family == .systemSmall {
-                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .stacked)
-                    age(reading)
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .stacked, check: entry.check(server))
+                    age(displayDate(server, reading))
                 } else if expanded {
                     if let context = server.context { Text(context).font(.caption).foregroundStyle(.secondary) }
-                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .detail)
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .detail, check: entry.check(server))
                     if entry.metrics.contains(.memory) { details(reading) }
                 } else {
-                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: dense ? .compact : .columns)
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: dense ? .compact : .columns, check: entry.check(server))
                     if !dense && entry.metrics.count == 2 && entry.metrics.contains(.memory) { details(reading) }
                 }
             } else {
@@ -259,11 +287,9 @@ struct ServerWidgetView: View {
 
     private func details(_ reading: WidgetReading) -> some View {
         HStack(spacing: 6) {
-            if let uptime = reading.uptime {
+            if !entry.metrics.contains(.uptime), reading.uptime != nil {
                 Image(systemName: "clock").accessibilityLabel("Uptime")
-                Text(Duration.seconds(min(uptime, 3_155_760_000)).formatted(
-                    .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2)
-                ))
+                Text(reading.uptimeText)
             }
             Spacer(minLength: 0)
             if let total = reading.memoryCapacity {
@@ -287,18 +313,20 @@ struct ServerWidgetView: View {
             if server.name == nil { Label("Locked", systemImage: "lock.fill") }
             else if !server.supportsSSH { Text("Stats unavailable") }
             else if !entry.access.allowsStats(at: entry.date) { Text("Verify Pro in VVTerm") }
+            else if entry.check(server) == .failed { Label("Check failed", systemImage: "exclamationmark.triangle") }
+            else if entry.metrics.contains(.status), entry.failedChecks[server.id] != nil { Text("Unknown") }
             else { Text("Open Stats to update") }
         }
         .font(.caption.weight(.medium))
         .foregroundStyle(.secondary)
     }
 
-    private func age(_ reading: WidgetReading) -> some View {
+    private func age(_ date: Date) -> some View {
         Label {
-            if Calendar.current.isDate(reading.date, inSameDayAs: entry.date) {
-                Text(reading.date, style: .time).monospacedDigit()
+            if Calendar.current.isDate(date, inSameDayAs: entry.date) {
+                Text(date, style: .time).monospacedDigit()
             } else {
-                Text(reading.date, style: .date)
+                Text(date, style: .date)
             }
         } icon: {
             Image(systemName: "clock.arrow.circlepath")

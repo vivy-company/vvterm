@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "Хранилище";
 "Unavailable" = "Недоступно";
+"Online" = "В сети";
+"Check failed" = "Сбой проверки";
+"Status" = "Статус";
+"Network" = "Сеть";
+"Unknown" = "Неизвестно";
+"Failed" = "Не удалось";

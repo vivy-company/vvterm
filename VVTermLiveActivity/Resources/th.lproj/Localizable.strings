@@ -47,3 +47,9 @@
 "GPU" = "GPU";
 "Storage" = "ที่เก็บข้อมูล";
 "Unavailable" = "ไม่พร้อมใช้งาน";
+"Online" = "ออนไลน์";
+"Check failed" = "ตรวจสอบไม่สำเร็จ";
+"Status" = "สถานะ";
+"Network" = "เครือข่าย";
+"Unknown" = "ไม่ทราบ";
+"Failed" = "ล้มเหลว";

@@ -185,7 +185,7 @@ nonisolated struct NetBSDStatsCollector: PlatformStatsCollector {
         return (user, system, idle)
     }
 
-    private func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
+    func parseNetstat(_ output: String) -> (rx: UInt64, tx: UInt64) {
         var totalRx: UInt64 = 0
         var totalTx: UInt64 = 0
 
@@ -200,6 +200,7 @@ nonisolated struct NetBSDStatsCollector: PlatformStatsCollector {
             // NetBSD netstat -ibn format
             if parts.count >= 8 {
                 if let ibytes = UInt64(parts[4]), let obytes = UInt64(parts[6]) {
+                    guard ibytes <= UInt64.max - totalRx, obytes <= UInt64.max - totalTx else { return (0, 0) }
                     totalRx += ibytes
                     totalTx += obytes
                 }
