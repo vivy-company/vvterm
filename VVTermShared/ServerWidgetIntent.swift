@@ -33,17 +33,32 @@ nonisolated struct WidgetServerQuery: EntityStringQuery {
     }
 }
 
-nonisolated enum WidgetMetric: String, AppEnum {
-    case overview, cpu, memory, gpu, storage
+nonisolated enum WidgetMetric: String, AppEntity, CaseIterable {
+    case cpu, memory, gpu, storage
 
+    var id: String { rawValue }
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Metric" }
-    static var caseDisplayRepresentations: [Self: DisplayRepresentation] {
-        [.overview: "CPU + RAM", .cpu: "CPU", .memory: "RAM", .gpu: "GPU", .storage: "Storage"]
+    static var defaultQuery: Query { Query() }
+    var displayRepresentation: DisplayRepresentation {
+        switch self {
+        case .cpu: "CPU"
+        case .memory: "RAM"
+        case .gpu: "GPU"
+        case .storage: "Storage"
+        }
+    }
+
+    struct Query: EntityQuery {
+        func entities(for identifiers: [String]) async throws -> [WidgetMetric] {
+            identifiers.compactMap(WidgetMetric.init(rawValue:))
+        }
+
+        func suggestedEntities() async throws -> [WidgetMetric] { WidgetMetric.allCases }
     }
 
     func value(in sample: WidgetReading) -> Double? {
         switch self {
-        case .overview, .cpu: sample.cpu
+        case .cpu: sample.cpu
         case .memory: sample.memory
         case .gpu: sample.gpu
         case .storage: sample.storage
@@ -54,7 +69,7 @@ nonisolated enum WidgetMetric: String, AppEnum {
 @available(iOS 17, *)
 protocol ServerPickingIntent {
     var servers: [WidgetServer]? { get }
-    var monitorMetric: WidgetMetric? { get }
+    func monitorMetrics(for family: WidgetFamily) -> [WidgetMetric]
 }
 
 // App Intents requires a literal size dictionary on each parameter.
@@ -68,7 +83,7 @@ struct ShortcutWidgetIntent: WidgetConfigurationIntent, ServerPickingIntent {
         .systemExtraLarge: .init(min: 1, max: 6)
     ])
     var servers: [WidgetServer]?
-    var monitorMetric: WidgetMetric? { nil }
+    func monitorMetrics(for family: WidgetFamily) -> [WidgetMetric] { [] }
 }
 
 @available(iOS 17, *)
@@ -81,8 +96,31 @@ struct ServerWidgetIntent: WidgetConfigurationIntent, ServerPickingIntent {
         .systemExtraLarge: .init(min: 1, max: 6)
     ])
     var servers: [WidgetServer]?
-    @Parameter(title: "Metric", default: .overview) var metric: WidgetMetric
-    var monitorMetric: WidgetMetric? { metric }
+
+    @Parameter(title: "Metrics", default: [.cpu, .memory], size: [
+        .accessoryInline: 1, .accessoryCircular: 1, .accessoryRectangular: .init(min: 1, max: 2),
+        .systemSmall: .init(min: 1, max: 2), .systemMedium: .init(min: 1, max: 3),
+        .systemLarge: .init(min: 1, max: 4), .systemExtraLarge: .init(min: 1, max: 4)
+    ])
+    var metrics: [WidgetMetric]
+
+    func monitorMetrics(for family: WidgetFamily) -> [WidgetMetric] {
+        // Resizing can leave a selection from a larger family in the intent.
+        let limit: Int
+        switch family {
+        case .accessoryInline, .accessoryCircular: limit = 1
+        case .accessoryRectangular, .systemSmall: limit = 2
+        case .systemMedium: limit = 3
+        default: limit = WidgetMetric.allCases.count
+        }
+        let requested = metrics.isEmpty ? [.cpu, .memory] : metrics
+        var result: [WidgetMetric] = []
+        for metric in requested where !result.contains(metric) {
+            result.append(metric)
+            if result.count == limit { break }
+        }
+        return result
+    }
 }
 
 @available(iOS 17, *)

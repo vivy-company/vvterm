@@ -42,7 +42,7 @@
 "Add Server" = "Přidat server";
 "Open VVTerm and save a server first." = "Nejprve otevřete VVTerm a uložte server.";
 "Metric" = "Metrika";
-"CPU + RAM" = "CPU + RAM";
+"Metrics" = "Metriky";
 "RAM" = "RAM";
 "GPU" = "GPU";
 "Storage" = "Úložiště";

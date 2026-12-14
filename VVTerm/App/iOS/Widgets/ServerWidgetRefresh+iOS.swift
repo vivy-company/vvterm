@@ -80,8 +80,9 @@ final class ServerWidgetRefresh {
         var result: [UUID: Set<WidgetMetric>] = [:]
         for widget in widgets where widget.kind == VVTermWidgetKind.stats {
             guard let intent = widget.widgetConfigurationIntent(of: ServerWidgetIntent.self) else { continue }
+            let metrics = intent.monitorMetrics(for: widget.family)
             for id in intent.selection(for: widget.family) {
-                result[id, default: []].insert(intent.metric)
+                result[id, default: []].formUnion(metrics)
             }
         }
         return result

@@ -4,7 +4,7 @@ import SwiftUI
 extension WidgetMetric {
     var label: LocalizedStringKey {
         switch self {
-        case .overview, .cpu: "CPU"
+        case .cpu: "CPU"
         case .memory: "RAM"
         case .gpu: "GPU"
         case .storage: "Storage"
@@ -13,7 +13,7 @@ extension WidgetMetric {
 
     var icon: String {
         switch self {
-        case .overview, .cpu: "cpu"
+        case .cpu: "cpu"
         case .memory: "memorychip"
         case .gpu: "display"
         case .storage: "internaldrive"
@@ -22,7 +22,7 @@ extension WidgetMetric {
 
     var color: Color {
         switch self {
-        case .overview, .cpu: .pink
+        case .cpu: .pink
         case .memory: .blue
         case .gpu: .purple
         case .storage: .orange
@@ -32,61 +32,69 @@ extension WidgetMetric {
 
 @available(iOS 17, *)
 struct WidgetMetrics: View {
-    let selection: WidgetMetric
+    let selection: [WidgetMetric]
     enum Layout { case stacked, compact, columns, detail }
     let history: [WidgetReading]
     let sample: WidgetReading
     let layout: Layout
 
     var body: some View {
-        if selection == .overview {
+        if layout == .detail && selection.count == 4 {
+            VStack(spacing: 12) {
+                HStack(spacing: 16) { ForEach(selection.prefix(2)) { chart($0) } }
+                HStack(spacing: 16) { ForEach(selection.suffix(2)) { chart($0) } }
+            }
+        } else {
             let stack = layout == .stacked || layout == .detail
                 ? AnyLayout(VStackLayout(spacing: 5))
-                : AnyLayout(HStackLayout(spacing: 16))
-            stack {
-                chart(.cpu, value: sample.cpu)
-                chart(.memory, value: sample.memory)
-            }
-        } else if let value = selection.value(in: sample) {
-            chart(selection, value: value)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                Label(selection.label, systemImage: selection.icon)
-                    .font(.headline).foregroundStyle(selection.color)
-                Text("Unavailable").font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                : AnyLayout(HStackLayout(spacing: selection.count > 2 ? 10 : 16))
+            stack { ForEach(selection) { chart($0) } }
         }
     }
 
-    private func chart(_ metric: WidgetMetric, value: Double) -> some View {
+    private func chart(_ metric: WidgetMetric) -> some View {
         let color = metric.color
-        let compact = layout == .compact || (layout == .stacked && selection == .overview)
-        let points = history.compactMap { item in metric.value(in: item).map { (item.date, $0) } }
-        let axes = compact ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 3))
-        let labelLayout = compact
+        let narrow = selection.count > 2 && (layout == .columns || layout == .compact)
+        let sideways = (layout == .compact && !narrow) || (layout == .stacked && selection.count > 1)
+        let axes = sideways ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 3))
+        let labelLayout = sideways || narrow
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(spacing: 4))
+        let size: Font.TextStyle = sideways || layout == .compact ? .headline : (selection.count == 1 ? .title : .title2)
         return axes {
             labelLayout {
                 HStack(spacing: 3) {
                     Image(systemName: metric.icon).widgetAccentable()
                     Text(metric.label)
                 }
-                .font(compact ? .caption2.bold() : .caption.bold())
+                .font(sideways || narrow ? .caption2.bold() : .caption.bold())
                 .foregroundStyle(color)
-                if !compact { Spacer(minLength: 0) }
-                Text(value / 100, format: .percent.precision(.fractionLength(0)))
-                    .font(.system(compact ? .headline : (selection == .overview ? .title2 : .title), design: .rounded, weight: .bold))
-                    .monospacedDigit()
+                if !sideways && !narrow { Spacer(minLength: 0) }
+                if let value = metric.value(in: sample) {
+                    Text(value / 100, format: .percent.precision(.fractionLength(0)))
+                        .font(.system(size, design: .rounded, weight: .bold))
+                        .monospacedDigit()
+                } else {
+                    Text("—").font(.headline).foregroundStyle(.secondary)
+                        .accessibilityLabel("Unavailable")
+                }
             }
-            .frame(width: compact ? 55 : nil, alignment: .leading)
+            .frame(width: sideways ? 55 : nil, alignment: .leading)
+            .frame(maxWidth: narrow ? .infinity : nil, alignment: .leading)
             .layoutPriority(1)
-            if points.count >= 2 {
-                trend(points, color: color)
+            if let value = metric.value(in: sample) {
+                let points = history.compactMap { item in metric.value(in: item).map { (item.date, $0) } }
+                if points.count >= 2 {
+                    trend(points, color: color)
+                } else {
+                    MiniMeter(value: value / 100, color: color, track: color.opacity(0.16))
+                        .frame(maxHeight: .infinity)
+                }
+            } else if selection.count == 1 {
+                Text("Unavailable").font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             } else {
-                MiniMeter(value: value / 100, color: color, track: color.opacity(0.16))
-                    .frame(maxHeight: .infinity)
+                Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

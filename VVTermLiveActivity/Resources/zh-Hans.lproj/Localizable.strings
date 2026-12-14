@@ -42,7 +42,7 @@
 "Add Server" = "添加服务器";
 "Open VVTerm and save a server first." = "请先打开 VVTerm 并保存服务器。";
 "Metric" = "指标";
-"CPU + RAM" = "CPU + RAM";
+"Metrics" = "指标";
 "RAM" = "RAM";
 "GPU" = "GPU";
 "Storage" = "存储";

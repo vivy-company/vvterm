@@ -42,7 +42,7 @@
 "Add Server" = "Thêm máy chủ";
 "Open VVTerm and save a server first." = "Mở VVTerm và lưu máy chủ trước.";
 "Metric" = "Chỉ số";
-"CPU + RAM" = "CPU + RAM";
+"Metrics" = "Chỉ số";
 "RAM" = "RAM";
 "GPU" = "GPU";
 "Storage" = "Lưu trữ";

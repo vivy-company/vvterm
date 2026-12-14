@@ -42,7 +42,7 @@
 "Add Server" = "Дадаць сервер";
 "Open VVTerm and save a server first." = "Адкрыйце VVTerm і захавайце сервер.";
 "Metric" = "Паказчык";
-"CPU + RAM" = "CPU + RAM";
+"Metrics" = "Паказчыкі";
 "RAM" = "RAM";
 "GPU" = "GPU";
 "Storage" = "Сховішча";

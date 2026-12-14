@@ -167,11 +167,38 @@ struct ServerWidgetTests {
         #expect(WidgetReading(stats: stats, now: Date()) == nil)
     }
 
+    @Test func metricPickerAllowsIndependentCombinationsAndLimitsEachSize() async throws {
+        guard #available(iOS 17, *) else { return }
+        let intent = ServerWidgetIntent()
+        #expect(ShortcutWidgetIntent().monitorMetrics(for: .systemLarge).isEmpty)
+        #expect(intent.monitorMetrics(for: .systemSmall) == [.cpu, .memory])
+        #expect(intent.monitorMetrics(for: .accessoryCircular) == [.cpu])
+        let query = WidgetMetric.defaultQuery
+        let options = try await query.suggestedEntities()
+        #expect(options == [.cpu, .memory, .gpu, .storage])
+        intent.metrics = try await query.entities(for: ["gpu", "gpu", "storage", "unknown", "memory", "cpu"])
+        for (family, limit) in [(WidgetFamily.accessoryCircular, 1), (.accessoryInline, 1),
+                                (.accessoryRectangular, 2), (.systemSmall, 2), (.systemMedium, 3),
+                                (.systemLarge, 4), (.systemExtraLarge, 4)] {
+            let expected: [WidgetMetric] = [.gpu, .storage, .memory, .cpu]
+            #expect(intent.monitorMetrics(for: family) == Array(expected.prefix(limit)))
+        }
+        for first in options {
+            intent.metrics = [first]
+            #expect(intent.monitorMetrics(for: .systemSmall) == [first])
+            for second in options where second != first {
+                intent.metrics = [first, second]
+                #expect(intent.monitorMetrics(for: .systemSmall) == [first, second])
+            }
+        }
+        intent.metrics = []
+        #expect(intent.monitorMetrics(for: .systemSmall) == [.cpu, .memory])
+    }
+
     @Test func monitorMetricsUseTheSystemDriveAndBusiestReportedGPU() throws {
         guard #available(iOS 17, *) else { return }
         let monitor = ServerWidgetIntent()
-        #expect(monitor.monitorMetric == .overview)
-        #expect(ShortcutWidgetIntent().monitorMetric == nil)
+        monitor.metrics = [.storage, .gpu]
         var stats = ServerStats()
         stats.memoryTotal = 400
         stats.memoryUsed = 100
@@ -188,10 +215,8 @@ struct ServerWidgetTests {
             stats.volumes = [VolumeInfo(mountPoint: "/mnt", used: 90, total: 100),
                              VolumeInfo(mountPoint: drive, used: 60, total: 100)]
             let reading = try #require(WidgetReading(stats: stats, now: Date()))
-            monitor.metric = .storage
-            #expect(monitor.monitorMetric?.value(in: reading) == 60)
-            monitor.metric = .gpu
-            #expect(monitor.monitorMetric?.value(in: reading) == 72)
+            let values = monitor.monitorMetrics(for: .systemSmall).compactMap { $0.value(in: reading) }
+            #expect(values == [60, 72])
         }
     }
 

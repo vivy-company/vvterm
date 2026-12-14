@@ -8,7 +8,7 @@ struct WidgetSetupView: View {
     let entry: ServerWidgetEntry
     private var locked: Bool { entry.needsPro }
 
-    private var color: Color { locked ? .purple : (entry.metric != nil ? .blue : .mint) }
+    private var color: Color { locked ? .purple : (entry.isMonitor ? .blue : .mint) }
     private var icon: String { locked ? "lock.fill" : "server.rack" }
     private var title: LocalizedStringKey {
         if !locked { return entry.needsFirstServer ? "Add Server" : "Choose servers" }

@@ -7,9 +7,8 @@ struct ServerWidgetView: View {
     let entry: ServerWidgetEntry
     @Environment(\.widgetFamily) private var family
 
-    private var tint: Color { entry.metric?.color ?? .mint }
-    private var metric: WidgetMetric { entry.metric ?? .overview }
-    private var symbol: String { entry.metric != nil ? "chart.bar.fill" : "terminal.fill" }
+    private var tint: Color { entry.metrics.first?.color ?? .mint }
+    private var symbol: String { entry.isMonitor ? "chart.bar.fill" : "terminal.fill" }
 
     private var isPortrait: Bool {
         #if compiler(>=6.4)
@@ -33,13 +32,13 @@ struct ServerWidgetView: View {
                 case .accessoryRectangular:
                     VStack(alignment: .leading, spacing: 1) {
                         title(first)
-                        if entry.metric == nil {
+                        if !entry.isMonitor {
                             HStack(spacing: 10) { links(first) }
                         } else if let reading = entry.reading(first) {
-                            if metric == .overview {
-                                Text("CPU \(percent(reading.cpu)) · RAM \(percent(reading.memory))")
-                            } else {
-                                metricText(reading)
+                            HStack(spacing: 6) {
+                                ForEach(entry.metrics) { metric in
+                                    metricText(metric, reading)
+                                }
                             }
                             age(reading)
                         } else {
@@ -65,20 +64,20 @@ struct ServerWidgetView: View {
     }
 
     private func url(_ server: WidgetServer) -> URL? {
-        let destination: ServerWidgetRoute.Destination = entry.metric != nil && server.supportsSSH ? .stats : .terminal
+        let destination: ServerWidgetRoute.Destination = entry.isMonitor && server.supportsSSH ? .stats : .terminal
         return ServerWidgetRoute(id: server.id, destination: destination).url
     }
 
-    private func metricText(_ reading: WidgetReading) -> Text {
+    private func metricText(_ metric: WidgetMetric, _ reading: WidgetReading) -> Text {
         let value = metric.value(in: reading).map(percent) ?? "—"
         return Text("\(Text(metric.label)) \(value)")
     }
 
     @ViewBuilder
     private func inline(_ server: WidgetServer) -> some View {
-        if let reading = entry.reading(server) {
-            Text("\(server.label) · \(metricText(reading)) · \(reading.date, style: .time)")
-        } else if entry.metric != nil {
+        if let metric = entry.metrics.first, let reading = entry.reading(server) {
+            Text("\(server.label) · \(metricText(metric, reading)) · \(reading.date, style: .time)")
+        } else if entry.isMonitor {
             status(server)
         } else {
             Label(server.label, systemImage: symbol)
@@ -87,7 +86,7 @@ struct ServerWidgetView: View {
 
     @ViewBuilder
     private func circular(_ server: WidgetServer) -> some View {
-        if let reading = entry.reading(server) {
+        if let metric = entry.metrics.first, let reading = entry.reading(server) {
             if let value = metric.value(in: reading) {
                 Gauge(value: value, in: 0...100) {
                     Image(systemName: metric.icon)
@@ -103,7 +102,7 @@ struct ServerWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 1) {
-                    if entry.metric != nil {
+                    if entry.isMonitor {
                         Image(systemName: entry.access.allowsStats(at: entry.date) ? "chart.bar" : "lock.fill")
                         Text(server.label).font(.caption2.bold())
                     } else {
@@ -117,7 +116,7 @@ struct ServerWidgetView: View {
 
     @ViewBuilder
     private func small(_ server: WidgetServer) -> some View {
-        if entry.metric != nil {
+        if entry.isMonitor {
             stats(server)
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -144,7 +143,7 @@ struct ServerWidgetView: View {
                 HStack(spacing: 16) {
                     ForEach(entry.servers.dropFirst(row).prefix(columns)) { server in
                         if let url = url(server) {
-                            if entry.metric != nil {
+                            if entry.isMonitor {
                                 Link(destination: url) { stats(server) }
                             } else {
                                 shortcuts(server)
@@ -241,15 +240,15 @@ struct ServerWidgetView: View {
             if let reading = entry.reading(server) {
                 let history = entry.readings[server.id] ?? []
                 if family == .systemSmall {
-                    WidgetMetrics(selection: metric, history: history, sample: reading, layout: .stacked)
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .stacked)
                     age(reading)
                 } else if expanded {
                     if let context = server.context { Text(context).font(.caption).foregroundStyle(.secondary) }
-                    WidgetMetrics(selection: metric, history: history, sample: reading, layout: .detail)
-                    if metric == .overview { details(reading) }
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: .detail)
+                    if entry.metrics.contains(.memory) { details(reading) }
                 } else {
-                    WidgetMetrics(selection: metric, history: history, sample: reading, layout: dense ? .compact : .columns)
-                    if !dense && metric == .overview { details(reading) }
+                    WidgetMetrics(selection: entry.metrics, history: history, sample: reading, layout: dense ? .compact : .columns)
+                    if !dense && entry.metrics.count == 2 && entry.metrics.contains(.memory) { details(reading) }
                 }
             } else {
                 status(server).frame(maxHeight: .infinity, alignment: .center)

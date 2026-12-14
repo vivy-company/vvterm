@@ -42,7 +42,7 @@
 "Add Server" = "서버 추가";
 "Open VVTerm and save a server first." = "먼저 VVTerm에서 서버를 저장하세요.";
 "Metric" = "측정 항목";
-"CPU + RAM" = "CPU + RAM";
+"Metrics" = "측정 항목";
 "RAM" = "RAM";
 "GPU" = "GPU";
 "Storage" = "저장소";
