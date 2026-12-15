@@ -8,7 +8,19 @@ extension TerminalKeyboardLifecycleUITests {
         let terminal = waitForTerminal(in: app)
         terminal.tap()
         let diagnostics = app.staticTexts["vvterm.keyboardTest.diagnostics"]
+        wait(
+            for: diagnostics,
+            labelContaining: "softwareInputActive=true",
+            timeout: 5,
+            diagnostics: diagnosticsText(in: app)
+        )
         app.buttons["vvterm.keyboardTest.geometry.docked"].tap()
+        wait(
+            for: diagnostics,
+            labelContaining: "keyboardPresentation=docked",
+            timeout: 5,
+            diagnostics: diagnosticsText(in: app)
+        )
         wait(
             for: diagnostics,
             labelContaining: "accessoryAttached=true",
@@ -47,6 +59,12 @@ extension TerminalKeyboardLifecycleUITests {
         wait(
             for: diagnostics,
             labelContaining: "reconnect=connected",
+            timeout: 5,
+            diagnostics: diagnosticsText(in: app)
+        )
+        wait(
+            for: diagnostics,
+            labelContaining: "keyboardPresentation=docked",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )

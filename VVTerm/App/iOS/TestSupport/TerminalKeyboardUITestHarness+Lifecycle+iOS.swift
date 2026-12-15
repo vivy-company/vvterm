@@ -85,9 +85,7 @@ extension TerminalKeyboardUITestHarness {
             contentObscured: contentObscured
         ) {
         case .activate:
-            manager.keyboardCoordinator.setActivePane(Self.paneId)
-            manager.keyboardCoordinator.setViewActive(true)
-            manager.keyboardCoordinator.activeTerminalSceneDidActivate(for: Self.paneId)
+            activateTerminalInput()
         case .suspend:
             manager.keyboardCoordinator.activeTerminalSceneWillDeactivate(for: Self.paneId)
         case .deactivate:
@@ -189,16 +187,20 @@ extension TerminalKeyboardUITestHarness {
     func resumeLifecycleHarnessAfterForeground() {
         guard terminalReady else { return }
         terminalView?.resumeRendering()
+        activateTerminalInput()
+        lifecycleStatus = .connected
+    }
+
+    private func activateTerminalInput() {
         tabManager.keyboardCoordinator.setActivePane(Self.paneId)
         tabManager.keyboardCoordinator.setViewActive(true)
+        tabManager.keyboardCoordinator.activeTerminalSceneDidActivate(for: Self.paneId)
+        // Suspension clears the observed frame. The coordinator accepts the
+        // simulated replacement only after the scene becomes active.
         if simulatesKeyboardFrames {
             tabManager.keyboardCoordinator
                 .keyboardUITestSetSoftwareKeyboardEndFrame(keyboardFrame)
         }
-        tabManager.keyboardCoordinator.activeTerminalSceneDidActivate(
-            for: Self.paneId
-        )
-        lifecycleStatus = .connected
     }
 
     func keyboardAvoidanceDiagnostics(for terminal: GhosttyTerminalView) -> String {
