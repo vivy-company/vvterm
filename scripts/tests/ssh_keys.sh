@@ -55,4 +55,9 @@ for key in ["composite", "imported", "ed25519", "rsa4096", "repaired", "ecdsa", 
 check("composite", "requirePostQuantum", hybrid, hybrid)
 check("ed25519", "automatic", classic, classic)
 check("ed25519", "requirePostQuantum", classic, "reject")
+for legacy in ["diffie-hellman-group14-sha1", "diffie-hellman-group-exchange-sha1"]:
+    check("ed25519", "automatic", legacy, legacy)
+    check("ed25519", "automatic", legacy + "," + classic, classic)
+    check("ed25519", "requirePostQuantum", legacy, "reject")
+check("ed25519", "automatic", "diffie-hellman-group1-sha1", "reject")
 PY

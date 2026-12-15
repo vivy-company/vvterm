@@ -436,6 +436,7 @@ build_libssh2_macos() {
         -DCMAKE_OSX_DEPLOYMENT_TARGET=${MACOS_DEPLOYMENT_TARGET} \
         -DCMAKE_INSTALL_PREFIX="${VENDOR_SSH}/macos" \
         -DOPENSSL_ROOT_DIR="${BUILD_DIR_SSH}/openssl-macos" \
+        -DCMAKE_C_FLAGS="-DLIBSSH2_KEX_SHA1_ENABLE" \
         -DCMAKE_BUILD_TYPE=Release \
         -DLIBSSH2_USE_PKGCONFIG=OFF \
         -DLIBSSH2_BUILD_DOCS=OFF \
@@ -472,6 +473,7 @@ build_libssh2_ios() {
         -DOPENSSL_INCLUDE_DIR="${BUILD_DIR_SSH}/openssl-ios/include" \
         -DOPENSSL_CRYPTO_LIBRARY="${BUILD_DIR_SSH}/openssl-ios/lib/libcrypto.a" \
         -DOPENSSL_SSL_LIBRARY="${BUILD_DIR_SSH}/openssl-ios/lib/libssl.a" \
+        -DCMAKE_C_FLAGS="-DLIBSSH2_KEX_SHA1_ENABLE" \
         -DCMAKE_BUILD_TYPE=Release \
         -DLIBSSH2_USE_PKGCONFIG=OFF \
         -DLIBSSH2_BUILD_DOCS=OFF \
@@ -508,6 +510,7 @@ build_libssh2_simulator() {
         -DOPENSSL_INCLUDE_DIR="${BUILD_DIR_SSH}/openssl-simulator/include" \
         -DOPENSSL_CRYPTO_LIBRARY="${BUILD_DIR_SSH}/openssl-simulator/lib/libcrypto.a" \
         -DOPENSSL_SSL_LIBRARY="${BUILD_DIR_SSH}/openssl-simulator/lib/libssl.a" \
+        -DCMAKE_C_FLAGS="-DLIBSSH2_KEX_SHA1_ENABLE" \
         -DCMAKE_BUILD_TYPE=Release \
         -DLIBSSH2_USE_PKGCONFIG=OFF \
         -DLIBSSH2_BUILD_DOCS=OFF \

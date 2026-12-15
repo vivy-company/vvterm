@@ -92,6 +92,22 @@ struct SSHRuntimeSettingsTests {
     }
 
     @Test
+    func automaticOnlyOffersLegacyExchangeLast() throws {
+        let legacy = ["diffie-hellman-group14-sha1", "diffie-hellman-group-exchange-sha1"]
+        let automatic = SSHKeyExchangePolicy.automatic
+        let strict = SSHKeyExchangePolicy.requirePostQuantum
+        let methods = automatic.preferences.components(separatedBy: ",")
+        #expect(Array(methods.suffix(legacy.count)) == legacy)
+        #expect(methods.filter { $0.hasSuffix("-sha1") } == legacy)
+        #expect(!strict.preferences.contains("sha1"))
+        for method in legacy {
+            #expect(try !automatic.isHybrid(method))
+            #expect(throws: SSHError.self) { try strict.isHybrid(method) }
+        }
+        #expect(throws: SSHError.self) { try automatic.isHybrid("diffie-hellman-group1-sha1") }
+    }
+
+    @Test
     func strictKeyExchangeIsIndependentOfKeepAlive() {
         withDefaults { defaults in
             #expect(SSHRuntimeSettings(defaults: defaults).keyExchange == .automatic)

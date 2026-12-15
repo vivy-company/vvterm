@@ -58,6 +58,12 @@ It limits bcrypt to 1,024 rounds and disables external key providers.
 The app uses libssh2 for SSH transport. On a Mac with OpenSSH 10.6 or later,
 run `bash scripts/tests/ssh_keys.sh` to test keys and SFTP with a local server.
 
+Automatic SSH key exchange prefers hybrid methods. For older servers it offers
+`diffie-hellman-group14-sha1` and then `diffie-hellman-group-exchange-sha1` last.
+Both require at least 2,048 bits. This compatibility trade-off uses deprecated
+SHA-1 for key exchange only. Group 1, SHA-1 signatures and SHA-1 MACs remain
+disabled. **Require post-quantum** accepts only hybrid methods.
+
 ## Project Structure
 
 ```text
