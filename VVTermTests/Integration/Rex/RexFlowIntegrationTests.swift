@@ -132,6 +132,39 @@ struct RexFlowIntegrationTests {
         await other.close()
     }
 
+    @Test func attachingToAnOwnedTerminalUsesLocalGeometryAndKeepsItForHandback() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
+        let endpoint = try RexEndpoint.direct(host: path, port: 443)
+        let host = try await RexEndpoint.connect(endpoint)
+        let block = try await host.create().terminal
+        try await host.attach(block.sessionID)
+        _ = try await host.claim(block, mode: .take)
+        try await host.resize(block, columns: 160, rows: 48)
+
+        let client = try await RexEndpoint.connect(endpoint)
+        let runtime = try RexTerminalRuntime(client: client, block: block, ownership: .external)
+        let pixels = try #require(TerminalPixelSize(width: 640, height: 480))
+        _ = try await runtime.start(columns: 80, rows: 24, pixelSize: pixels)
+        let attached = try await host.call(.terminalSize, on: block).payload
+        #expect(attached["owner"]?.string == client.welcome.clientID)
+        #expect(attached["columns"] == 80 && attached["rows"] == 24)
+        #expect(attached["cell_width_px"] == 8 && attached["cell_height_px"] == 20)
+        try await runtime.resize(columns: 72, rows: 30, pixelSize: nil)
+        let resized = try await host.call(.terminalSize, on: block).payload
+        #expect(resized["columns"] == 72 && resized["rows"] == 30)
+
+        _ = try await host.claim(block, mode: .take)
+        try await runtime.resize(columns: 90, rows: 25, pixelSize: nil)
+        let shared = try await host.call(.terminalSize, on: block).payload
+        #expect(shared["columns"] == 160 && shared["rows"] == 48)
+        try await host.release(block)
+        let returned = try await host.call(.terminalSize, on: block).payload
+        #expect(returned["columns"] == 90 && returned["rows"] == 25)
+        await runtime.close()
+        try await host.destroy(block.sessionID)
+        await host.close()
+    }
+
     @Test func createWriteResizeDetachAndRestore() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["SWIFT_REX_TEST_SOCKET"])
         let endpoint = try RexEndpoint.direct(host: path, port: 443)

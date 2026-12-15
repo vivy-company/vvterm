@@ -48,7 +48,11 @@ actor RexTerminalRuntime {
             } catch RexError.server(_, 404, _) {
                 throw RexConnectionError.missingBlock
             }
+            // Rex remembers each client's size. Take control only on attach so
+            // background layout changes cannot take it back from a newer client.
             try await resize(columns: columns, rows: rows, pixelSize: pixelSize)
+            let owner = try await client.claim(block, mode: .take)
+            guard let owner, owner == client.welcome.clientID else { throw RexError.invalidMessage }
             let source = try await client.terminal(block)
             stream = source
             var complete = false
@@ -155,8 +159,6 @@ actor RexTerminalRuntime {
 
     func resize(columns: Int, rows: Int, pixelSize: TerminalPixelSize?) async throws {
         guard (1...65535).contains(columns), (1...65535).contains(rows) else { throw RexError.invalidArgument }
-        let owner = try await client.claim(block, mode: .request)
-        guard let owner, owner == client.welcome.clientID else { return }
         let width = (pixelSize?.width ?? 0) / columns
         let height = (pixelSize?.height ?? 0) / rows
         let valid = (1...65535).contains(width) && (1...65535).contains(height)
