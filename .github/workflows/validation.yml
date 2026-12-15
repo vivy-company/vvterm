@@ -88,13 +88,17 @@ jobs:
           device=$(xcrun simctl list devices available -j | jq -er '
             [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
               | select(.name | startswith("iPhone"))] | last | .udid')
+          args=(
+            -project VVTerm.xcodeproj -scheme VVTerm
+            -destination "platform=iOS Simulator,id=$device" -onlyUsePackageVersionsFromResolvedFile
+            -parallel-testing-enabled NO
+            -only-testing:VVTermTests/TerminalKeyboardRouteActivationPolicyTests
+            -only-testing:VVTermTests/TerminalKeyboardCoordinatorTests
+            -only-testing:VVTermTests/TerminalTabManagerDependencyIsolationTests
+            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesResponderAndAccessoryWhileTyping
+            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesUserHiddenKeyboardIntent
+          )
+          # Keep the simulator off while the runner compiles both test bundles.
+          xcodebuild "${args[@]}" build-for-testing
           xcrun simctl bootstatus "$device" -b
-          xcodebuild -project VVTerm.xcodeproj -scheme VVTerm \
-            -destination "platform=iOS Simulator,id=$device" -onlyUsePackageVersionsFromResolvedFile \
-            -parallel-testing-enabled NO \
-            -only-testing:VVTermTests/TerminalKeyboardRouteActivationPolicyTests \
-            -only-testing:VVTermTests/TerminalKeyboardCoordinatorTests \
-            -only-testing:VVTermTests/TerminalTabManagerDependencyIsolationTests \
-            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesResponderAndAccessoryWhileTyping \
-            -only-testing:VVTermUITests/TerminalKeyboardLifecycleUITests/testTemporarySystemOverlayPreservesUserHiddenKeyboardIntent \
-            test
+          xcodebuild "${args[@]}" test-without-building
