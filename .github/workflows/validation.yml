@@ -45,7 +45,8 @@ jobs:
         run: python3 -B scripts/check_localizations.py
 
   tests:
-    runs-on: macos-latest
+    # Xcode 26 cannot compile the Draft Icon Composer document.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
