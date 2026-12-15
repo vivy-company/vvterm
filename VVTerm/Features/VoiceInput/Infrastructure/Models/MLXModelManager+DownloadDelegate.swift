@@ -31,16 +31,9 @@ extension MLXModelManager {
             return
         }
         do {
-            try MLXModelFileVerifier.verify(
-                location,
-                expectedBytes: item.expectedBytes,
-                sha256: item.sha256
-            )
-            if FileManager.default.fileExists(atPath: item.destination.path) {
-                try FileManager.default.removeItem(at: item.destination)
-            }
+            // URLSession removes the temporary file when this callback returns.
             try FileManager.default.moveItem(at: location, to: item.destination)
-            completeActiveFile(taskIdentifier: downloadTask.taskIdentifier, result: .success(item.destination))
+            completeActiveFile(taskIdentifier: downloadTask.taskIdentifier, result: .success(()))
         } catch {
             completeActiveFile(taskIdentifier: downloadTask.taskIdentifier, result: .failure(error))
         }

@@ -194,7 +194,7 @@ final class MLXModelManager: NSObject, ObservableObject, @preconcurrency URLSess
         session = URLSession(
             configuration: sessionLifecycle.configuration,
             delegate: self,
-            delegateQueue: nil
+            delegateQueue: .main
         )
     }
 
@@ -204,11 +204,16 @@ final class MLXModelManager: NSObject, ObservableObject, @preconcurrency URLSess
         }
     }
 
-    struct DownloadItem {
+    nonisolated struct DownloadItem: Sendable {
         let url: URL
         let destination: URL
         let expectedBytes: Int64
         let sha256: String
+
+        @concurrent
+        func verify() async throws {
+            try MLXModelFileVerifier.verify(destination, expectedBytes: expectedBytes, sha256: sha256)
+        }
     }
 
     struct DownloadContext {
@@ -221,7 +226,7 @@ final class MLXModelManager: NSObject, ObservableObject, @preconcurrency URLSess
     struct ActiveFileDownload {
         let task: URLSessionDownloadTask
         let item: DownloadItem
-        let continuation: CheckedContinuation<URL, Error>
+        let continuation: CheckedContinuation<Void, Error>
     }
 
     var modelDirectory: URL {

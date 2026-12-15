@@ -63,6 +63,9 @@ extension MLXModelManager {
             for item in items {
                 currentFileBytes = 0
                 try await download(item, operationID: operationID)
+                guard operationState.isActive(operationID: operationID) else { return }
+                try await item.verify()
+                guard operationState.isActive(operationID: operationID) else { return }
                 completedBytes = Self.addingBytes(completedBytes, item.expectedBytes)
             }
 
@@ -258,7 +261,7 @@ extension MLXModelManager {
         guard let session else { throw CancellationError() }
         let task = session.downloadTask(with: item.url)
 
-        _ = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             guard operationState.beginTask(
                 operationID: operationID,
                 taskIdentifier: task.taskIdentifier
@@ -312,7 +315,7 @@ extension MLXModelManager {
 
     func completeActiveFile(
         taskIdentifier: Int,
-        result: Result<URL, Error>
+        result: Result<Void, Error>
     ) {
         guard operationState.accepts(taskIdentifier: taskIdentifier),
               let activeFile,
