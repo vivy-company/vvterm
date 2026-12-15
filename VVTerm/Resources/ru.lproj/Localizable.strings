@@ -2361,3 +2361,16 @@
 "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Для сохранения сеансов Rex нужен совместимый с POSIX хост SSH с командой rex или прямое подключение к Rex.";
 "Rex requires UTF-8 terminal input." = "Для Rex требуется ввод в терминал в кодировке UTF-8.";
 "Untitled session" = "Сеанс без названия";
+
+/* App icons */
+"App icons" = "Значки приложения";
+"App Icon" = "Значок приложения";
+"Choose…" = "Выбрать…";
+"The Dock shows this icon while VVTerm is running." = "Этот значок отображается в Dock, пока запущен VVTerm.";
+"Could not change the app icon." = "Не удалось изменить значок приложения.";
+"Keycaps" = "Клавиши";
+"Cats" = "Коты";
+"Night" = "Ночь";
+"Tinted" = "Оттенок";
+"Preview only. Your Home Screen controls the icon style and tint." = "Только предпросмотр. Стиль и оттенок значка зависят от настроек экрана «Домой».";
+"Preview only. The Dock follows the Mac appearance." = "Только предпросмотр. Dock использует оформление Mac.";

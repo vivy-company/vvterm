@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><radialGradient id="halo"><stop offset="0%" stop-color="#32bc84" stop-opacity="0.18"/><stop offset="100%" stop-color="#32bc84" stop-opacity="0"/></radialGradient></defs><g fill="url(#halo)"><ellipse cx="541" cy="524" rx="444" ry="438"/></g>
+</svg>

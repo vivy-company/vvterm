@@ -25,6 +25,8 @@ struct AppearanceLanguageSettingsView: View {
                 AppearancePickerView(selection: $appearanceMode)
                     .frame(maxWidth: .infinity)
             }
+
+            AppIconSettingsSection()
         }
         .formStyle(.grouped)
         .adaptiveSoftScrollEdges()

@@ -2360,3 +2360,16 @@
 "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection.";
 "Rex requires UTF-8 terminal input." = "Rex requires UTF-8 terminal input.";
 "Untitled session" = "Untitled session";
+
+/* App icons */
+"App icons" = "App icons";
+"App Icon" = "App Icon";
+"Choose…" = "Choose…";
+"The Dock shows this icon while VVTerm is running." = "The Dock shows this icon while VVTerm is running.";
+"Could not change the app icon." = "Could not change the app icon.";
+"Keycaps" = "Keycaps";
+"Cats" = "Cats";
+"Night" = "Night";
+"Tinted" = "Tinted";
+"Preview only. Your Home Screen controls the icon style and tint." = "Preview only. Your Home Screen controls the icon style and tint.";
+"Preview only. The Dock follows the Mac appearance." = "Preview only. The Dock follows the Mac appearance.";

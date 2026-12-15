@@ -108,6 +108,7 @@ struct ProSettingsView: View {
             SettingsContentRow(title: "File tabs", icon: .fileTabs, value: Text("Unlimited"))
             SettingsContentRow(title: "Custom actions", icon: .customActions, value: Text("Unlimited"))
             SettingsContentRow(title: "Radial Control", icon: .radialControl, value: Text("Included"))
+            SettingsContentRow(title: "App icons", icon: .appIcons, value: Text(AppIcon.allCases.count, format: .number))
             SettingsContentRow(title: "Custom Fonts", icon: .fonts, value: Text("Included"))
             SettingsContentRow(title: "Split panes", icon: .splitPanes, value: Text("Included"))
             SettingsContentRow(title: "Docker monitoring", icon: .docker, value: Text("Included"))

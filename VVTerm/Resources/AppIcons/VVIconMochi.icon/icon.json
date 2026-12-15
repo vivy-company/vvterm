@@ -1,0 +1,151 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:1.00000,0.84706,0.54510,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.18824,0.14118,0.14510,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Expression",
+      "layers": [
+        {
+          "name": "Emote",
+          "image-name": "Emote.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.28235,0.20000,0.20784,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.28235,0.20000,0.20784,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.13333,0.13333,0.13333,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        },
+        {
+          "name": "Cheeks",
+          "image-name": "Cheeks.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.69412,0.67059,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,0.69412,0.67059,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.73725,0.73725,0.73725,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Kitten",
+      "layers": [
+        {
+          "name": "Outline",
+          "image-name": "Outline.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.28235,0.20000,0.20784,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.28235,0.20000,0.20784,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.13333,0.13333,0.13333,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        },
+        {
+          "name": "Kitten",
+          "image-name": "Kitten.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.99608,0.98039,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,0.99608,0.98039,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.09
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:0.95294,0.94510,0.92549,1.00000"
+      }
+    },
+    {
+      "value": {
+        "solid": "extended-srgb:0.08235,0.08235,0.09804,1.00000"
+      },
+      "appearance": "dark"
+    },
+    {
+      "value": {
+        "solid": "extended-srgb:0.06275,0.06275,0.06275,1.00000"
+      },
+      "appearance": "tinted"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Prompt",
+      "layers": [
+        {
+          "image-name": "Angle.svg",
+          "name": "Angle",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.14118,0.14902,0.16078,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.69804,0.45882,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:0.93333,0.93333,0.93333,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.25
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.036
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.032,
+        "strength": 0.85
+      }
+    },
+    {
+      "name": "Cursor",
+      "layers": [
+        {
+          "image-name": "Tail.svg",
+          "name": "Tail",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.14118,0.14902,0.16078,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.96471,0.92157,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.25
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.045
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.032,
+        "strength": 0.85
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

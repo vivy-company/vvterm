@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g transform="translate(512 512) rotate(10) scale(1 .96) translate(-512 -523)"><defs><linearGradient id="light" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.56"/><stop offset="28%" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="60%" stop-color="#ffffff" stop-opacity="0.02"/><stop offset="90%" stop-color="#ffffff" stop-opacity="0.15"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.52"/></linearGradient></defs><g fill="url(#light)"><circle cx="512" cy="460" r="320"/></g></g>
+</svg>

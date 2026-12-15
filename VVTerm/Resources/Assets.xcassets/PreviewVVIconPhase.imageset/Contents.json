@@ -1,0 +1,7 @@
+{
+  "images": [
+    { "idiom": "universal", "filename": "Default.png" },
+    { "idiom": "universal", "filename": "Dark.png", "appearances": [{ "appearance": "luminosity", "value": "dark" }] }
+  ],
+  "info": { "author": "xcode", "version": 1 }
+}

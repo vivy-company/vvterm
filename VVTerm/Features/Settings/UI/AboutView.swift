@@ -4,11 +4,9 @@
 //
 
 import SwiftUI
-#if os(macOS)
-import AppKit
-#endif
 
 struct AboutView: View {
+    @ObservedObject var appIconSettings: AppIconSettings
     @State private var isShowingOpenSourceLicenses = false
 
     private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1"
@@ -18,11 +16,10 @@ struct AboutView: View {
         VStack(spacing: 0) {
             // App icon and name
             VStack(spacing: 12) {
-                appIcon
+                Image(appIconSettings.selected.previewName)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 96, height: 96)
-                    .cornerRadius(18)
                     .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
 
                 Text("VVTerm")
@@ -105,20 +102,6 @@ struct AboutView: View {
             OpenSourceLicensesView()
         }
     }
-
-    private var appIcon: Image {
-        #if os(macOS)
-        if let nsImage = NSImage(named: "AppIcon") {
-            return Image(nsImage: nsImage)
-        }
-        return Image(systemName: "terminal")
-        #else
-        if let uiImage = UIImage(named: "AppIcon") {
-            return Image(uiImage: uiImage)
-        }
-        return Image(systemName: "terminal")
-        #endif
-    }
 }
 
 private struct LinkButton: View {
@@ -161,5 +144,5 @@ private struct AboutButtonLabel: View {
 }
 
 #Preview {
-    AboutView()
+    AboutView(appIconSettings: AppIconSettings(current: { .defaultIcon }, isSupported: { true }, apply: { _ in }))
 }

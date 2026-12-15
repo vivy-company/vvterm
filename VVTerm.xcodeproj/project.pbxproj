@@ -544,8 +544,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APS_ENVIRONMENT = development;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = VVIconDraft;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS[sdk=iphone*]" = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "VVTerm-iOS/VVTerm.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "VVTerm-iOS/VVTerm.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "VVTerm-macOS/VVTerm.entitlements";
@@ -568,6 +569,8 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = "VVIcon*.icon";
+				"INCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = VVIconDraft.icon;
 				GENERATE_INFOPLIST_FILE = NO;
 				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/libssh2/include";
 				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/Vendor/libssh2/include";
@@ -668,8 +671,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APS_ENVIRONMENT = production;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = VVIconDraft;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS[sdk=iphone*]" = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "VVTerm-iOS/VVTerm.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "VVTerm-iOS/VVTerm.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "VVTerm-macOS/VVTerm.entitlements";
@@ -692,6 +696,8 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = "VVIcon*.icon";
+				"INCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = VVIconDraft.icon;
 				GENERATE_INFOPLIST_FILE = NO;
 				"HEADER_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/libssh2/include";
 				"HEADER_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/Vendor/libssh2/include";

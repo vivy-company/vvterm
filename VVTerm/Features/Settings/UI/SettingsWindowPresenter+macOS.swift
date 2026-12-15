@@ -23,6 +23,7 @@ final class SettingsWindowPresenter {
     private var settingsWindow: (any SettingsWindowHandling)?
 
     init(
+        appIconSettings: AppIconSettings,
         appLockManager: AppLockManager,
         serverManager: ServerManager,
         terminalFontStore: TerminalFontStore,
@@ -54,7 +55,9 @@ final class SettingsWindowPresenter {
                 voiceModelManagers: voiceModelManagers,
                 remoteSessionBackends: remoteSessionBackends
             )
-            return Self.makeSettingsWindow(rootView: settingsView.environmentObject(ghosttyApp))
+            return Self.makeSettingsWindow(
+                rootView: settingsView.environmentObject(ghosttyApp).environmentObject(appIconSettings)
+            )
         }
     }
 

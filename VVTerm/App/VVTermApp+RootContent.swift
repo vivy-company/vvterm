@@ -136,6 +136,7 @@ extension VVTermApp {
     #if os(iOS)
     private var iOSHostedEnvironmentBag: iOSHostedEnvironment {
         iOSHostedEnvironment(
+            appIconSettings: appIconSettings,
             ghosttyApp: ghosttyApp,
             terminalThemeManager: terminalThemeManager,
             terminalAccessoryPreferencesManager: terminalAccessoryPreferencesManager,
@@ -272,6 +273,8 @@ extension VVTermApp {
                         iOSRootContent
                         #else
                         macOSRootContent
+                            .onAppear { appIconSettings.restoreDockIcon() }
+                            .onChange(of: systemColorScheme) { _ in appIconSettings.restoreDockIcon() }
                         #endif
                     }
                     .onAppear {

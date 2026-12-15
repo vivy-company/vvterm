@@ -1,0 +1,202 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "extended-srgb:0.00000,0.50588,1.00000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "extended-srgb:0.02353,0.21176,0.53725,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Glass slash",
+      "layers": [
+        {
+          "name": "Lower",
+          "image-name": "Lower.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.92941,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.92941,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.65
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.13,
+        "strength": 1
+      }
+    },
+    {
+      "name": "Glass backslash",
+      "layers": [
+        {
+          "name": "Upper",
+          "image-name": "Upper.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.52941,0.87451,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.52941,0.87451,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.75294,0.75294,0.75294,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.76
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.13,
+        "strength": 1
+      }
+    },
+    {
+      "name": "Cursor",
+      "layers": [
+        {
+          "name": "Cursor",
+          "image-name": "Cursor.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.92941,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.92941,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.65
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.13,
+        "strength": 0.96
+      }
+    },
+    {
+      "name": "Grid",
+      "layers": [
+        {
+          "name": "Grid",
+          "image-name": "Grid.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.34510,0.71373,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.25098,0.43529,0.79608,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.51373,0.51373,0.51373,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": true,
+        "value": 0.73
+      },
+      "refractivity": {
+        "enabled": false,
+        "depth": 0.13,
+        "strength": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

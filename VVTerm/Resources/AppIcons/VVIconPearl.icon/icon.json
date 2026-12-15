@@ -1,0 +1,226 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:0.90196,0.89804,0.88235,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.13725,0.13725,0.14902,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Engraving",
+      "layers": [
+        {
+          "name": "Prompt",
+          "image-name": "Prompt.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.22353,0.22745,0.23137,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.20000,0.19608,0.21569,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.16078,0.16078,0.16078,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        },
+        {
+          "name": "Caret",
+          "image-name": "Caret.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.38824,0.49020,0.47451,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.31765,0.43529,0.42353,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.33333,0.33333,0.33333,1.00000"
+              }
+            }
+          ],
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.09
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Ceramic",
+      "layers": [
+        {
+          "name": "Face",
+          "image-name": "Face.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.99608,0.98039,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.92157,0.91765,0.89804,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.21
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.025
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Edge",
+      "layers": [
+        {
+          "name": "Lip",
+          "image-name": "Lip.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.90588,0.89804,0.87451,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.85098,0.84314,0.80784,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.80392,0.80392,0.80392,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.21
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.11
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Aluminium",
+      "layers": [
+        {
+          "name": "Foot",
+          "image-name": "Foot.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.70196,0.70196,0.69020,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.66667,0.67059,0.65490,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.56078,0.56078,0.56078,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.51
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.28
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

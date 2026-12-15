@@ -126,6 +126,12 @@ extension ProUpgradeSheet {
                 pro: .unlimited(accessibilityLabel: String(localized: "Unlimited custom actions"))
             ),
             ComparisonFeature(
+                icon: "app",
+                title: String(localized: "App icons"),
+                free: .number(String(AppIcon.Collection.vvterm.icons.count)),
+                pro: .number(String(AppIcon.allCases.count))
+            ),
+            ComparisonFeature(
                 icon: "rectangle.split.2x1",
                 title: String(localized: "Split panes"),
                 free: .notIncluded(accessibilityLabel: String(localized: "Split panes not included on Free")),

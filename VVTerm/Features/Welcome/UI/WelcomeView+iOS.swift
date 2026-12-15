@@ -1,6 +1,5 @@
 #if os(iOS)
 import SwiftUI
-import UIKit
 
 extension WelcomeView {
     var platformContent: some View {
@@ -19,16 +18,10 @@ private struct WelcomeContent: View {
                     Spacer()
                         .frame(height: 24)
 
-                    // App Icon (load 1024px version for best quality)
-                    if let iconImage = UIImage(named: "icon-ios-1024") {
-                        Image(uiImage: iconImage)
-                            .resizable()
-                            .interpolation(.high)
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 108, height: 108)
-                            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                            .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
-                    }
+                    SelectedAppIcon(icon: .defaultIcon)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 108, height: 108)
+                        .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
 
                     // Header
                     Text("Welcome to VVTerm")

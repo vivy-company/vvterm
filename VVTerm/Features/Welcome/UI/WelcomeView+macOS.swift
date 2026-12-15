@@ -19,19 +19,10 @@ private struct WelcomeContent: View {
                     Spacer()
                         .frame(height: 32)
 
-                    // App Icon (load 512@2x for best quality)
-                    if let iconImage = NSImage(named: "icon-mac-512@2x") {
-                        Image(nsImage: iconImage)
-                            .resizable()
-                            .interpolation(.high)
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 96, height: 96)
-                    } else {
-                        Image(nsImage: NSApp.applicationIconImage)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 96, height: 96)
-                    }
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 96, height: 96)
 
                     // Header
                     Text("Welcome to VVTerm")

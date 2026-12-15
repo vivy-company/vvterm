@@ -2358,3 +2358,16 @@
 "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "要保持 Rex 会话，需要支持 POSIX 且提供 rex 命令的 SSH 主机，或直接连接到 Rex。";
 "Rex requires UTF-8 terminal input." = "Rex 要求终端输入使用 UTF-8 编码。";
 "Untitled session" = "未命名会话";
+
+/* App icons */
+"App icons" = "应用图标";
+"App Icon" = "应用图标";
+"Choose…" = "选择…";
+"The Dock shows this icon while VVTerm is running." = "VVTerm 运行时，程序坞会显示此图标。";
+"Could not change the app icon." = "无法更改应用图标。";
+"Keycaps" = "键帽";
+"Cats" = "猫咪";
+"Night" = "夜间";
+"Tinted" = "色调";
+"Preview only. Your Home Screen controls the icon style and tint." = "仅供预览。图标样式和色调由主屏幕设置决定。";
+"Preview only. The Dock follows the Mac appearance." = "仅供预览。程序坞使用 Mac 的外观设置。";

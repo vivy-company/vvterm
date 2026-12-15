@@ -38,6 +38,7 @@ enum VVTermEntryPoint {
 struct VVTermApp: App {
     init() {
         let composition = AppComposition.live()
+        appIconSettings = composition.appIconSettings
         networkMonitor = composition.networkMonitor
         tabManager = composition.tabManager
         voiceInputRuntimeStore = composition.voiceInputRuntimeStore
@@ -114,6 +115,7 @@ struct VVTermApp: App {
     #endif
 
     #if os(macOS)
+    @Environment(\.colorScheme) var systemColorScheme
     @Environment(\.openWindow) var openWindow
     #endif
     @StateObject var ghosttyApp: GhosttyRuntime
@@ -127,6 +129,7 @@ struct VVTermApp: App {
     @StateObject var serverManager: ServerManager
     @StateObject var serverWakeCoordinator: ServerWakeCoordinator
     @StateObject var engagementTracker: EngagementTracker
+    let appIconSettings: AppIconSettings
     let networkMonitor: NetworkMonitor
     let tabManager: TerminalTabManager
     @StateObject var storeManager: StoreManager

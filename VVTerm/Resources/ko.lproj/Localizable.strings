@@ -2360,3 +2360,16 @@
 "Rex persistence requires a POSIX SSH host with the Rex command or a direct Rex connection." = "Rex 세션을 유지하려면 rex 명령을 사용할 수 있는 POSIX 호환 SSH 호스트가 있거나 Rex에 직접 연결해야 합니다.";
 "Rex requires UTF-8 terminal input." = "Rex 터미널 입력에는 UTF-8이 필요합니다.";
 "Untitled session" = "제목 없는 세션";
+
+/* App icons */
+"App icons" = "앱 아이콘";
+"App Icon" = "앱 아이콘";
+"Choose…" = "선택…";
+"The Dock shows this icon while VVTerm is running." = "VVTerm이 실행 중일 때 Dock에 이 아이콘이 표시됩니다.";
+"Could not change the app icon." = "앱 아이콘을 변경할 수 없습니다.";
+"Keycaps" = "키캡";
+"Cats" = "고양이";
+"Night" = "밤";
+"Tinted" = "색상 틴트";
+"Preview only. Your Home Screen controls the icon style and tint." = "미리보기입니다. 아이콘 스타일과 색상은 홈 화면 설정을 따릅니다.";
+"Preview only. The Dock follows the Mac appearance." = "미리보기입니다. Dock은 Mac의 화면 모드 설정을 따릅니다.";

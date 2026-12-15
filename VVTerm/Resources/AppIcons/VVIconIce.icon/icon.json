@@ -1,0 +1,274 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:0.85882,0.95294,1.00000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.03137,0.11373,0.20784,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Legend",
+      "layers": [
+        {
+          "name": "Command",
+          "image-name": "Command.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.43
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.08
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Glass",
+      "layers": [
+        {
+          "name": "Bevel",
+          "image-name": "Bevel.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.47059,0.80784,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.21569,0.60392,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.81961,0.81961,0.81961,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.86
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.16,
+        "strength": 0.95
+      }
+    },
+    {
+      "name": "Switch",
+      "layers": [
+        {
+          "name": "Slider",
+          "image-name": "Slider.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.04314,0.32941,0.67451,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.00000,0.20392,0.52941,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.50196,0.50196,0.50196,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Housing",
+          "image-name": "Housing.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.21961,0.60784,0.98039,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.09412,0.46275,0.76078,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.43922,0.43922,0.43922,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.44
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.31
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Shell",
+      "layers": [
+        {
+          "name": "Light",
+          "image-name": "Light.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Rim",
+          "image-name": "Rim.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.09804,0.54902,0.92549,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.01176,0.30196,0.61569,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.41176,0.41176,0.41176,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Foot",
+          "image-name": "Foot.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.71373,0.91373,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.15686,0.60392,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.63137,0.63137,0.63137,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.51
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.34
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

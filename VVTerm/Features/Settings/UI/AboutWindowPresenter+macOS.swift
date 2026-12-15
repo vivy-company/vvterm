@@ -23,9 +23,9 @@ final class AboutWindowPresenter {
     private let activateApplication: ActivateApplication
     private var aboutWindow: (any AboutWindowHandling)?
 
-    init() {
+    init(appIconSettings: AppIconSettings) {
         makeWindow = {
-            Self.makeAboutWindow()
+            Self.makeAboutWindow(appIconSettings: appIconSettings)
         }
         activateApplication = {
             NSApp.activate(ignoringOtherApps: true)
@@ -54,8 +54,8 @@ final class AboutWindowPresenter {
         activateApplication()
     }
 
-    private static func makeAboutWindow() -> NSWindow {
-        let aboutView = AboutView()
+    private static func makeAboutWindow(appIconSettings: AppIconSettings) -> NSWindow {
+        let aboutView = AboutView(appIconSettings: appIconSettings)
         let hostingView = NSHostingView(rootView: aboutView)
         hostingView.setFrameSize(hostingView.fittingSize)
 

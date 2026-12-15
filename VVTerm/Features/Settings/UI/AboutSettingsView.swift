@@ -33,6 +33,7 @@ private let contactOptions: [ContactOption] = [
 // MARK: - About Settings View
 
 struct AboutSettingsView: View {
+    @EnvironmentObject private var appIconSettings: AppIconSettings
     @Environment(\.openURL) private var openURL
     @State private var isShowingOpenSourceLicenses = false
 
@@ -42,24 +43,6 @@ struct AboutSettingsView: View {
 
     private var buildNumber: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-    }
-
-    private var appIcon: Image {
-        #if os(macOS)
-        if let nsImage = NSImage(named: "AppIcon") {
-            return Image(nsImage: nsImage)
-        }
-        return Image(systemName: "terminal")
-        #else
-        if let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
-           let primaryIcon = icons["CFBundlePrimaryIcon"] as? [String: Any],
-           let iconFiles = primaryIcon["CFBundleIconFiles"] as? [String],
-           let lastIcon = iconFiles.last,
-           let uiImage = UIImage(named: lastIcon) {
-            return Image(uiImage: uiImage)
-        }
-        return Image(systemName: "terminal")
-        #endif
     }
 
     private var subtitleColor: Color {
@@ -87,11 +70,9 @@ struct AboutSettingsView: View {
         Form {
             Section {
                 VStack(spacing: 16) {
-                    appIcon
-                        .resizable()
+                    SelectedAppIcon(icon: appIconSettings.selected)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 80, height: 80)
-                        .cornerRadius(16)
                         .shadow(color: .black.opacity(0.1), radius: 6, y: 3)
 
                     Text("VVTerm")

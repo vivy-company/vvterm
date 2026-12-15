@@ -1,0 +1,298 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:0.96078,0.94510,0.91373,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.10980,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Cursor",
+      "layers": [
+        {
+          "name": "Underscore",
+          "image-name": "Underscore.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.13333,0.14118,0.17647,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.13333,0.14118,0.17647,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.21961,0.21961,0.21961,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Apricot",
+          "image-name": "Apricot.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.68235,0.33725,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,0.68235,0.33725,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.80784,0.80784,0.80784,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.27
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.04
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Lower switch",
+      "layers": [
+        {
+          "name": "Orange shell",
+          "image-name": "Orange shell.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.80392,0.34118,0.13333,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.80392,0.34118,0.13333,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.46275,0.46275,0.46275,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Orange base",
+          "image-name": "Orange base.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.61961,0.22353,0.10196,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.61961,0.22353,0.10196,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.28235,0.28235,0.28235,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.52
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Chevron",
+      "layers": [
+        {
+          "name": "Prompt",
+          "image-name": "Prompt.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.97647,0.90980,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:1.00000,0.97647,0.90980,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Graphite",
+          "image-name": "Graphite.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.21961,0.23137,0.27451,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.31765,0.33333,0.41176,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.39216,0.39216,0.39216,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.25
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    },
+    {
+      "name": "Upper switch",
+      "layers": [
+        {
+          "name": "Dark shell",
+          "image-name": "Dark shell.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.11765,0.12549,0.16078,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.11765,0.12549,0.16078,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.19216,0.19216,0.19216,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "Dark base",
+          "image-name": "Dark base.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.08235,0.09020,0.13333,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.08235,0.09020,0.13333,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:0.16078,0.16078,0.16078,1.00000"
+              }
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.04,
+        "strength": 0.65
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

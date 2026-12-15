@@ -1,0 +1,137 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "extended-srgb:0.98431,0.95294,0.87843,1.00000"
+      }
+    },
+    {
+      "value": {
+        "solid": "extended-srgb:0.07843,0.08627,0.14510,1.00000"
+      },
+      "appearance": "dark"
+    },
+    {
+      "value": {
+        "solid": "extended-srgb:0.07843,0.07843,0.07843,1.00000"
+      },
+      "appearance": "tinted"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Print",
+      "layers": [
+        {
+          "image-name": "Overprint.png",
+          "name": "Overprint",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.06275,0.21569,0.27451,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.85098,0.62745,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        },
+        {
+          "image-name": "Second.png",
+          "name": "Second",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.00000,0.49804,0.47451,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:0.31765,0.81569,0.71765,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        },
+        {
+          "image-name": "First.png",
+          "name": "First",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.49020,0.23137,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.53725,0.30196,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:0.60000,0.60000,0.60000,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        },
+        {
+          "image-name": "Paper.png",
+          "name": "Paper",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "extended-srgb:0.20392,0.13725,0.11373,1.00000"
+              }
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,0.91765,0.84314,1.00000"
+              },
+              "appearance": "dark"
+            },
+            {
+              "value": {
+                "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+              },
+              "appearance": "tinted"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

@@ -4,6 +4,7 @@ import UserNotifications
 /// The single production dependency graph for the application.
 @MainActor
 struct AppComposition {
+    let appIconSettings = AppIconSettings.live()
     let networkMonitor: NetworkMonitor
     let ghosttyApp: GhosttyRuntime
     let terminalNotificationNavigation: TerminalNotificationNavigationStore
@@ -48,9 +49,7 @@ struct AppComposition {
     let settingsWindowPresenter: SettingsWindowPresenter
     #endif
 
-    static func live() -> Self {
-        Self.init()
-    }
+    static func live() -> Self { Self() }
 
     private init() {
         let defaults = UserDefaults.standard
@@ -351,8 +350,9 @@ struct AppComposition {
             statsTabs: statsTabs, statsRuntimeStore: statsRuntimeStore
         ))
         #if os(macOS)
-        self.aboutWindowPresenter = AboutWindowPresenter()
+        self.aboutWindowPresenter = AboutWindowPresenter(appIconSettings: appIconSettings)
         let settingsWindowPresenter = SettingsWindowPresenter(
+            appIconSettings: appIconSettings,
             appLockManager: appLockManager,
             serverManager: serverManager,
             terminalFontStore: terminalFontStore,

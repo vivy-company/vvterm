@@ -4,6 +4,7 @@ import SwiftUI
 /// Plain non-observable bag of app-level environment objects bridged into
 /// UIKit-hosted SwiftUI columns without overwriting UIKit's live traits.
 struct iOSHostedEnvironment {
+    let appIconSettings: AppIconSettings
     let ghosttyApp: GhosttyRuntime
     let terminalThemeManager: TerminalThemeManager
     let terminalAccessoryPreferencesManager: TerminalAccessoryPreferencesManager
@@ -25,6 +26,7 @@ struct iOSHostedEnvironment {
         privacyModeEnabled: Bool
     ) -> some View {
         content
+            .environmentObject(appIconSettings)
             .environmentObject(ghosttyApp)
             .environmentObject(terminalThemeManager)
             .environmentObject(terminalAccessoryPreferencesManager)

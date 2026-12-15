@@ -7,6 +7,7 @@ struct SettingsContentRow: View {
         case connections = "rectangle.stack"
         case fileTabs = "doc.on.doc"
         case customActions = "command"
+        case appIcons = "app"
         case radialControl = "circle.grid.2x2"
         case fonts = "textformat"
         case splitPanes = "rectangle.split.2x1"
@@ -24,7 +25,7 @@ struct SettingsContentRow: View {
         var color: Color {
             switch self {
             case .servers, .connections: .indigo
-            case .workspaces, .fileTabs: .blue
+            case .workspaces, .fileTabs, .appIcons: .blue
             case .customActions, .radialControl, .themes: .purple
             case .fonts, .cjkFont: .pink
             case .splitPanes, .stats: .teal
