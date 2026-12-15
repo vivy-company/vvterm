@@ -346,7 +346,7 @@ struct ServerTerminalRoute: View {
                     Button {
                         openNewTab(for: server, browseRex: true)
                     } label: {
-                        Label("Browse Rex Sessions…", image: "RemoteSessionBackend-rex")
+                        Label("Sessions", image: "RemoteSessionBackend-rex")
                     }
                     .accessibilityIdentifier("vvterm.terminal.browseRex")
                 }
