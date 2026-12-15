@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 final class TerminalTransportWriteQueue {
     private struct PendingWrite {
-        let routeID: UUID
+        let routeID: UUID?
         var data: Data
         let operation: @MainActor @Sendable (Data) async -> Void
     }
@@ -29,6 +29,16 @@ final class TerminalTransportWriteQueue {
         } else {
             pendingWrites.append(PendingWrite(routeID: routeID, data: data, operation: operation))
         }
+        startWriterIfNeeded()
+    }
+
+    /// Keep control actions in input order without combining bytes across them.
+    func enqueueAction(_ action: @escaping @MainActor @Sendable () async -> Void) {
+        pendingWrites.append(PendingWrite(routeID: nil, data: Data()) { _ in await action() })
+        startWriterIfNeeded()
+    }
+
+    private func startWriterIfNeeded() {
         guard writerTask == nil else { return }
         writerTask = Task(priority: .userInitiated) { [weak self] in
             await self?.drain()

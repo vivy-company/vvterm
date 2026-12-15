@@ -14,6 +14,7 @@ actor RexTerminalRuntime {
     private var reader: Task<Void, Never>?
     private var controlMonitor: Task<Void, Never>?
     private var stream: TerminalStream?
+    private(set) var ownsTerminalSize = false
     private(set) var exited = false
 
     init(client: RexClient, block: Block, ownership: RemoteSessionOwnership) throws {
@@ -48,11 +49,12 @@ actor RexTerminalRuntime {
             } catch RexError.server(_, 404, _) {
                 throw RexConnectionError.missingBlock
             }
-            // Rex remembers each client's size. Take control only on attach so
-            // background layout changes cannot take it back from a newer client.
+            // Subscribe before claiming so another client's takeover cannot be
+            // missed while this pane loads its initial screen.
+            let events = try await client.events()
             try await resize(columns: columns, rows: rows, pixelSize: pixelSize)
-            let owner = try await client.claim(block, mode: .take)
-            guard let owner, owner == client.welcome.clientID else { throw RexError.invalidMessage }
+            try await takeControl()
+            ownsTerminalSize = true
             let source = try await client.terminal(block)
             stream = source
             var complete = false
@@ -71,14 +73,16 @@ actor RexTerminalRuntime {
             // GhosttyKit exposes VT input, but no binary snapshot restore API.
             // Use Rex's VT formatter once and keep reading the same live stream.
             let initial = try await screen()
-            let events = try await client.events()
             try Task.checkCancellation()
             guard stream === source else { throw CancellationError() }
             // A data socket can outlive its control connection. End the pane's
             // stream so it reconnects instead of accepting input it cannot send.
-            controlMonitor = Task { [output] in
-                do { for try await _ in events {} }
-                catch { /* A control stream failure also requires reattachment. */ }
+            controlMonitor = Task { [weak self, output] in
+                do {
+                    for try await event in events {
+                        await self?.updateSizeOwner(event)
+                    }
+                } catch { /* A control stream failure also requires reattachment. */ }
                 if !Task.isCancelled { await output.finish() }
             }
             reader = Task { [weak self, output] in
@@ -141,6 +145,27 @@ actor RexTerminalRuntime {
         return screen
     }
 
+    private func updateSizeOwner(_ event: RexCore.Event) {
+        if event.kind == .eventDropped {
+            ownsTerminalSize = false
+            return
+        }
+        guard event.name == "session_event", event.payload["session_id"]?.string == block.sessionID,
+              let change = event.payload["event"], change["type"]?.string == EventKind.blockOwnerChanged.rawValue,
+              let payload = change["payload"], payload["block_id"]?.string == block.blockID else { return }
+        ownsTerminalSize = payload["owner"]?.string == client.welcome.clientID
+    }
+
+    // Rex applies our last requested size on takeover. Only explicit focus or
+    // input should reclaim it, never an incidental layout change.
+    func takeControl() async throws {
+        guard !ownsTerminalSize else { return }
+        // After startup, only ordered events update ownership. A newer takeover
+        // can arrive before this call resumes.
+        let owner = try await client.claim(block, mode: .take)
+        guard let owner, owner == client.welcome.clientID else { throw RexError.invalidMessage }
+    }
+
     func write(_ data: Data) async throws {
         // Even escaped control characters must fit in a minimum-size control message.
         var rest = data
@@ -152,6 +177,7 @@ actor RexTerminalRuntime {
             guard length > 0, let text = String(data: rest.prefix(length), encoding: .utf8) else {
                 throw RexConnectionError.invalidInput
             }
+            try await takeControl()
             try await client.write(text, to: block)
             rest.removeFirst(length)
         }

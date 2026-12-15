@@ -107,6 +107,9 @@ extension TerminalTabManager {
     }
 
     func focusPane(in tab: TerminalTab, paneId: UUID) {
+        // A tap on the locally focused pane can still change the remote owner.
+        guard sessionState.paneState(for: paneId)?.tabId == tab.id else { return }
+        transportCoordinator.focusTerminal(for: paneId)
         guard let updatedTab = sessionState.focusPane(in: tab, paneId: paneId) else { return }
         remoteSessionCoordinator.updateFocus(for: updatedTab)
     }

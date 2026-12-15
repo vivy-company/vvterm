@@ -4,6 +4,22 @@ import Testing
 
 @Suite(.serialized)
 struct TerminalTransportWriteQueueTests {
+    @Test @MainActor
+    func controlActionsStayBetweenWritesToTheSameShell() async {
+        let queue = TerminalTransportWriteQueue()
+        let recorder = TerminalTransportWriteRecorder()
+        let routeID = UUID()
+        queue.enqueue(Data([1]), routeID: routeID) { data in
+            for byte in data { await recorder.append(Int(byte)) }
+        }
+        queue.enqueueAction { await recorder.append(2) }
+        queue.enqueue(Data([3]), routeID: routeID) { data in
+            for byte in data { await recorder.append(Int(byte)) }
+        }
+        await queue.waitForPendingWrites()
+        #expect(await recorder.values == [1, 2, 3])
+    }
+
     @Test
     @MainActor
     func preservesInputOrderWhenAnEarlierWriteSuspends() async {

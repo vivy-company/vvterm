@@ -117,6 +117,19 @@ final class TerminalTransportCoordinator {
         registry.connectionStartToken(for: paneId)
     }
 
+    func focusTerminal(for paneId: UUID) {
+        guard sessionAccess.paneState(paneId)?.activeTransport == .rex,
+              let route = registry.shellRoute(for: paneId) else { return }
+        lifetime.writeQueue(for: paneId).enqueueAction { [weak registry, logger] in
+            guard registry?.ownsShell(client: route.client, shellId: route.shellId, for: paneId) == true else { return }
+            do {
+                try await route.client.takeRexControl(for: route.shellId)
+            } catch {
+                logger.error("Failed to take Rex terminal control: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     func sendSSHInput(_ data: Data, for paneId: UUID) {
         guard let route = registry.shellRoute(for: paneId) else { return }
         let queue = lifetime.writeQueue(for: paneId)

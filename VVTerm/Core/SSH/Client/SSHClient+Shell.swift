@@ -229,6 +229,10 @@ extension SSHClient {
         rexShells[runtime.id] = runtime
     }
 
+    func takeRexControl(for shellId: UUID) async throws {
+        try await rexShells[shellId]?.takeControl()
+    }
+
     func write(_ data: Data, to shellId: UUID) async throws {
         if let rex = rexShells[shellId] { return try await rex.write(data) }
         guard !isAborted else {

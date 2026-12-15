@@ -160,7 +160,9 @@ struct TerminalTabView: View {
         }
         .onChange(of: isSelected) { _ in
             updateKeyMonitor()
-            if !isSelected {
+            if isSelected {
+                focusPane(tab.focusedPaneId)
+            } else {
                 cancelVoiceRecording()
             }
         }
