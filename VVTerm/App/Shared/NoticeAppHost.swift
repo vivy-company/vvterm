@@ -5,7 +5,22 @@ extension Notification.Name {
     nonisolated static let classicalSSHKeyExchange = Notification.Name("vvterm.classicalSSHKeyExchange")
 }
 
+extension NoticeItem {
+    static func classicalSSH(host: String, privacyModeEnabled: Bool, dismiss: @escaping () -> Void) -> Self {
+        let address = SensitiveContentMask.value(host, privacyModeEnabled: privacyModeEnabled)
+        return Self(
+            id: "ssh-classical",
+            lane: .topBanner,
+            level: .warning,
+            leading: .icon("exclamationmark.shield"),
+            message: String(format: String(localized: "SSH did not use post-quantum key exchange with %@."), address),
+            dismissAction: dismiss
+        )
+    }
+}
+
 struct NoticeAppHost<Content: View>: View {
+    @Environment(\.privacyModeEnabled) private var privacyModeEnabled
     @EnvironmentObject private var sshKeys: SSHKeySettingsCoordinator
     @State private var protectionFailed = false
     @State private var classicalHost: String?
@@ -29,14 +44,9 @@ struct NoticeAppHost<Content: View>: View {
         }
         if !networkMonitor.isOffline {
             guard let classicalHost else { return nil }
-            return NoticeItem(
-                id: "ssh-classical",
-                lane: .topBanner,
-                level: .warning,
-                leading: .icon("exclamationmark.shield"),
-                message: String(format: String(localized: "SSH did not use post-quantum key exchange with %@."), classicalHost),
-                dismissAction: { self.classicalHost = nil }
-            )
+            return .classicalSSH(host: classicalHost, privacyModeEnabled: privacyModeEnabled) {
+                self.classicalHost = nil
+            }
         }
 
         return NoticeItem(
