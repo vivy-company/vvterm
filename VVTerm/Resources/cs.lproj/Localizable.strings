@@ -2309,6 +2309,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "Klávesy panelu a vlastní akce se odesílají přímo do terminálu.";
 
 "Sessions" = "Relace";
+"Rex Sessions" = "Relace Rex";
 
 "Ended" = "Ukončeno";
 

@@ -2315,6 +2315,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "Клавіші панелі та власні дії надсилаються безпосередньо в термінал.";
 
 "Sessions" = "Сеанси";
+"Rex Sessions" = "Сеанси Rex";
 
 "Ended" = "Завершено";
 

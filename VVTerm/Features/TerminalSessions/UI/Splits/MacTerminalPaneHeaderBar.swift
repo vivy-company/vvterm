@@ -261,7 +261,7 @@ struct MacTerminalPaneHeaderBar: View {
 
                 if let browse = chromeActions.onBrowseRex {
                     Button(action: browse) {
-                        Label("Sessions", image: "RemoteSessionBackend-rex")
+                        Label("Rex Sessions", image: "RemoteSessionBackend-rex")
                     }
                 }
 

@@ -2308,6 +2308,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "Клавиши панели и пользовательские действия отправляются прямо в терминал.";
 
 "Sessions" = "Сеансы";
+"Rex Sessions" = "Сеансы Rex";
 
 "Ended" = "Завершён";
 

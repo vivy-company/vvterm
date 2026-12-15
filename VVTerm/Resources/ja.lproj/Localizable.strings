@@ -2308,6 +2308,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "補助バーのキーとカスタムアクションはターミナルに直接送信されます。";
 
 "Sessions" = "セッション";
+"Rex Sessions" = "Rexセッション";
 
 "Ended" = "終了";
 

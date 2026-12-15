@@ -2307,6 +2307,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "보조 막대의 키와 사용자 지정 동작은 터미널로 바로 전송됩니다.";
 
 "Sessions" = "세션";
+"Rex Sessions" = "Rex 세션";
 
 "Ended" = "종료됨";
 

@@ -2353,6 +2353,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "Các phím trên thanh và thao tác tùy chỉnh được gửi thẳng đến cửa sổ dòng lệnh.";
 
 "Sessions" = "Phiên";
+"Rex Sessions" = "Phiên Rex";
 
 "Ended" = "Đã kết thúc";
 

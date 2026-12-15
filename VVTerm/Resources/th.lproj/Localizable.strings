@@ -2308,6 +2308,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "ปุ่มบนแถบและการทำงานที่กำหนดเองจะส่งไปยังเทอร์มินัลโดยตรง";
 
 "Sessions" = "เซสชัน";
+"Rex Sessions" = "เซสชัน Rex";
 
 "Ended" = "สิ้นสุดแล้ว";
 

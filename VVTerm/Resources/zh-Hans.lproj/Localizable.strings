@@ -2305,6 +2305,7 @@
 "Accessory keys and custom actions go directly to the terminal." = "辅助栏按键和自定义操作会直接发送到终端。";
 
 "Sessions" = "会话";
+"Rex Sessions" = "Rex 会话";
 
 "Ended" = "已结束";
 
