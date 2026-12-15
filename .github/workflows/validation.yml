@@ -83,6 +83,14 @@ jobs:
             -only-testing:VVTermTests/ZmxRemoteSessionBackendTests \
             -only-testing:VVTermTests/TerminalTabManagerLifecycleTests \
             test
+
+  ios-tests:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build and test iOS
         run: |
           device=$(xcrun simctl list devices available -j | jq -er '
