@@ -27,7 +27,7 @@ final class ConnectionViewTabTests: XCTestCase {
         XCTAssertEqual(decoded, ConnectionViewTabID.allCases)
     }
 
-    func testConfigurationRepairsDuplicateOrderAndEmptyVisibility() {
+    func testConfigurationRepairsDuplicateOrderAndAppliesPlatformVisibility() {
         let configuration = ConnectionViewTabConfiguration(
             order: [.files, .files],
             visibleTabs: [],
@@ -35,7 +35,11 @@ final class ConnectionViewTabTests: XCTestCase {
         )
 
         XCTAssertEqual(configuration.order, [.files, .stats, .terminal])
+        #if os(macOS)
+        XCTAssertTrue(configuration.visibleTabs.isEmpty)
+        #else
         XCTAssertEqual(configuration.visibleTabs, Set(ConnectionViewTabID.allCases))
+        #endif
         XCTAssertEqual(configuration.defaultTab, .terminal)
     }
 
@@ -47,7 +51,12 @@ final class ConnectionViewTabTests: XCTestCase {
         let configuration = try JSONDecoder().decode(ConnectionViewTabConfiguration.self, from: data)
 
         XCTAssertEqual(configuration.order, [.files, .stats, .terminal])
+        #if os(macOS)
+        XCTAssertTrue(configuration.visibleTabs.isEmpty)
+        XCTAssertEqual(configuration.defaultTab, .terminal)
+        #else
         XCTAssertEqual(configuration.visibleTabs, Set(ConnectionViewTabID.allCases))
         XCTAssertEqual(configuration.effectiveDefaultTab, .terminal)
+        #endif
     }
 }

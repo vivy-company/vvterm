@@ -61,7 +61,7 @@ extension SessionListSection {
                     server: server,
                     expanded: expanded,
                     statusIndicator: SessionListEntry.serverStatusIndicator(for: entries),
-                    showsTabButtons: !isLocked(server),
+                    tabButtons: isLocked(server) ? [] : viewTabConfig.configuration.sidebarButtons(for: server.connectionMode),
                     hasStatsTab: statsTabs.hasOpenTab(for: server.id),
                     onOpenStats: {
                         if let tab = statsTabs.tab(for: server.id) {

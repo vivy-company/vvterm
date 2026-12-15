@@ -20,7 +20,7 @@ struct ServerGroupDragPreviewTests {
             ServerGroupHeading(
                 server: server,
                 expanded: .constant(true),
-                showsTabButtons: false,
+                tabButtons: [],
                 hasStatsTab: false,
                 onOpenStats: {},
                 onNewFiles: {},

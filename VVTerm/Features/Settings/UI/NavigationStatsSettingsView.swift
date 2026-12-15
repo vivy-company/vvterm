@@ -51,6 +51,15 @@ struct NavigationStatsSettingsView: View {
             } footer: {
                 Text("Choose which views appear. Drag rows to change their order.")
             }
+            #elseif os(macOS)
+            Section("Sidebar") {
+                ForEach(Array(viewTabConfig.tabOrder.enumerated()), id: \.element) { index, tab in
+                    sidebarButtonRow(tab, at: index)
+                }
+                .onMove(perform: viewTabConfig.moveTab)
+
+                Button("Reset to Defaults", action: viewTabConfig.resetSidebarButtons)
+            }
             #endif
 
             Section {
@@ -115,14 +124,47 @@ struct NavigationStatsSettingsView: View {
         .accessibilityIdentifier("vvterm.settings.page.navigationAndStats")
     }
 
-    #if os(iOS)
+    #if os(macOS)
+    private func sidebarButtonRow(_ tab: ConnectionViewTabID, at index: Int) -> some View {
+        let title: LocalizedStringKey = switch tab {
+        case .terminal: "New Terminal"
+        case .files: "New Files"
+        case .stats: "Activity Monitor"
+        }
+        return HStack {
+            Toggle(isOn: visibilityBinding(for: tab)) {
+                Label(title, systemImage: tab.icon)
+            }
+            .labelStyle(.titleAndIcon)
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("vvterm.sidebar.button.\(tab.rawValue)")
+            Spacer()
+            Button {
+                viewTabConfig.moveTab(from: IndexSet(integer: index), to: index - 1)
+            } label: {
+                Label("Move Up", systemImage: "chevron.up")
+            }
+            .disabled(index == 0)
+            .help("Move Up")
+            Button {
+                viewTabConfig.moveTab(from: IndexSet(integer: index), to: index + 2)
+            } label: {
+                Label("Move Down", systemImage: "chevron.down")
+            }
+            .disabled(index + 1 == viewTabConfig.tabOrder.count)
+            .help("Move Down")
+        }
+        .labelStyle(.iconOnly)
+        .controlSize(.small)
+    }
+    #endif
+
     private func visibilityBinding(for tabID: ConnectionViewTabID) -> Binding<Bool> {
         Binding(
             get: { viewTabConfig.isTabVisible(tabID) },
             set: { viewTabConfig.setVisibility(for: tabID, isVisible: $0) }
         )
     }
-    #endif
 
     private var defaultTabBinding: Binding<ConnectionViewTabID> {
         Binding(

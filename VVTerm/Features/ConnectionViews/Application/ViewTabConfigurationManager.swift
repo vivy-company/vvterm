@@ -73,7 +73,9 @@ final class ViewTabConfigurationManager: ObservableObject {
         if isVisible {
             visibleTabs.insert(tabID)
         } else {
-            guard visibleTabs.contains(tabID), visibleTabs.count > 1 else { return }
+            #if os(iOS)
+            guard visibleTabs.count > 1 else { return }
+            #endif
             visibleTabs.remove(tabID)
         }
 
@@ -89,6 +91,14 @@ final class ViewTabConfigurationManager: ObservableObject {
     func resetToDefaults() {
         updateConfiguration(.default)
     }
+
+    #if os(macOS)
+    func resetSidebarButtons() {
+        var defaults = ConnectionViewTabConfiguration.default
+        defaults.defaultTab = configuration.defaultTab
+        updateConfiguration(defaults)
+    }
+    #endif
 
     func effectiveDefaultTab() -> ConnectionViewTabID {
         configuration.effectiveDefaultTab

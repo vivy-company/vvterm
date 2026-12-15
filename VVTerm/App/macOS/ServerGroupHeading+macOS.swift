@@ -5,7 +5,7 @@ struct ServerGroupHeading<Options: View>: View {
     let server: Server
     @Binding var expanded: Bool
     var statusIndicator: SessionConnectionStatus.Indicator? = nil
-    let showsTabButtons: Bool
+    let tabButtons: [ConnectionViewTabID]
     let hasStatsTab: Bool
     let onOpenStats: () -> Void
     let onNewFiles: () -> Void
@@ -17,7 +17,7 @@ struct ServerGroupHeading<Options: View>: View {
     @State private var hovering = false
     @FocusState private var focus: Control?
 
-    private enum Control { case title, stats, files, terminal, options, disclosure }
+    private enum Control: Hashable { case title, tab(ConnectionViewTabID), options, disclosure }
 
     var body: some View {
         let showsControls = hovering || focus != nil || voiceOver
@@ -32,40 +32,11 @@ struct ServerGroupHeading<Options: View>: View {
             .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
             .accessibilityIdentifier("vvterm.sessions.server.\(server.id)")
 
-            if showsTabButtons {
-                if server.connectionMode.supportsSSHServices {
-                    ServerGroupHeadingIconButton(
-                        systemImage: "chart.bar.xaxis",
-                        help: hasStatsTab ? String(localized: "Show Activity Monitor") : String(localized: "Open Activity Monitor"),
-                        action: onOpenStats
-                    )
-                    .focused($focus, equals: .stats)
-                    .accessibilityLabel(Text(hasStatsTab ? "Show Activity Monitor" : "Open Activity Monitor"))
+            ForEach(tabButtons) { tab in
+                tabButton(tab)
+                    .focused($focus, equals: .tab(tab))
                     .accessibilityValue(Text(verbatim: server.name))
-                    .accessibilityIdentifier("vvterm.sessions.openStats.\(server.id)")
                     .opacity(showsControls ? 1 : 0)
-
-                    ServerGroupHeadingIconButton(
-                        systemImage: "folder",
-                        help: String(localized: "New Files"),
-                        action: onNewFiles
-                    )
-                    .focused($focus, equals: .files)
-                    .accessibilityLabel(Text("New Files"))
-                    .accessibilityValue(Text(verbatim: server.name))
-                    .accessibilityIdentifier("vvterm.sessions.addFiles.\(server.id)")
-                    .opacity(showsControls ? 1 : 0)
-                }
-                ServerGroupHeadingIconButton(
-                    systemImage: "terminal",
-                    help: String(localized: "New Terminal"),
-                    action: onNewTerminal
-                )
-                .focused($focus, equals: .terminal)
-                .accessibilityLabel(Text("New Terminal"))
-                .accessibilityValue(Text(verbatim: server.name))
-                .accessibilityIdentifier("vvterm.sessions.addTab.\(server.id)")
-                .opacity(showsControls ? 1 : 0)
             }
 
             ServerGroupHeadingMenuButton(
@@ -107,6 +78,29 @@ struct ServerGroupHeading<Options: View>: View {
             }
         }
         .onDisappear { hovering = false }
+    }
+
+    private func tabButton(_ tab: ConnectionViewTabID) -> some View {
+        let label: String
+        let action: () -> Void
+        let identifier: String
+        switch tab {
+        case .stats:
+            label = hasStatsTab ? String(localized: "Show Activity Monitor") : String(localized: "Open Activity Monitor")
+            action = onOpenStats
+            identifier = "openStats"
+        case .files:
+            label = String(localized: "New Files")
+            action = onNewFiles
+            identifier = "addFiles"
+        case .terminal:
+            label = String(localized: "New Terminal")
+            action = onNewTerminal
+            identifier = "addTab"
+        }
+        return ServerGroupHeadingIconButton(systemImage: tab.icon, help: label, action: action)
+            .accessibilityLabel(Text(verbatim: label))
+            .accessibilityIdentifier("vvterm.sessions.\(identifier).\(server.id)")
     }
 
     private func toggle() {

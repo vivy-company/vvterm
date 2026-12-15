@@ -13,8 +13,14 @@ nonisolated struct ConnectionViewTabConfiguration: Codable, Equatable, Sendable 
     var visibleTabs: Set<ConnectionViewTabID>
     var defaultTab: ConnectionViewTabID
 
+    #if os(macOS)
+    static let defaultOrder: [ConnectionViewTabID] = [.stats, .files, .terminal]
+    #else
+    static let defaultOrder = ConnectionViewTabID.allCases
+    #endif
+
     static let `default` = ConnectionViewTabConfiguration(
-        order: ConnectionViewTabID.allCases,
+        order: defaultOrder,
         visibleTabs: Set(ConnectionViewTabID.allCases),
         defaultTab: .stats
     )
@@ -35,9 +41,14 @@ nonisolated struct ConnectionViewTabConfiguration: Codable, Equatable, Sendable 
         }
 
         self.order = normalizedOrder
+        #if os(macOS)
+        // Visibility controls shortcuts only. The server menu still offers every supported view.
+        self.visibleTabs = visibleTabs
+        #else
         self.visibleTabs = visibleTabs.isEmpty
             ? Set(ConnectionViewTabID.allCases)
             : visibleTabs
+        #endif
         self.defaultTab = defaultTab
     }
 
@@ -49,6 +60,12 @@ nonisolated struct ConnectionViewTabConfiguration: Codable, Equatable, Sendable 
     var orderedVisibleTabs: [ConnectionViewTabID] {
         order.filter(visibleTabs.contains)
     }
+
+    #if os(macOS)
+    func sidebarButtons(for mode: SSHConnectionMode) -> [ConnectionViewTabID] {
+        orderedVisibleTabs.filter { $0 == .terminal || mode.supportsSSHServices }
+    }
+    #endif
 
     var effectiveDefaultTab: ConnectionViewTabID {
         if visibleTabs.contains(defaultTab) {

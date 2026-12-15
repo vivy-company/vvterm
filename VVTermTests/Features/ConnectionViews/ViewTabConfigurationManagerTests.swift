@@ -69,6 +69,27 @@ final class ViewTabConfigurationManagerTests: XCTestCase {
         XCTAssertTrue(secondPersistence.savedConfigurations.isEmpty)
     }
 
+    #if os(macOS)
+    func testSidebarButtonsAreIndependentOfStartupAndServerCapabilities() {
+        let defaults = makeDefaults()
+        let manager = ViewTabConfigurationManager(defaults: defaults)
+        XCTAssertEqual(manager.configuration.sidebarButtons(for: .standard), [.stats, .files, .terminal])
+        manager.setDefaultTab(.files)
+        manager.moveTab(from: IndexSet(integer: 2), to: 0)
+        manager.setVisibility(for: .files, isVisible: false)
+        let saved = ViewTabConfigurationManager(defaults: defaults).configuration
+        XCTAssertEqual(saved.sidebarButtons(for: .rexSSH), [.terminal, .stats])
+        XCTAssertEqual(saved.sidebarButtons(for: .rex), [.terminal])
+        XCTAssertEqual(saved.defaultTab, .files)
+        manager.setVisibility(for: .terminal, isVisible: false)
+        XCTAssertEqual(manager.configuration.sidebarButtons(for: .rex), [])
+        manager.setVisibility(for: .stats, isVisible: false)
+        XCTAssertEqual(ViewTabConfigurationManager(defaults: defaults).currentVisibleTabs, [])
+        manager.resetSidebarButtons()
+        XCTAssertEqual(manager.currentVisibleTabs, [.stats, .files, .terminal])
+        XCTAssertEqual(manager.configuration.defaultTab, .files)
+    }
+    #else
     func testCannotHideLastVisibleTab() {
         let manager = ViewTabConfigurationManager(defaults: makeDefaults())
         manager.setVisibility(for: .terminal, isVisible: false)
@@ -78,6 +99,7 @@ final class ViewTabConfigurationManagerTests: XCTestCase {
         XCTAssertTrue(manager.isTabVisible(.stats))
         XCTAssertEqual(manager.currentVisibleTabs, [.stats])
     }
+    #endif
 
     func testLegacyKeysMigrateToOneConfigurationSnapshotAndAreRemoved() throws {
         let defaults = makeDefaults()
@@ -125,6 +147,7 @@ final class ViewTabConfigurationManagerTests: XCTestCase {
 
     func testEachMutationPersistsTheCompleteConfiguration() throws {
         let defaults = makeDefaults()
+        defaults.set(try JSONEncoder().encode(["stats", "terminal", "files"]), forKey: "connectionViewTabOrder")
         let manager = ViewTabConfigurationManager(defaults: defaults)
 
         manager.setDefaultTab(.files)
@@ -145,10 +168,11 @@ final class ViewTabConfigurationManagerTests: XCTestCase {
 
     func testMovingMultipleTabsPreservesSourceOrderAtAdjustedDestination() {
         let manager = ViewTabConfigurationManager(defaults: makeDefaults())
+        let order = manager.tabOrder
 
         manager.moveTab(from: IndexSet([0, 2]), to: 3)
 
-        XCTAssertEqual(manager.tabOrder, [.terminal, .stats, .files])
+        XCTAssertEqual(manager.tabOrder, [order[1], order[0], order[2]])
     }
 
     func testResetPersistsOnlyTheDefaultConfigurationSnapshot() throws {
