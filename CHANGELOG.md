@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.3.4
+
+### Added
+
+- Added direct Rex connections and a session browser to resume existing terminals. Rex can also keep terminal sessions running over SSH.
+- Added a Server Shortcuts widget on iPhone and iPad to open Terminal, Files, or Stats for a saved server.
+- Added a configurable System Monitor widget for Pro users to track CPU, memory, network speeds, server status, and uptime.
+- Added an app icon picker with five free icons and 13 more with Pro. Draft is the new default. Classic is still available.
+
+### Changed
+
+- Redesigned the Mac sidebar with tabs grouped by server. Drag tabs to reorder them, hide or rearrange server buttons, and tile terminal panes.
+- Updated the terminal engine to Ghostty 1.4.0.
+- Added support for encrypted OpenSSH private keys and made automatic SSH connections prefer hybrid key exchange when available.
+- Removed usage analytics and ad tracking.
+
+### Fixed
+
+- Fixed a crash when starting a Whisper model download.
+- Kept SSH sessions open when hardware or Docker stats requests time out.
+- Fixed terminal sizing when connecting over SSH, resizing a pane, or switching between shared Rex terminals.
+- Kept Mac file dialogs in the window that opened them and prevented transfers from using an outdated connection.
+- Hid server addresses in SSH key exchange warnings when privacy mode is on.
+
 ## 3.3.3
 
 ### Fixed
