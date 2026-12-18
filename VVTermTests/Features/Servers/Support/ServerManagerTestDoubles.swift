@@ -87,6 +87,25 @@ final class ServerLocalRepositoryFake: ServerLocalRepository {
         self.workspaces = workspaces
     }
 
+    var replacementBackup: ServerCloudReplacementBackup?
+    var replacementBackupError: Error?
+
+    func replaceFromCloud(
+        _ replacement: AmbiguousCloudRecoveryBackup,
+        backingUp backup: ServerCloudReplacementBackup,
+        commit: () throws -> Void
+    ) throws {
+        if let replacementBackupError { throw replacementBackupError }
+        if let persistError { throw persistError }
+        if backup.journal != nil, let serverMutationJournalClearError { throw serverMutationJournalClearError }
+        try commit()
+        replacementBackup = backup
+        servers = replacement.servers
+        workspaces = replacement.workspaces
+        serverMutationJournal = nil
+        ambiguousCloudRecoveryBackup = nil
+    }
+
     func clearServerData() throws {
         if serverMutationJournal != nil { throw ServerLocalStoreError.serverDataMutationPending }
         servers = []
@@ -118,6 +137,11 @@ final class ServerLocalRepositoryFake: ServerLocalRepository {
         if let persistError { throw persistError }
         servers = plan.resultingServers
         workspaces = plan.resultingWorkspaces
+    }
+    func restorePreviousCollections(_ plan: ServerDataMutationPlan) throws {
+        if let persistError { throw persistError }
+        servers = plan.previousServers
+        workspaces = plan.previousWorkspaces
     }
     func clearServerDataMutationJournal() throws {
         if let serverMutationJournalClearError { throw serverMutationJournalClearError }
@@ -163,6 +187,10 @@ final class ServerRemoteRepositoryFake: ServerRemoteRepository {
         )
     }
 
+    func fetchReplacementSnapshot() async throws -> ServerRemoteChanges {
+        try await fetchServerChanges(forceFullFetch: true)
+    }
+
     func acceptServerChanges(_ checkpoint: ServerRemoteChangeCheckpoint) throws {
         if let acceptError { throw acceptError }
         acceptedCheckpoints.append(checkpoint)
@@ -200,9 +228,10 @@ final class ServerSyncRepositoryFake: ServerSyncRepository {
     var environmentDeletionMutations: [ServerPendingMutation] = []
 
     func pendingServerMutations() -> [ServerPendingMutation] { enqueuedServerMutations }
-    func clearPendingServerAndWorkspaceMutations() throws {
+    func clearPendingServerAndWorkspaceMutations(accept: () throws -> Void) throws {
         clearCount += 1
         if let clearError { throw clearError }
+        try accept()
         enqueuedServerMutations.removeAll()
     }
     func removePendingServerMutation(_ mutationID: UUID) {
@@ -275,7 +304,7 @@ final class ServerManagerCredentialRepositoryFake:
     ) throws {
         if let commitError { throw commitError }
         guard let prepared = preparedTransactions[id] else {
-            throw TestTransactionError.persistence
+            throw MissingStagedServerCredentials()
         }
         committedTransactionIDs.append(id)
         try storeCredentials(prepared.2, for: server)

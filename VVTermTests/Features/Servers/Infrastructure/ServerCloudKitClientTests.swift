@@ -40,6 +40,8 @@ private final class ServerCloudKitRecordTransportStub: CloudKitRecordChangeTrans
         return try changesResult.get()
     }
 
+    var discardedKeys: [String]?
+    func discardPendingRecordChanges(desiredKeys: [String]) { discardedKeys = desiredKeys }
     func commitCloudKitRecordChanges(
         _ checkpoint: CloudKitRecordChangeCheckpoint
     ) throws {
@@ -98,7 +100,9 @@ struct ServerCloudKitClientTests {
             checkpoint: CloudKitRecordChangeCheckpoint(id: UUID())
         ))
         let client = ServerCloudKitClient(transport: transport, now: { date })
-        let changes = try await client.fetchServerChanges(forceFullFetch: true)
+        let changes = try await client.fetchReplacementSnapshot()
+        #expect(transport.discardedKeys == transport.fetchRequests.first?.desiredKeys)
+        #expect(transport.fetchRequests.first?.forceFullFetch == true)
         #expect(changes.servers.count == 2)
         #expect(Set(changes.servers.map(\.id)) == Set(servers.map(\.id)))
     }

@@ -39,6 +39,12 @@ final class ServerCloudKitClient: ServerRemoteRepository, ServerRemoteMutationCl
         return try decode(rawChanges, fallbackDate: now())
     }
 
+    func fetchReplacementSnapshot() async throws -> ServerRemoteChanges {
+        try Task.checkCancellation()
+        try transport.discardPendingRecordChanges(desiredKeys: Self.desiredKeys)
+        return try await fetchServerChanges(forceFullFetch: true)
+    }
+
     func acceptServerChanges(_ checkpoint: ServerRemoteChangeCheckpoint) throws {
         try transport.commitCloudKitRecordChanges(
             CloudKitRecordChangeCheckpoint(id: checkpoint.id)

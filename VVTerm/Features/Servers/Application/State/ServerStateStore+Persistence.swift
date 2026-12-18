@@ -106,6 +106,18 @@ extension ServerStateStore {
         }
     }
 
+    func offerCloudRecoveryIfNeeded() {
+        guard isSyncEnabled, hasPendingServerDataMutation, ambiguousCloudRecovery == nil else { return }
+        updateSnapshot { $0.ambiguousCloudRecovery = .decisionRequired }
+    }
+
+    func requireCompletedMutation(_ journal: ServerDataMutationJournal) throws {
+        guard journal.phase == .complete else {
+            offerCloudRecoveryIfNeeded()
+            throw VVTermError.serverDataMutationRecoveryPending
+        }
+    }
+
     func requireNoPendingServerDataMutation() throws {
         guard !hasPendingServerDataMutation else {
             throw ServerDataMutationTransactionError.recoveryPending

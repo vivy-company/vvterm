@@ -110,10 +110,7 @@ extension ServerManager {
         applyCommittedServerDataMutation(journal)
         await remoteSyncCoordinator.drainPendingMutations()
 
-        guard journal.phase == .complete else {
-            logger.error("Workspace deletion committed with pending recovery work")
-            throw VVTermError.serverDataMutationRecoveryPending
-        }
+        try stateStore.requireCompletedMutation(journal)
         logger.info("Deleted workspace: \(plan.workspace.name)")
     }
 
@@ -313,9 +310,7 @@ extension ServerManager {
         let journal = try serverDataMutationTransaction.commit(dataPlan)
         applyCommittedServerDataMutation(journal)
         await remoteSyncCoordinator.drainPendingMutations()
-        guard journal.phase == .complete else {
-            throw VVTermError.serverDataMutationRecoveryPending
-        }
+        try stateStore.requireCompletedMutation(journal)
         logger.info("Deleted environment: \(environment.name)")
         return EnvironmentDeletionResult(
             workspace: plan.updatedWorkspace,
@@ -326,9 +321,7 @@ extension ServerManager {
     func commitServerDataMutation(_ plan: ServerDataMutationPlan) throws {
         let journal = try serverDataMutationTransaction.commit(plan)
         applyCommittedServerDataMutation(journal)
-        guard journal.phase == .complete else {
-            throw VVTermError.serverDataMutationRecoveryPending
-        }
+        try stateStore.requireCompletedMutation(journal)
     }
 
     func applyCommittedServerDataMutation(_ journal: ServerDataMutationJournal) {

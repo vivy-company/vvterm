@@ -3,6 +3,44 @@ import Testing
 @testable import VVTerm
 
 extension ServerManagerLoadLifecycleTests {
+    @Test(arguments: [AmbiguousCloudRecoveryChoice.replaceWithCloud, .keepLocal])
+    func lostStagingAllowsExplicitRecoveryAndDeletion(_ choice: AmbiguousCloudRecoveryChoice) async throws {
+        let fixture = makeAmbiguousEmptyFetchFixture()
+        await fixture.manager.loadData()
+        let credentials = try #require(
+            fixture.manager.dependencies.credentialRepository as? ServerManagerCredentialRepositoryFake
+        )
+        credentials.commitError = KeychainError.itemNotFound
+        var edited = fixture.server
+        edited.name = "Uncommitted edit"
+        await #expect(throws: VVTermError.self) {
+            try await fixture.manager.apply(.update(edited), credentials: ServerCredentials(serverId: edited.id))
+        }
+        #expect(fixture.local.serverMutationJournal?.phase == .finalizingCredentials)
+        let restarted = makeManager(
+            local: fixture.local, remote: fixture.remote, sync: fixture.sync, isSyncEnabled: { true }
+        )
+        fixture.local.persistError = TestTransactionError.persistence
+        #expect(restarted.remoteSyncCoordinator.recoverPendingServerDataMutation() == .pending)
+        #expect(fixture.local.serverMutationJournal != nil)
+        fixture.local.persistError = nil
+        #expect(restarted.remoteSyncCoordinator.recoverPendingServerDataMutation() == .none)
+        #expect(fixture.local.serverMutationJournal == nil)
+        #expect(fixture.local.servers == [fixture.server])
+        #expect(fixture.sync.enqueuedServerMutations.isEmpty)
+        #expect(restarted.stateStore.ambiguousCloudRecovery == .decisionRequired)
+        #expect(fixture.remote.fetchCount == 1)
+
+        try await restarted.resolveAmbiguousCloudRecovery(choice)
+        #expect(fixture.remote.fetchForceFullModes == [false, true])
+        #expect(restarted.stateStore.ambiguousCloudRecovery == nil)
+        if choice == .keepLocal {
+            #expect(restarted.servers == [fixture.server])
+            try await restarted.deleteServer(fixture.server)
+        }
+        #expect(restarted.servers.isEmpty)
+    }
+
     @Test
     func automaticEmptyFullFetchPreservesLocalDataAndCheckpoint() async {
         let workspace = makeWorkspace(name: "Local after account change")

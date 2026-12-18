@@ -8,7 +8,7 @@ extension ServerRemoteSyncCoordinator {
             return activeLoad.task
         }
 
-        guard stateStore.ambiguousCloudRecovery == nil else {
+        guard activeRecovery == nil, stateStore.ambiguousCloudRecovery == nil else {
             logger.info("Automatic CloudKit load is paused for a recovery decision")
             return nil
         }

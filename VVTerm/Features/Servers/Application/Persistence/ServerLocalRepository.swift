@@ -23,10 +23,22 @@ nonisolated struct ServerLocalRepositorySnapshot {
     let workspaces: ServerLocalLoadResult<[Workspace]>
 }
 
+nonisolated struct ServerCloudReplacementBackup: Codable, Equatable, Sendable {
+    let local: AmbiguousCloudRecoveryBackup
+    let journal: ServerDataMutationJournal?
+    let pending: [ServerPendingMutation]
+    let original: AmbiguousCloudRecoveryBackup?
+}
+
 @MainActor
 protocol ServerLocalRepository: ServerDataMutationJournalStoring {
     func loadSnapshot() -> ServerLocalRepositorySnapshot
     func persist(servers: [Server], workspaces: [Workspace]) throws
+    func replaceFromCloud(
+        _ replacement: AmbiguousCloudRecoveryBackup,
+        backingUp backup: ServerCloudReplacementBackup,
+        commit: () throws -> Void
+    ) throws
     func clearServerData() throws
     func loadAmbiguousCloudRecoveryBackup() throws -> AmbiguousCloudRecoveryBackup?
     func storeAmbiguousCloudRecoveryBackup(_ backup: AmbiguousCloudRecoveryBackup) throws

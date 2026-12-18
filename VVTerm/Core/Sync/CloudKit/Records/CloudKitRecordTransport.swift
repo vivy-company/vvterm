@@ -116,6 +116,7 @@ protocol CloudKitRecordChangeTransport: CloudKitRecordTransport {
         forceFullFetch: Bool,
         desiredKeys: [String]
     ) async throws -> CloudKitRawRecordChanges
+    func discardPendingRecordChanges(desiredKeys: [String]) throws
     func commitCloudKitRecordChanges(
         _ checkpoint: CloudKitRecordChangeCheckpoint
     ) throws

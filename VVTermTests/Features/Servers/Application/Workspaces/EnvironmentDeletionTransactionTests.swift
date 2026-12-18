@@ -151,6 +151,9 @@ private final class EnvironmentDeletionStore: ServerDataMutationJournalStoring {
     func loadServerDataMutationJournal() throws -> ServerDataMutationJournal? { journal }
     func storeServerDataMutationJournal(_ journal: ServerDataMutationJournal) throws { self.journal = journal }
     func materializeServerDataMutation(_ plan: ServerDataMutationPlan) throws { materializedPlan = plan }
+    func restorePreviousCollections(_ plan: ServerDataMutationPlan) throws {
+        Issue.record("A deletion cannot lose staged replacement credentials")
+    }
     func clearServerDataMutationJournal() throws { journal = nil }
 }
 

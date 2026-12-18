@@ -1,8 +1,15 @@
 import Foundation
 
 extension CloudKitSyncCoordinator: ServerSyncRepository {
-    func clearPendingServerAndWorkspaceMutations() throws {
-        try removeAll { ServerPendingCloudKitPayloadCodec.contains($0.payload) }
+    func clearPendingServerAndWorkspaceMutations(accept: () throws -> Void) throws {
+        // A running drain owns a snapshot and may already be sending one of these writes.
+        if isDraining, snapshot().contains(where: { ServerPendingCloudKitPayloadCodec.contains($0.payload) }) {
+            throw ServerDataMutationTransactionError.recoveryPending
+        }
+        try removeAll(
+            where: { ServerPendingCloudKitPayloadCodec.contains($0.payload) },
+            committing: accept
+        )
     }
 
     func enqueueServerUpsert(_ server: Server) throws {

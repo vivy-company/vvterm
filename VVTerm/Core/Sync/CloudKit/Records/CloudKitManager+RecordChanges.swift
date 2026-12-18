@@ -300,6 +300,19 @@ extension CloudKitManager {
         return changes
     }
 
+    /// A new full read can supersede an unaccepted batch from the same consumer.
+    /// The persisted change token stays intact until the new checkpoint is accepted.
+    func discardPendingRecordChanges(desiredKeys: [String]) throws {
+        guard inFlightRecordChanges == nil else {
+            throw CloudKitRecordChangeStreamError.incompatibleRequestInFlight
+        }
+        guard let pendingRecordChanges else { return }
+        guard pendingRecordChanges.desiredKeys == Set(desiredKeys) else {
+            throw CloudKitRecordChangeStreamError.incompatibleRequestInFlight
+        }
+        self.pendingRecordChanges = nil
+    }
+
     func commitCloudKitRecordChanges(
         _ checkpoint: CloudKitRecordChangeCheckpoint
     ) throws {

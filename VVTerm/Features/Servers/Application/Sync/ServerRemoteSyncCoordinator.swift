@@ -36,6 +36,7 @@ final class ServerRemoteSyncCoordinator {
         category: "ServerRemoteSyncCoordinator"
     )
     var activeLoad: ActiveLoad?
+    var activeRecovery: LoadGeneration?
     private var startupTask: Task<Void, Never>?
     var scheduledMutationDrainTask: Task<Void, Never>?
     var scheduledMutationDrainRequested = false
@@ -84,115 +85,10 @@ final class ServerRemoteSyncCoordinator {
     func handleSyncDisabled() {
         startupTask?.cancel()
         startupTask = nil
+        activeRecovery = nil
         invalidateActiveLoad()
         stateStore.createInitialWorkspaceForLocalUseIfNeeded()
         stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
-    }
-
-    func clearLocalDataAndResync() async throws {
-        logger.info("Replacing local server data from an authoritative CloudKit fetch...")
-
-        try stateStore.requireNoPendingServerDataMutation()
-
-        if let activeLoad {
-            await activeLoad.task.value
-        }
-
-        guard stateStore.isSyncEnabled, dependencies.remoteRepository.isAvailable else {
-            throw AuthoritativeServerResyncError.remoteUnavailable
-        }
-
-        let previousServers = stateStore.servers
-        let previousWorkspaces = stateStore.workspaces
-        let changes = try await dependencies.remoteRepository.fetchServerChanges(
-            forceFullFetch: true
-        )
-        guard changes.isFullFetch else {
-            throw AuthoritativeServerResyncError.incompleteSnapshot
-        }
-
-        stateStore.applyRemoteChanges(changes)
-        do {
-            try stateStore.persistCurrentCollectionsForRemoteAcceptance()
-            try dependencies.syncRepository.clearPendingServerAndWorkspaceMutations()
-        } catch {
-            stateStore.replaceCollections(
-                servers: previousServers,
-                workspaces: previousWorkspaces
-            )
-            try? stateStore.persistCurrentCollectionsForRemoteAcceptance()
-            throw error
-        }
-
-        cleanLocalData(for: serversRemovedFrom(previousServers))
-        try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
-        try clearAmbiguousCloudRecoveryIfNeeded()
-        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
-
-        logger.info(
-            "Authoritative re-sync complete: \(self.stateStore.workspaces.count) workspaces, \(self.stateStore.servers.count) servers"
-        )
-    }
-
-    func resolveAmbiguousCloudRecovery(
-        _ choice: AmbiguousCloudRecoveryChoice
-    ) async throws {
-        if let activeLoad {
-            await activeLoad.task.value
-        }
-        guard stateStore.ambiguousCloudRecovery != nil else { return }
-        try stateStore.requireNoPendingServerDataMutation()
-        guard stateStore.isSyncEnabled,
-              dependencies.remoteRepository.isAvailable else {
-            throw AmbiguousCloudRecoveryError.remoteUnavailable
-        }
-        let changes = try await dependencies.remoteRepository.fetchServerChanges(
-            forceFullFetch: true
-        )
-        guard changes.isFullFetch else {
-            throw AmbiguousCloudRecoveryError.incompleteSnapshot
-        }
-
-        switch choice {
-        case .keepLocal:
-            try stateStore.persistCurrentCollectionsForRemoteAcceptance()
-            try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
-
-        case .uploadLocal:
-            try stateStore.persistCurrentCollectionsForRemoteAcceptance()
-            for workspace in stateStore.workspaces {
-                try await dependencies.remoteRepository.saveWorkspace(workspace)
-            }
-            for server in stateStore.servers {
-                try await dependencies.remoteRepository.saveServer(server)
-            }
-            try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
-
-        case .replaceWithCloud:
-            let previousServers = stateStore.servers
-            let previousWorkspaces = stateStore.workspaces
-            stateStore.applyRemoteChanges(changes)
-            do {
-                try stateStore.persistCurrentCollectionsForRemoteAcceptance()
-                try dependencies.syncRepository.clearPendingServerAndWorkspaceMutations()
-            } catch {
-                stateStore.replaceCollections(
-                    servers: previousServers,
-                    workspaces: previousWorkspaces
-                )
-                try? stateStore.persistCurrentCollectionsForRemoteAcceptance()
-                throw error
-            }
-            cleanLocalData(for: serversRemovedFrom(previousServers))
-            try dependencies.remoteRepository.acceptServerChanges(changes.checkpoint)
-        }
-
-        try clearAmbiguousCloudRecoveryIfNeeded()
-        stateStore.resetLoading()
-        stateStore.refreshFreePlanGeneration(persistCurrentIfNeeded: true)
-        if choice == .uploadLocal {
-            await drainPendingMutations()
-        }
     }
 
     func drainPendingMutations() async {

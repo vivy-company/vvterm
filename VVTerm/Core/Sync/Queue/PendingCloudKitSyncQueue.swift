@@ -89,11 +89,23 @@ nonisolated final class PendingCloudKitSyncQueue {
         try persistItems(updatedItems)
     }
 
-    func removeAll(where shouldRemove: (PendingCloudKitMutation) -> Bool) throws {
+    func removeAll(
+        where shouldRemove: (PendingCloudKitMutation) -> Bool,
+        committing commit: () throws -> Void
+    ) throws {
         try requireReady()
-        var updatedItems = items
-        updatedItems.removeAll(where: shouldRemove)
-        try persistItems(updatedItems)
+        let retained = items.filter { !shouldRemove($0) }
+        guard retained.count != items.count else { return try commit() }
+        let previous = defaults.data(forKey: storageKey)
+        do {
+            try writeAndVerify(JSONEncoder().encode(retained), forKey: storageKey)
+            try commit()
+        } catch {
+            restore(previous, forKey: storageKey)
+            throw error
+        }
+        items = retained
+        publishSummary()
     }
 
     func canAttempt(_ mutation: PendingCloudKitMutation, at date: Date) -> Bool {

@@ -136,9 +136,7 @@ final class ServerManager: ObservableObject, ServerMutationRepository {
         if journal.presentsResultingState {
             stateStore.applyCommittedServerDataMutation(plan)
         }
-        guard journal.phase == .complete else {
-            throw VVTermError.serverDataMutationRecoveryPending
-        }
+        try stateStore.requireCompletedMutation(journal)
         await remoteSyncCoordinator.drainPendingMutations()
 
         let action: String
@@ -184,9 +182,7 @@ final class ServerManager: ObservableObject, ServerMutationRepository {
         )
         let journal = try serverDataMutationTransaction.commit(plan)
         applyCommittedServerDataMutation(journal)
-        guard journal.phase == .complete else {
-            throw VVTermError.serverDataMutationRecoveryPending
-        }
+        try stateStore.requireCompletedMutation(journal)
         await remoteSyncCoordinator.drainPendingMutations()
         logger.info("Deleted server: \(server.name)")
     }

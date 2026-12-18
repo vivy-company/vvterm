@@ -1,6 +1,11 @@
 import Foundation
 import os.log
 
+/// The temporary item is absent before the commit has written any credentials.
+nonisolated struct MissingStagedServerCredentials: LocalizedError {
+    var errorDescription: String? { KeychainError.itemNotFound.errorDescription }
+}
+
 extension KeychainManager {
     func prepareServerCredentialTransaction(
         id: UUID,
@@ -46,7 +51,14 @@ extension KeychainManager {
     ) throws {
         let key = serverCredentialTransactionKey(id)
         guard let data = try store.get(key, scope: .deviceOnly) else {
-            throw KeychainError.itemNotFound
+            // A prior attempt might have installed credentials for a different endpoint.
+            // Never restore the old endpoint over those credentials.
+            if let previousServer,
+               ServerCredentialBinding(server: previousServer) != ServerCredentialBinding(server: server),
+               try credentialStorageResolution(for: previousServer)?.bindingMatches == false {
+                throw KeychainError.credentialServerMismatch
+            }
+            throw MissingStagedServerCredentials()
         }
         let staged = try JSONDecoder().decode(
             StagedServerCredentialTransaction.self,

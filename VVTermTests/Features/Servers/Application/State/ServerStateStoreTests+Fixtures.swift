@@ -46,6 +46,19 @@ final class ServerStateLocalRepository: ServerLocalRepository {
         self.workspaces = workspaces
     }
 
+    func replaceFromCloud(
+        _ replacement: AmbiguousCloudRecoveryBackup,
+        backingUp backup: ServerCloudReplacementBackup,
+        commit: () throws -> Void
+    ) throws {
+        if let persistError { throw persistError }
+        try commit()
+        servers = replacement.servers
+        workspaces = replacement.workspaces
+        serverMutationJournal = nil
+        ambiguousCloudRecoveryBackup = nil
+    }
+
     func clearServerData() throws {
         if serverMutationJournal != nil { throw ServerLocalStoreError.serverDataMutationPending }
         servers = []
@@ -76,6 +89,11 @@ final class ServerStateLocalRepository: ServerLocalRepository {
         if let persistError { throw persistError }
         servers = plan.resultingServers
         workspaces = plan.resultingWorkspaces
+    }
+    func restorePreviousCollections(_ plan: ServerDataMutationPlan) throws {
+        if let persistError { throw persistError }
+        servers = plan.previousServers
+        workspaces = plan.previousWorkspaces
     }
     func clearServerDataMutationJournal() throws {
         serverMutationJournal = nil

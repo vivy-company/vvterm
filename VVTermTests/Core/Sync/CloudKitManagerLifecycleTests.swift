@@ -328,6 +328,23 @@ struct CloudKitManagerLifecycleTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func replacementInvalidatesOnlyTheMatchingUncommittedBatch(full: Bool) throws {
+        let manager = makeManager(zoneClient: unusedZoneClient(), initialZoneReady: true)
+        let pending = manager.makePendingRecordChanges(
+            from: .init(changes: [], isFullFetch: full, token: nil),
+            identity: .init(forceFullFetch: false, desiredKeys: ["name"])
+        )
+        #expect(throws: CloudKitRecordChangeStreamError.incompatibleRequestInFlight) {
+            try manager.discardPendingRecordChanges(desiredKeys: ["host"])
+        }
+        #expect(manager.pendingRecordChanges != nil)
+        try manager.discardPendingRecordChanges(desiredKeys: ["name"])
+        #expect(throws: CloudKitRecordChangeStreamError.invalidCheckpoint) {
+            try manager.commitCloudKitRecordChanges(pending.checkpoint)
+        }
+    }
+
     private func settleMainActor() async {
         for _ in 0..<10 {
             await Task.yield()

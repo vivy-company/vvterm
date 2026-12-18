@@ -203,6 +203,110 @@ struct ServerLocalStoreTests {
         #expect(try store.loadAmbiguousCloudRecoveryBackup() == nil)
     }
 
+    @Test
+    func lostCredentialStagingRestoresPreviousSnapshotBeforeUnblockingWrites() throws {
+        let fixture = try makeDefaults()
+        defer { fixture.defaults.removePersistentDomain(forName: fixture.suiteName) }
+        let store = ServerLocalStore(defaults: fixture.defaults)
+        let keys = KeychainManagerSyncTests.Fixture(syncEnabled: false, defaults: fixture.defaults)
+        let queue = ServerSyncRepositoryFake()
+        let workspace = Workspace(name: "Local", order: 0)
+        let original = Server(
+            workspaceId: workspace.id, name: "Local", host: "/tmp/test.sock",
+            username: "", connectionMode: .rex, updatedAt: .distantPast
+        )
+        var edited = original
+        edited.updatedAt = Date(timeIntervalSinceReferenceDate: 100)
+        let backup = AmbiguousCloudRecoveryBackup(servers: [original], workspaces: [workspace])
+        try store.storeAmbiguousCloudRecoveryBackup(backup)
+        let id = UUID()
+        let plan = ServerDataMutationPlan(
+            id: id, previousServers: [original], previousWorkspaces: [workspace],
+            resultingServers: [edited], resultingWorkspaces: [workspace],
+            pendingMutation: ServerPendingMutation(id: UUID(), payload: .serverUpsert(edited), createdAt: edited.updatedAt),
+            credentialAction: .replace(transactionID: id, previousServer: original, server: edited)
+        )
+        var journal = ServerDataMutationJournal(plan: plan)
+        journal.didPrepareCredentials = true
+        journal.didMaterializeLocalState = true
+        try store.materializeServerDataMutation(plan)
+        try store.storeServerDataMutationJournal(journal)
+
+        let transaction = ServerDataMutationTransaction(store: store, mutationQueue: queue, credentials: keys.manager)
+        let resumed = try transaction.resumePending()
+        #expect(resumed == nil)
+        #expect(try store.loadServerDataMutationJournal() == nil)
+        #expect(try store.loadAmbiguousCloudRecoveryBackup() == backup)
+        #expect(queue.enqueuedServerMutations.isEmpty)
+        guard case .loaded(let servers) = store.loadServers() else {
+            Issue.record("Missing original server")
+            return
+        }
+        #expect(servers == [original])
+        try store.persist(servers: [], workspaces: [workspace])
+    }
+
+    @Test
+    func missingStagingCannotRebindNewCredentialsToTheOldHost() throws {
+        let fixture = try makeDefaults()
+        defer { fixture.defaults.removePersistentDomain(forName: fixture.suiteName) }
+        let keys = KeychainManagerSyncTests.Fixture(syncEnabled: false, defaults: fixture.defaults)
+        let original = Server(workspaceId: UUID(), name: "Test", host: "old.example.test", username: "test")
+        var edited = original
+        edited.host = "new.example.test"
+        let credentials = ServerCredentials(serverId: edited.id, password: "test-only")
+        try keys.manager.storeCredentials(credentials, for: edited)
+
+        #expect(throws: KeychainError.self) {
+            try keys.manager.commitServerCredentialTransaction(id: UUID(), previousServer: original, server: edited)
+        }
+        #expect(try keys.manager.credentialStorageResolution(for: edited)?.bindingMatches == true)
+        #expect(try keys.manager.getCredentials(for: edited).password == credentials.password)
+    }
+
+    @Test
+    func cloudReplacementRollsBackAllKeysOnFailedCommitAndKeepsOneVerifiedBackup() throws {
+        let fixture = try makeDefaults()
+        defer { fixture.defaults.removePersistentDomain(forName: fixture.suiteName) }
+        let store = ServerLocalStore(defaults: fixture.defaults)
+        let workspace = Workspace(name: "Local", order: 0)
+        let server = Server(workspaceId: workspace.id, name: "Local", host: "local.test", username: "test")
+        let local = AmbiguousCloudRecoveryBackup(servers: [server], workspaces: [workspace])
+        let original = AmbiguousCloudRecoveryBackup(servers: [], workspaces: [workspace])
+        let cloud = AmbiguousCloudRecoveryBackup(servers: [], workspaces: [])
+        try store.persist(servers: [server], workspaces: [workspace])
+        try store.storeAmbiguousCloudRecoveryBackup(original)
+        let deletion = ServerPendingMutation(id: UUID(), payload: .serverDelete(server), createdAt: .distantPast)
+        let plan = ServerDataMutationPlan(
+            id: UUID(), previousServers: [server], previousWorkspaces: [workspace],
+            resultingServers: [], resultingWorkspaces: [workspace], pendingMutation: deletion,
+            credentialAction: .delete([server])
+        )
+        var journal = ServerDataMutationJournal(plan: plan)
+        journal.didMaterializeLocalState = true
+        try store.storeServerDataMutationJournal(journal)
+        try store.materializeServerDataMutation(plan)
+        let backup = ServerCloudReplacementBackup(local: local, journal: journal, pending: [deletion], original: original)
+        let before = fixture.defaults.persistentDomain(forName: fixture.suiteName) as NSDictionary?
+        #expect(throws: TestTransactionError.self) {
+            try store.replaceFromCloud(cloud, backingUp: backup) {
+                #expect(try store.loadCloudReplacementBackup() == backup)
+                throw TestTransactionError.persistence
+            }
+        }
+        #expect(fixture.defaults.persistentDomain(forName: fixture.suiteName) as NSDictionary? == before)
+        try store.replaceFromCloud(cloud, backingUp: backup) {}
+        let reopened = ServerLocalStore(defaults: fixture.defaults)
+        #expect(try reopened.loadCloudReplacementBackup() == backup)
+        #expect(try reopened.loadAmbiguousCloudRecoveryBackup() == nil)
+        #expect(try reopened.loadServerDataMutationJournal() == nil)
+        guard case .loaded(let workspaces) = reopened.loadWorkspaces() else {
+            Issue.record("Missing replacement workspaces")
+            return
+        }
+        #expect(workspaces.isEmpty)
+    }
+
     private func makeDefaults() throws -> (defaults: UserDefaults, suiteName: String) {
         let suiteName = "ServerLocalStoreTests.\(UUID().uuidString)"
         return (try #require(UserDefaults(suiteName: suiteName)), suiteName)

@@ -98,9 +98,7 @@ extension ServerRemoteSyncCoordinator {
             if journal.presentsResultingState {
                 stateStore.applyCommittedServerDataMutation(plan)
             }
-            guard journal.phase == .complete else {
-                throw VVTermError.serverDataMutationRecoveryPending
-            }
+            try stateStore.requireCompletedMutation(journal)
             candidate = savedWorkspace
             mutationID = pendingMutation.id
         }
@@ -181,11 +179,13 @@ extension ServerRemoteSyncCoordinator {
                 applyCommittedServerDataMutation(journal.plan)
             }
             guard journal.phase == .complete else {
+                stateStore.offerCloudRecoveryIfNeeded()
                 logger.error("Server data mutation recovery remains pending")
                 return .pending
             }
             return .complete
         } catch {
+            stateStore.offerCloudRecoveryIfNeeded()
             logger.error("Could not resume server data mutation: \(error.localizedDescription)")
             return .pending
         }

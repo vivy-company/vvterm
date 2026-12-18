@@ -243,6 +243,9 @@ private final class TestWorkspaceDeletionStore: ServerDataMutationJournalStoring
         materializedPlan = plan
     }
 
+    func restorePreviousCollections(_ plan: ServerDataMutationPlan) throws {
+        Issue.record("A deletion cannot lose staged replacement credentials")
+    }
     func clearServerDataMutationJournal() throws {
         guard !failJournalClear else {
             throw TestWorkspaceDeletionError.writeFailed

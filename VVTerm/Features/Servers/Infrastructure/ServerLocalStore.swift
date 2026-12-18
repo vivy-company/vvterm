@@ -9,6 +9,8 @@ struct ServerLocalStore {
     private static let ambiguousCloudRecoveryBackupKey =
         "com.vivy.vvterm.ambiguousCloudRecoveryBackup.v1"
 
+    private static let replacementBackupKey = "com.vivy.vvterm.beforeCloudReplacement.v1"
+
     private let defaults: UserDefaults
     private let serversKey: String
     private let workspacesKey: String
@@ -115,6 +117,10 @@ extension ServerLocalStore: ServerDataMutationJournalStoring {
         )
     }
 
+    func restorePreviousCollections(_ plan: ServerDataMutationPlan) throws {
+        try persistCollections(servers: plan.previousServers, workspaces: plan.previousWorkspaces)
+    }
+
     func clearServerDataMutationJournal() throws {
         defaults.removeObject(forKey: Self.serverDataMutationJournalKey)
         guard defaults.object(forKey: Self.serverDataMutationJournalKey) == nil else {
@@ -134,6 +140,43 @@ extension ServerLocalStore: ServerLocalRepository {
     func persist(servers: [Server], workspaces: [Workspace]) throws {
         try requireNoPendingServerDataMutation()
         try persistCollections(servers: servers, workspaces: workspaces)
+    }
+
+    func loadCloudReplacementBackup() throws -> ServerCloudReplacementBackup? {
+        guard let data = defaults.data(forKey: Self.replacementBackupKey) else { return nil }
+        return try JSONDecoder().decode(ServerCloudReplacementBackup.self, from: data)
+    }
+
+    func replaceFromCloud(
+        _ replacement: AmbiguousCloudRecoveryBackup,
+        backingUp backup: ServerCloudReplacementBackup,
+        commit: () throws -> Void
+    ) throws {
+        // The original recovery copy can predate subsequent edits. Retain one current
+        // snapshot, including the interrupted plan, separately from the decision flag.
+        let keys = [serversKey, workspacesKey, Self.serverDataMutationJournalKey, Self.ambiguousCloudRecoveryBackupKey]
+        let previous = keys.map { ($0, defaults.data(forKey: $0)) }
+        let priorBackup = defaults.data(forKey: Self.replacementBackupKey)
+        do {
+            try store(backup, forKey: Self.replacementBackupKey)
+            guard try loadCloudReplacementBackup() == backup else {
+                throw ServerLocalStoreError.persistenceFailed
+            }
+            try persistCollections(servers: replacement.servers, workspaces: replacement.workspaces)
+            if backup.journal != nil { try clearServerDataMutationJournal() }
+            if backup.original != nil { try clearAmbiguousCloudRecoveryBackup() }
+            try commit()
+        } catch {
+            for (key, data) in previous where defaults.data(forKey: key) != data {
+                restore(data, forKey: key)
+            }
+            // If storage is still failing, retain the verified copy for recovery.
+            guard previous.allSatisfy({ defaults.data(forKey: $0.0) == $0.1 }) else {
+                throw ServerLocalStoreError.persistenceFailed
+            }
+            restore(priorBackup, forKey: Self.replacementBackupKey)
+            throw error
+        }
     }
 
     func clearServerData() throws {

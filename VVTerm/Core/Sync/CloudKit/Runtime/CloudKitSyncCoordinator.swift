@@ -15,7 +15,7 @@ final class CloudKitSyncCoordinator {
     private let currentGeneration: () -> UUID
     private let now: () -> Date
     private let makeID: () -> UUID
-    private var isDraining = false
+    private(set) var isDraining = false
     private var shouldDrainAgain = false
 
     init(
@@ -59,9 +59,10 @@ final class CloudKitSyncCoordinator {
     }
 
     func removeAll(
-        where shouldRemove: (PendingCloudKitMutation) -> Bool
+        where shouldRemove: (PendingCloudKitMutation) -> Bool,
+        committing commit: () throws -> Void
     ) throws {
-        try queue.removeAll(where: shouldRemove)
+        try queue.removeAll(where: shouldRemove, committing: commit)
     }
 
     func enqueue(_ mutation: PendingCloudKitMutation) throws {

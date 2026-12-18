@@ -4,6 +4,7 @@ import Foundation
 protocol ServerRemoteRepository: AnyObject {
     var isAvailable: Bool { get }
     func fetchServerChanges(forceFullFetch: Bool) async throws -> ServerRemoteChanges
+    func fetchReplacementSnapshot() async throws -> ServerRemoteChanges
     func acceptServerChanges(_ checkpoint: ServerRemoteChangeCheckpoint) throws
     func saveServer(_ server: Server) async throws
     func saveWorkspace(_ workspace: Workspace) async throws
@@ -24,7 +25,7 @@ protocol ServerSyncRepository:
     ServerDataMutationEnqueuing,
     AnyObject {
     func pendingServerMutations() throws -> [ServerPendingMutation]
-    func clearPendingServerAndWorkspaceMutations() throws
+    func clearPendingServerAndWorkspaceMutations(accept: () throws -> Void) throws
     func removePendingServerMutation(_ mutationID: UUID) throws
     func drainPendingMutations() async
 }

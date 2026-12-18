@@ -190,36 +190,6 @@ nonisolated struct ServerDataMutationJournal: Codable, Equatable, Sendable {
 }
 
 @MainActor
-protocol ServerDataMutationJournalStoring {
-    func loadServerDataMutationJournal() throws -> ServerDataMutationJournal?
-    func storeServerDataMutationJournal(_ journal: ServerDataMutationJournal) throws
-    func materializeServerDataMutation(_ plan: ServerDataMutationPlan) throws
-    func clearServerDataMutationJournal() throws
-}
-
-@MainActor
-protocol ServerDataMutationEnqueuing {
-    func enqueueServerDataMutations(_ mutations: [ServerPendingMutation]) throws
-}
-
-@MainActor
-protocol ServerMutationCredentialTransacting {
-    func prepareServerCredentialTransaction(
-        id: UUID,
-        previousServer: Server?,
-        server: Server,
-        credentials: ServerCredentials
-    ) throws
-    func commitServerCredentialTransaction(
-        id: UUID,
-        previousServer: Server?,
-        server: Server
-    ) throws
-    func discardServerCredentialTransaction(id: UUID) throws
-    func cleanupCredentials(for server: Server) throws
-}
-
-@MainActor
 struct ServerDataMutationTransaction {
     private let store: any ServerDataMutationJournalStoring
     private let mutationQueue: any ServerDataMutationEnqueuing
@@ -265,7 +235,7 @@ struct ServerDataMutationTransaction {
             throw error
         }
 
-        return resume(journal)
+        return try resume(journal)
     }
 
     func commit(_ plan: ServerDataMutationPlan) throws -> ServerDataMutationJournal {
@@ -275,7 +245,7 @@ struct ServerDataMutationTransaction {
         guard case .replace = plan.credentialAction else {
             let journal = ServerDataMutationJournal(plan: plan)
             try store.storeServerDataMutationJournal(journal)
-            return resume(journal)
+            return try resume(journal)
         }
         preconditionFailure("Use commitSave for a credential replacement")
     }
@@ -289,10 +259,15 @@ struct ServerDataMutationTransaction {
             try store.clearServerDataMutationJournal()
             return nil
         }
-        return resume(journal)
+        do {
+            return try resume(journal)
+        } catch is MissingStagedServerCredentials {
+            // The failed save was rolled back. Reload local state without sending an upsert.
+            return nil
+        }
     }
 
-    private func resume(_ storedJournal: ServerDataMutationJournal) -> ServerDataMutationJournal {
+    private func resume(_ storedJournal: ServerDataMutationJournal) throws -> ServerDataMutationJournal {
         var journal = storedJournal
 
         if !journal.didMaterializeLocalState {
@@ -328,6 +303,15 @@ struct ServerDataMutationTransaction {
                 journal.didFinalizeCredentials = true
                 journal.lastFailure = nil
                 try store.storeServerDataMutationJournal(journal)
+            } catch let error as MissingStagedServerCredentials {
+                guard case .replace = journal.plan.credentialAction,
+                      !journal.didEnqueuePendingMutations else {
+                    return recording(error, at: .credentialFinalization, in: journal)
+                }
+                // Keep the journal until both collections are durable. A failed rollback can retry.
+                try store.restorePreviousCollections(journal.plan)
+                try store.clearServerDataMutationJournal()
+                throw error
             } catch {
                 return recording(error, at: .credentialFinalization, in: journal)
             }

@@ -95,7 +95,14 @@ struct CloudKitMutationQueueAdapterTests {
 
         let firstServerMutation = try #require(pendingServerMutations.first)
         try repository.removePendingServerMutation(firstServerMutation.id)
-        try repository.clearPendingServerAndWorkspaceMutations()
+        let before = coordinator.snapshot()
+        #expect(throws: ServerRemoteTestError.self) {
+            try repository.clearPendingServerAndWorkspaceMutations { throw ServerRemoteTestError.schema }
+        }
+        #expect(coordinator.snapshot() == before)
+        let reopened = PendingCloudKitSyncQueue(storageKey: "serverAdapter", defaults: fixture.defaults)
+        #expect(reopened.snapshot() == before)
+        try repository.clearPendingServerAndWorkspaceMutations {}
 
         #expect(coordinator.snapshot() == [unrelatedMutation])
     }
