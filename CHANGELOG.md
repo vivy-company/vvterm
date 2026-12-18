@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.5
+
+### Fixed
+
+- Fixed an issue where an interrupted server save could block further edits and deletions.
+- Fixed Replace with Cloud Data when a server change is stuck. VVTerm checks the full iCloud copy and backs up local server and workspace data before replacing it.
+
 ## 3.3.4
 
 ### Added
