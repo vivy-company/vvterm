@@ -38,7 +38,7 @@ nonisolated protocol SSHMoshBootstrapping: Sendable {
 }
 
 nonisolated struct SSHClientFactory: Sendable {
-    private let warnClassical: @Sendable (String) -> Void
+    private let keyExchangeWarnings: SSHKeyExchangeWarnings
     private let runtimeSettings: @Sendable () -> SSHRuntimeSettings
     private let hostKeyVerifier: any SSHHostKeyVerifying
     private let moshBootstrap: any SSHMoshBootstrapping
@@ -49,7 +49,7 @@ nonisolated struct SSHClientFactory: Sendable {
         hostKeyVerifier: any SSHHostKeyVerifying,
         moshBootstrap: any SSHMoshBootstrapping
     ) {
-        self.warnClassical = warnClassical
+        self.keyExchangeWarnings = SSHKeyExchangeWarnings(warn: warnClassical)
         self.runtimeSettings = runtimeSettings
         self.hostKeyVerifier = hostKeyVerifier
         self.moshBootstrap = moshBootstrap
@@ -59,7 +59,7 @@ nonisolated struct SSHClientFactory: Sendable {
         SSHClient(
             connectTimeout: connectTimeout,
             runtimeSettings: runtimeSettings,
-            warnClassical: warnClassical,
+            keyExchangeWarnings: keyExchangeWarnings,
             hostKeyVerifier: hostKeyVerifier,
             moshBootstrap: moshBootstrap
         )

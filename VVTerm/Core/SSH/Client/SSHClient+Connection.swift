@@ -55,11 +55,11 @@ extension SSHClient {
             authMethod: server.authMethod,
             credentials: credentials,
             keyExchange: settings.keyExchange,
-            warnClassical: warnClassical,
             keepAlive: settings.keepAlive
         )
         let pendingSession = SSHSession(
             config: config,
+            keyExchangeWarnings: keyExchangeWarnings,
             hostKeyVerifier: hostKeyVerifier,
             startupTrace: startupTrace
         )

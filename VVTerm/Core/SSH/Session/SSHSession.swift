@@ -29,6 +29,7 @@ actor SSHSession {
     }
 
     let config: SSHSessionConfig
+    let keyExchangeWarnings: SSHKeyExchangeWarnings
     let hostKeyVerifier: any SSHHostKeyVerifying
     var libssh2Session: OpaquePointer?
     var sftpSession: OpaquePointer?
@@ -59,12 +60,18 @@ actor SSHSession {
 
     init(
         config: SSHSessionConfig,
+        keyExchangeWarnings: SSHKeyExchangeWarnings = SSHKeyExchangeWarnings(),
         hostKeyVerifier: any SSHHostKeyVerifying,
         startupTrace: SSHStartupTrace? = nil
     ) {
         self.config = config
+        self.keyExchangeWarnings = keyExchangeWarnings
         self.hostKeyVerifier = hostKeyVerifier
         self.startupTrace = startupTrace
+    }
+
+    deinit {
+        keyExchangeWarnings.end(ObjectIdentifier(self), config: config)
     }
 
     var isConnected: Bool {
@@ -74,6 +81,7 @@ actor SSHSession {
     /// Interrupt socket I/O from any thread; actor-owned cleanup performs the final close.
     nonisolated func abort() {
         atomicSocket.interrupt()
+        keyExchangeWarnings.end(ObjectIdentifier(self), config: config)
     }
 
     #if DEBUG
@@ -114,7 +122,7 @@ actor SSHSession {
         ioTask?.cancel()
         ioTask = nil
         failAllExecRequests()
-        atomicSocket.interrupt()
+        abort()
         socket = -1
     }
 

@@ -149,7 +149,7 @@ extension SSHSession {
             let negotiated = libssh2_session_methods(session, LIBSSH2_METHOD_KEX).map { String(cString: $0) } ?? ""
             let hybrid = try config.keyExchange.isHybrid(negotiated)
             try verifyHostKey()
-            if !hybrid { config.warnClassical(config.hostKeyHost) }
+            recordVerifiedKeyExchange(hybrid: hybrid)
             if let hostKeyToken { startupTrace?.end(hostKeyToken) }
         } catch {
             if let hostKeyToken { startupTrace?.end(hostKeyToken, outcome: "failed") }
@@ -173,6 +173,10 @@ extension SSHSession {
 
         isActive = true
         logger.info("SSH session established")
+    }
+
+    func recordVerifiedKeyExchange(hybrid: Bool) {
+        keyExchangeWarnings.record(ObjectIdentifier(self), config: config, hybrid: hybrid)
     }
 
     private func authenticate() throws {

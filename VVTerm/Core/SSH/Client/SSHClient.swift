@@ -59,19 +59,19 @@ actor SSHClient {
     let execTimeout: Duration = .seconds(20)
     let uploadTimeout: Duration = .seconds(60)
     let runtimeSettings: @Sendable () -> SSHRuntimeSettings
-    let warnClassical: @Sendable (String) -> Void
+    let keyExchangeWarnings: SSHKeyExchangeWarnings
     let hostKeyVerifier: any SSHHostKeyVerifying
     let moshBootstrap: any SSHMoshBootstrapping
 
     init(
         connectTimeout: Duration = .seconds(30),
         runtimeSettings: @escaping @Sendable () -> SSHRuntimeSettings,
-        warnClassical: @escaping @Sendable (String) -> Void = { _ in },
+        keyExchangeWarnings: SSHKeyExchangeWarnings = SSHKeyExchangeWarnings(),
         hostKeyVerifier: any SSHHostKeyVerifying,
         moshBootstrap: any SSHMoshBootstrapping
     ) {
         self.connectTimeout = connectTimeout
-        self.warnClassical = warnClassical
+        self.keyExchangeWarnings = keyExchangeWarnings
         self.runtimeSettings = runtimeSettings
         self.hostKeyVerifier = hostKeyVerifier
         self.moshBootstrap = moshBootstrap
