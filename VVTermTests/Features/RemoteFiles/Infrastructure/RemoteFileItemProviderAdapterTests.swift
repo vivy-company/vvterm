@@ -35,6 +35,20 @@ struct RemoteFileItemProviderAdapterTests {
     }
 
     @Test
+    func decodesFileURLData() async throws {
+        let url = URL(fileURLWithPath: "/tmp/drop with spaces.txt")
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .ownProcess) { completion in
+            completion(url.dataRepresentation, nil)
+            return nil
+        }
+
+        let decoded = try await RemoteFileItemProviderAdapter.loadLocalURLs(from: [provider])
+
+        #expect(decoded == [url])
+    }
+
+    @Test
     func fileTypeUsesFolderAndFilenameExtension() {
         #expect(RemoteFileItemProviderAdapter.fileTypeIdentifier(for: makeEntry(type: .directory)) == UTType.folder.identifier)
         #expect(RemoteFileItemProviderAdapter.fileTypeIdentifier(for: makeEntry()).contains("plain-text"))

@@ -122,15 +122,7 @@ enum RemoteFileItemProviderAdapter {
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
                 if let error {
                     continuation.resume(throwing: error)
-                } else if let url = item as? URL {
-                    continuation.resume(returning: url)
-                } else if let url = item as? NSURL {
-                    continuation.resume(returning: url as URL)
-                } else if let data = item as? Data,
-                          let url = URL(dataRepresentation: data, relativeTo: nil) {
-                    continuation.resume(returning: url)
-                } else if let text = item as? String,
-                          let url = URL(string: text) {
+                } else if let url = fileURL(from: item), url.isFileURL {
                     continuation.resume(returning: url)
                 } else {
                     continuation.resume(
@@ -141,6 +133,15 @@ enum RemoteFileItemProviderAdapter {
                 }
             }
         }
+    }
+
+    private nonisolated static func fileURL(from item: Any?) -> URL? {
+        if let url = item as? URL { return url }
+        if let text = item as? String { return URL(string: text) }
+        guard let data = item as? Data else { return nil }
+        // Providers can supply raw URL bytes or an archived NSURL on iOS.
+        if let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL { return url }
+        return try? NSURL.object(withItemProviderData: data, typeIdentifier: UTType.fileURL.identifier) as URL
     }
 
     private static func loadRemotePayload(from provider: NSItemProvider) async throws -> RemoteFileDragPayload {
