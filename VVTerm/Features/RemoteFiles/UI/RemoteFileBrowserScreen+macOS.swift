@@ -61,6 +61,7 @@ final class RemoteFileBrowserPlatformState: ObservableObject {
     weak var panelAnchor: FilePanelAnchor.View?
     @Published var inlineEditor: InlineEditor?
     @Published var selectedPaths: Set<String> = []
+    @Published var showsSelectionDetails = false
 }
 
 extension RemoteFileBrowserScreen {
@@ -134,6 +135,20 @@ extension RemoteFileBrowserScreen {
         snapshot: Snapshot
     ) -> some View {
         content
+            .task(id: snapshot.selectedPath) {
+                guard let entry = snapshot.selectedEntry else {
+                    platformState.showsSelectionDetails = false
+                    return
+                }
+                guard !platformState.showsSelectionDetails else { return }
+                // A new inspector would cover the right side of the row before the second click.
+                if entry.type == .directory || entry.type == .symlink {
+                    do {
+                        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+                    } catch { return }
+                }
+                platformState.showsSelectionDetails = true
+            }
             .onChange(of: snapshot.entries.map(\.id)) { visiblePaths in
                 let nextSelection = platformState.selectedPaths.intersection(Set(visiblePaths))
                 if nextSelection != platformState.selectedPaths {
@@ -240,11 +255,15 @@ extension RemoteFileBrowserScreen {
             )
 
             VStack(spacing: 0) {
-                if splitMetrics.showsPreview {
-                    HSplitView {
-                        fileTable(snapshot)
-                            .frame(minWidth: minimumTableWidth, maxWidth: .infinity, maxHeight: .infinity)
+                // Keep the same AppKit table between the first and second clicks.
+                HSplitView {
+                    fileTable(snapshot)
+                        .frame(
+                            minWidth: splitMetrics.showsPreview ? minimumTableWidth : 0,
+                            maxWidth: .infinity, maxHeight: .infinity
+                        )
 
+                    if splitMetrics.showsPreview {
                         previewPanel(snapshot)
                             .frame(
                                 minWidth: minimumPreviewWidth,
@@ -253,11 +272,8 @@ extension RemoteFileBrowserScreen {
                                 maxHeight: .infinity
                             )
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    fileTable(snapshot)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 Divider()
                 pathBar(snapshot)

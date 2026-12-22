@@ -39,6 +39,61 @@ final class RemoteFileBrowserLayoutTests: XCTestCase {
         XCTAssertEqual(initialFrame.height, updatedFrame.height, accuracy: 1)
     }
 
+    func testOpeningAndClosingDetailsKeepsScrolledFolderUnderPointer() async throws {
+        let screen = makeScreen()
+        screen.browser.updateState(for: screen.fileTab) { state in
+            state.directoryPhase = .loaded
+            state.entries = (0..<100).map { index in
+                RemoteFileEntry(
+                    name: "Folder \(index)", path: "/Folder \(index)", type: .directory,
+                    size: nil, modifiedAt: nil, permissions: nil, symlinkTarget: nil
+                )
+            }
+        }
+        let host = NSHostingView(rootView: screen.environmentObject(AppLockManager()))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 500),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(descendant(of: NSTableView.self, in: host))
+        let row = 75
+        table.scrollRowToVisible(row + 3)
+        let pointer = table.convert(NSPoint(x: 60, y: table.rect(ofRow: row).midY), to: nil)
+        let initialWidth = try XCTUnwrap(table.enclosingScrollView).frame.width
+        XCTAssertGreaterThan(table.visibleRect.minY, 0)
+        XCTAssertTrue(table.visibleRect.contains(table.convert(pointer, from: nil)))
+
+        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        XCTAssertEqual(screen.snapshot.selectedEntry, screen.snapshot.entries[row])
+        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval / 2))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(try XCTUnwrap(table.enclosingScrollView).frame.width, initialWidth, accuracy: 1)
+        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+        host.layoutSubtreeIfNeeded()
+        let selected = try XCTUnwrap(descendant(of: NSTableView.self, in: host))
+        XCTAssertLessThan(try XCTUnwrap(selected.enclosingScrollView).frame.width, initialWidth)
+        XCTAssertTrue(selected === table)
+        XCTAssertEqual(selected.row(at: selected.convert(pointer, from: nil)), row)
+
+        selected.deselectAll(nil)
+        try await Task.sleep(for: .milliseconds(50))
+        host.layoutSubtreeIfNeeded()
+        let cleared = try XCTUnwrap(descendant(of: NSTableView.self, in: host))
+        XCTAssertEqual(try XCTUnwrap(cleared.enclosingScrollView).frame.width, initialWidth, accuracy: 1)
+        XCTAssertTrue(cleared === table)
+        XCTAssertEqual(cleared.row(at: cleared.convert(pointer, from: nil)), row)
+
+        screen.browser.updateState(for: screen.fileTab) { $0.currentPath = "/Folder 75" }
+        try await Task.sleep(for: .milliseconds(50))
+        host.layoutSubtreeIfNeeded()
+        let opened = try XCTUnwrap(descendant(of: NSTableView.self, in: host))
+        XCTAssertTrue(opened.visibleRect.intersects(opened.rect(ofRow: 0)))
+    }
+
     private func makeScreen() -> RemoteFileBrowserScreen<EmptyView> {
         let server = Server(workspaceId: UUID(), name: "Test", host: "example.invalid", username: "test")
         let defaults = UserDefaults(suiteName: "RemoteFileBrowserLayoutTests.\(UUID().uuidString)")!

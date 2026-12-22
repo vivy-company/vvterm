@@ -160,7 +160,8 @@ extension RemoteFileBrowserScreen {
     }
 
     func shouldShowPreview(_ snapshot: Snapshot) -> Bool {
-        snapshot.selectedEntry != nil || snapshot.viewerPayload != nil || snapshot.viewerError != nil || snapshot.isLoadingViewer
+        (snapshot.selectedEntry != nil && platformState.showsSelectionDetails)
+            || snapshot.viewerPayload != nil || snapshot.viewerError != nil || snapshot.isLoadingViewer
     }
 
     func pathBar(_ snapshot: Snapshot) -> some View {

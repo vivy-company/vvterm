@@ -242,6 +242,7 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
             }
             parent = next
             let renderState = TableRenderState(parent: parent)
+            let directoryChanged = lastRenderedState?.currentPath != renderState.currentPath
             let shouldReloadData = lastRenderedState != renderState
             lastRenderedState = renderState
 
@@ -249,6 +250,9 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
                 inlineCreateRowIndex = resolveInlineCreateRowIndex()
                 tableView.reloadData()
                 applySortDescriptors()
+                if directoryChanged, tableView.numberOfRows > 0 {
+                    tableView.scrollRowToVisible(0)
+                }
             }
 
             if tableView.isHidden { tableView.isHidden = false }
