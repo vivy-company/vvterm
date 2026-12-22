@@ -63,6 +63,12 @@ nonisolated enum RemoteFileDirectoryPhase: Equatable, Sendable {
         self = .loading(requestID: requestID, hasLoadedDirectory: hasLoadedDirectory)
     }
 
+    mutating func cancel(requestID: UUID) -> Bool {
+        guard case .loading(let current, let loaded) = self, current == requestID else { return false }
+        self = loaded ? .loaded : .notLoaded
+        return true
+    }
+
     @discardableResult
     mutating func complete(requestID: UUID) -> Bool {
         guard case .loading(let currentRequestID, _) = self,

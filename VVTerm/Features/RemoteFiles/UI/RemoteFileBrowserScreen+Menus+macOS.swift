@@ -136,12 +136,11 @@ extension RemoteFileBrowserScreen {
     }
 
     func contextMenuEntries(for entry: RemoteFileEntry) -> [RemoteFileEntry] {
-        let selectedEntries = snapshot.entries.filter { platformState.selectedPaths.contains($0.id) }
-        guard selectedEntries.count > 1,
-              selectedEntries.contains(where: { $0.id == entry.id }) else {
-            return [entry]
-        }
-        return selectedEntries
+        let paths = platformState.selectedPaths
+        guard paths.count > 1, paths.contains(entry.id) else { return [entry] }
+        let listing = snapshot.listing
+        guard listing.row(for: entry.id) != nil else { return [entry] }
+        return paths.compactMap(listing.entry(at:))
     }
 
     func appKitMultiEntryMenu(for entries: [RemoteFileEntry]) -> NSMenu {
@@ -176,134 +175,6 @@ extension RemoteFileBrowserScreen {
         )
 
         return menu
-    }
-
-    func footerStatusLabel(_ snapshot: Snapshot) -> String {
-        let selectedEntries = selectedTableEntries(for: snapshot)
-        var parts: [String] = []
-
-        if selectedEntries.isEmpty {
-            parts.append(itemCountLabel(for: snapshot.entries.count))
-            if snapshot.isTruncated {
-                parts.append(String(localized: "Listing truncated"))
-            }
-        } else {
-            parts.append(selectionCountLabel(for: selectedEntries.count))
-            if let totalBytes = totalSelectedBytes(for: selectedEntries) {
-                parts.append(
-                    String(
-                        format: String(localized: "%@ total"),
-                        RemoteFileByteCountFormatter.string(from: totalBytes)
-                    )
-                )
-            }
-        }
-
-        if let availableBytes = snapshot.filesystemStatus?.availableBytes {
-            parts.append(
-                String(
-                    format: String(localized: "%@ available"),
-                    RemoteFileByteCountFormatter.string(from: availableBytes)
-                )
-            )
-        }
-
-        return parts.joined(separator: ", ")
-    }
-
-    func selectionCountLabel(for count: Int) -> String {
-        count == 1
-            ? String(localized: "1 selected")
-            : String(format: String(localized: "%lld selected"), Int64(count))
-    }
-
-    func totalSelectedBytes(for entries: [RemoteFileEntry]) -> UInt64? {
-        let fileSizes = entries.compactMap { entry -> UInt64? in
-            guard entry.type != .directory else { return nil }
-            return entry.size
-        }
-        guard !fileSizes.isEmpty else { return nil }
-
-        var total: UInt64 = 0
-        for size in fileSizes {
-            let result = total.addingReportingOverflow(size)
-            total = result.partialValue
-            if result.overflow {
-                return UInt64.max
-            }
-        }
-
-        return total
-    }
-
-    func breadcrumbButton(
-        title: String,
-        systemImage: String,
-        isCurrent: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(systemImage == "server.rack" ? Color.accentColor : folderTint)
-
-                Text(title)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(isCurrent ? .primary : .secondary)
-                    .lineLimit(1)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    var folderTint: Color {
-        Color(nsColor: .systemBlue)
-    }
-
-    var canvasColor: Color {
-        Color(nsColor: .windowBackgroundColor)
-    }
-
-    var minimumPreviewWidth: CGFloat {
-        220
-    }
-
-    var maximumPreviewWidth: CGFloat {
-        440
-    }
-
-    var minimumTableWidth: CGFloat {
-        220
-    }
-
-    func makeSplitMetrics(totalWidth: CGFloat, showsPreview: Bool) -> (showsPreview: Bool, previewIdealWidth: CGFloat, previewMaximumWidth: CGFloat) {
-        guard showsPreview else {
-            return (false, 0, 0)
-        }
-
-        let splitDividerAllowance: CGFloat = 12
-        let availablePreviewWidth = totalWidth - minimumTableWidth - splitDividerAllowance
-
-        guard availablePreviewWidth >= minimumPreviewWidth else {
-            return (false, 0, 0)
-        }
-
-        let previewMaximumWidth = min(maximumPreviewWidth, availablePreviewWidth)
-        let previewIdealWidth = min(
-            previewMaximumWidth,
-            max(minimumPreviewWidth, totalWidth * 0.34)
-        )
-
-        return (true, previewIdealWidth, previewMaximumWidth)
-    }
-
-    var chromeSurfaceColor: Color {
-        Color(nsColor: .windowBackgroundColor)
-    }
-
-    var raisedSurfaceColor: Color {
-        Color(nsColor: .controlBackgroundColor)
     }
 }
 #endif

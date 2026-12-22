@@ -154,12 +154,7 @@ extension RemoteFileBrowserScreen {
     }
 
     func filteredEntries(_ snapshot: Snapshot) -> [RemoteFileEntry] {
-        guard !trimmedSearchQuery.isEmpty else { return snapshot.entries }
-
-        return snapshot.entries.filter { entry in
-            entry.name.localizedCaseInsensitiveContains(trimmedSearchQuery)
-                || (entry.symlinkTarget?.localizedCaseInsensitiveContains(trimmedSearchQuery) ?? false)
-        }
+        snapshot.listing.matching(trimmedSearchQuery)
     }
 
     var trimmedSearchQuery: String {

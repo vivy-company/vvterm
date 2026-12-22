@@ -64,19 +64,6 @@ extension RemoteFileBrowserStore {
         }
     }
 
-    func listDirectories(
-        at path: String,
-        server: Server
-    ) async throws -> [RemoteFileEntry] {
-        let normalizedPath = RemoteFilePath.normalize(path)
-        let entries = try await withRemoteFileService(for: server) { service in
-            try await service.listDirectory(at: normalizedPath, maxEntries: Self.directoryEntryLimit)
-        }
-        return entries
-            .filter { $0.type == .directory }
-            .sortedForBrowser(using: .name, direction: .ascending)
-    }
-
     func performMutation(
         in tab: RemoteFileTab,
         server: Server,

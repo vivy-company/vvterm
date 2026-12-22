@@ -25,72 +25,6 @@ final class RemoteFileBrowserStore: ObservableObject {
         let currentItemName: String
     }
 
-    struct BrowserState: Sendable {
-        let serverId: UUID
-        var currentPath: String?
-        var entries: [RemoteFileEntry] {
-            didSet { refreshDisplayedEntries() }
-        }
-        private(set) var displayedEntries: [RemoteFileEntry] = []
-        private(set) var sort: RemoteFileSort
-        private(set) var sortDirection: RemoteFileSortDirection
-        var showHiddenFiles: Bool {
-            didSet { if oldValue != showHiddenFiles { refreshDisplayedEntries() } }
-        }
-        var hasCustomizedHiddenFiles: Bool
-        var directoryPhase: RemoteFileDirectoryPhase
-        var viewerPhase: RemoteFileViewerPhase
-        var isDirectoryTruncated: Bool
-        var filesystemStatus: RemoteFileFilesystemStatus?
-
-        init(serverId: UUID, persisted: RemoteFileBrowserPersistedState) {
-            self.serverId = serverId
-            currentPath = persisted.lastVisitedPath.map { RemoteFilePath.normalize($0) }
-            entries = []
-            sort = persisted.sort
-            sortDirection = persisted.sortDirection
-            showHiddenFiles = persisted.showHiddenFiles
-            hasCustomizedHiddenFiles = persisted.hasCustomizedHiddenFiles
-            directoryPhase = .notLoaded
-            viewerPhase = .idle
-            isDirectoryTruncated = false
-            filesystemStatus = nil
-        }
-
-        mutating func setSort(_ sort: RemoteFileSort, direction: RemoteFileSortDirection) {
-            guard sort != self.sort || direction != sortDirection else { return }
-            self.sort = sort
-            sortDirection = direction
-            refreshDisplayedEntries()
-        }
-
-        // Selection, previews and transfer progress do not change directory ordering.
-        private mutating func refreshDisplayedEntries() {
-            let visible = showHiddenFiles ? entries : entries.filter { !$0.isHidden }
-            displayedEntries = visible.sortedForBrowser(using: sort, direction: sortDirection)
-        }
-
-        var breadcrumbs: [RemoteFileBreadcrumb] {
-            guard let currentPath else { return [] }
-            return RemoteFilePath.breadcrumbs(for: currentPath)
-        }
-
-        var hasLoadedDirectory: Bool { directoryPhase.hasLoadedDirectory }
-        var isLoadingDirectory: Bool { directoryPhase.isLoading }
-        var isLoadingViewer: Bool { viewerPhase.isLoading }
-        var error: RemoteFileBrowserError? { directoryPhase.error }
-        var viewerError: RemoteFileBrowserError? { viewerPhase.error }
-        var viewerPayload: RemoteFileViewerPayload? { viewerPhase.payload }
-        var selectedEntryPath: String? { viewerPhase.selectedEntryPath }
-    }
-
-    struct DirectorySnapshot: Sendable {
-        let path: String
-        let entries: [RemoteFileEntry]
-        let isTruncated: Bool
-        let filesystemStatus: RemoteFileFilesystemStatus?
-    }
-
     @Published var states: [UUID: BrowserState] = [:]
     @Published var pendingToolbarCommand: ToolbarCommand?
 
@@ -107,11 +41,11 @@ final class RemoteFileBrowserStore: ObservableObject {
     let workingDirectoryProvider: WorkingDirectoryProvider
 
     var persistedStates: [String: RemoteFileBrowserPersistedState] = [:]
+    var capacityTasks: [UUID: Task<Void, Never>] = [:]
     var linkedPathTasks: [UUID: Task<Void, Never>] = [:]
     var operationCoordinatorsByTabID: [UUID: RemoteFileOperationCoordinator] = [:]
     var temporaryTransferURLsByTabID: [UUID: Set<URL>] = [:]
     private(set) var activeDragPayload: RemoteFileDragPayload?
-    nonisolated static let directoryEntryLimit = 2_000
     static let defaultPreviewBytes = 512 * 1_024
     static let hardPreviewBytes = 2 * 1_024 * 1_024
     static let previewConfirmationBytes = 1 * 1_024 * 1_024
@@ -139,6 +73,7 @@ final class RemoteFileBrowserStore: ObservableObject {
     }
 
     isolated deinit {
+        capacityTasks.values.forEach { $0.cancel() }
         linkedPathTasks.values.forEach { $0.cancel() }
         operationCoordinatorsByTabID.values.forEach { $0.cancelAll() }
         temporaryTransferURLsByTabID.values
@@ -202,7 +137,7 @@ final class RemoteFileBrowserStore: ObservableObject {
     }
 
     func displayedEntries(for tab: RemoteFileTab) -> [RemoteFileEntry] {
-        state(for: tab).displayedEntries
+        state(for: tab).listing.entries
     }
 
     func entries(for tab: RemoteFileTab) -> [RemoteFileEntry] {
@@ -257,74 +192,6 @@ final class RemoteFileBrowserStore: ObservableObject {
         state(for: tab).breadcrumbs
     }
 
-    func loadInitialPath(for server: Server, tab: RemoteFileTab, initialPath: String? = nil) async {
-        guard tab.serverId == server.id else { return }
-
-        let currentState = state(for: tab)
-        // A failed explicit path must stay visible until the user chooses to retry.
-        guard currentState.directoryPhase == .notLoaded else { return }
-
-        let requestID = UUID()
-
-        updateState(for: tab) { state in
-            state.directoryPhase.begin(requestID: requestID)
-        }
-
-        do {
-            let snapshot = try await resolveInitialDirectorySnapshot(for: server, tab: tab, initialPath: initialPath)
-            applyDirectorySnapshot(snapshot, to: tab, requestID: requestID)
-        } catch {
-            guard failDirectoryRequest(requestID, for: tab, error: error) else { return }
-            logger.error("Initial file browser load failed [server: \(server.name, privacy: .private(mask: .hash))] [error: \(LogPrivacy.errorClass(error), privacy: .public)]")
-        }
-    }
-
-    func refresh(server: Server, tab: RemoteFileTab) async {
-        guard tab.serverId == server.id else { return }
-        if case .failedLink(let path, _) = state(for: tab).directoryPhase {
-            openLinkedPath(path, in: tab, server: server)
-            return
-        }
-        let targetPath = lastVisitedPath(for: tab)
-            ?? bestWorkingDirectory(for: server.id)
-            ?? "/"
-        await loadDirectory(path: targetPath, in: tab, server: server)
-    }
-
-    func openBreadcrumb(_ breadcrumb: RemoteFileBreadcrumb, in tab: RemoteFileTab, server: Server) async {
-        guard tab.serverId == server.id else { return }
-        await loadDirectory(path: breadcrumb.path, in: tab, server: server)
-    }
-
-    func openDirectory(_ entry: RemoteFileEntry, in tab: RemoteFileTab, server: Server) async {
-        guard tab.serverId == server.id else { return }
-        await loadDirectory(path: entry.path, in: tab, server: server)
-    }
-
-    func activate(_ entry: RemoteFileEntry, in tab: RemoteFileTab, server: Server) async {
-        guard tab.serverId == server.id else { return }
-
-        switch entry.type {
-        case .directory:
-            await openDirectory(entry, in: tab, server: server)
-        case .symlink:
-            do {
-                let resolvedEntry = try await withRemoteFileService(for: server) { service in
-                    try await service.stat(at: entry.path)
-                }
-                if resolvedEntry.type == .directory {
-                    await loadDirectory(path: entry.path, in: tab, server: server)
-                } else {
-                    selectFile(entry, in: tab)
-                }
-            } catch {
-                selectFile(entry, in: tab)
-            }
-        case .file, .other:
-            selectFile(entry, in: tab)
-        }
-    }
-
     func focus(_ entry: RemoteFileEntry, in tab: RemoteFileTab) {
         cleanupPreviewArtifact(for: state(for: tab).viewerPayload)
         updateState(for: tab) { state in
@@ -349,5 +216,51 @@ final class RemoteFileBrowserStore: ObservableObject {
             state.hasCustomizedHiddenFiles = true
         }
         persistState(for: tab.id)
+    }
+
+    func withRemoteFileService<T: Sendable>(
+        for server: Server,
+        operation: @MainActor @escaping @Sendable (any RemoteFileService) async throws -> T
+    ) async throws -> T {
+        guard let remoteFileServiceAdapter else {
+            throw RemoteFileBrowserError.disconnected
+        }
+        return try await remoteFileServiceAdapter.withService(for: server, operation: operation)
+    }
+
+    func bestWorkingDirectory(for serverId: UUID) -> String? {
+        workingDirectoryProvider(serverId)
+    }
+
+    func updateState(for tab: RemoteFileTab, mutation: (inout BrowserState) -> Void) {
+        updateState(for: tab.id, serverId: tab.serverId, mutation: mutation)
+    }
+
+    func updateState(for tabId: UUID, serverId: UUID, mutation: (inout BrowserState) -> Void) {
+        var state = states[tabId] ?? BrowserState(serverId: serverId, persisted: persistedState(for: tabId))
+        mutation(&state)
+        states[tabId] = state
+    }
+
+    @discardableResult
+    func updateExistingState(for tab: RemoteFileTab, mutation: (inout BrowserState) -> Void) -> Bool {
+        guard var state = states[tab.id], state.serverId == tab.serverId else { return false }
+        mutation(&state)
+        states[tab.id] = state
+        return true
+    }
+
+    func server(for serverId: UUID) -> Server? {
+        serverProvider(serverId)
+    }
+
+    func setPendingToolbarCommand(_ command: ToolbarCommand?) {
+        pendingToolbarCommand = command
+    }
+}
+
+extension String {
+    var nonEmptyString: String? {
+        isEmpty ? nil : self
     }
 }

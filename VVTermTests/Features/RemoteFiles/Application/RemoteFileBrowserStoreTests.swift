@@ -100,7 +100,7 @@ struct RemoteFileBrowserStoreTests {
     }
 
     @Test
-    func staleDirectoryCompletionCannotRecreateRemovedTabState() {
+    func staleDirectoryCompletionCannotRecreateRemovedTabState() async throws {
         let store = RemoteFileBrowserStore(defaults: makeDefaults())
         let tab = makeTab()
         let requestID = UUID()
@@ -110,15 +110,15 @@ struct RemoteFileBrowserStoreTests {
         }
         store.removeRuntimeState(for: tab.id)
 
-        store.applyDirectorySnapshot(
+        try await store.applyDirectorySnapshot(
             .init(
                 path: "/tmp",
                 entries: [],
-                isTruncated: false,
-                filesystemStatus: nil
+                isTruncated: false
             ),
             to: tab,
-            requestID: requestID
+            requestID: requestID,
+            service: RecordingRemoteFileService(directoryContents: [:])
         )
 
         #expect(store.states[tab.id] == nil)
@@ -183,7 +183,7 @@ struct RemoteFileBrowserStoreTests {
             )
         }
 
-        let listing = RemoteFileBrowserStore.cappedDirectoryListing(entries)
+        let listing = RemoteFileDirectoryRequest.cappedDirectoryListing(entries)
 
         #expect(listing.entries.count == min(entryCount, 2_000))
         #expect(listing.isTruncated == (entryCount > 2_000))

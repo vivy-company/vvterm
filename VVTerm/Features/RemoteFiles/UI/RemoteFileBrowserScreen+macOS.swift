@@ -125,58 +125,6 @@ extension RemoteFileBrowserScreen {
         content
     }
 
-    func platformCurrentPathDidChange() {
-        cancelInlineEdit()
-        platformState.selectedPaths.removeAll()
-    }
-
-    func platformSelectionTrackingPresentation<Content: View>(
-        _ content: Content,
-        snapshot: Snapshot
-    ) -> some View {
-        content
-            .task(id: snapshot.selectedPath) {
-                guard let entry = snapshot.selectedEntry else {
-                    platformState.showsSelectionDetails = false
-                    return
-                }
-                guard !platformState.showsSelectionDetails else { return }
-                // A new inspector would cover the right side of the row before the second click.
-                if entry.type == .directory || entry.type == .symlink {
-                    do {
-                        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
-                    } catch { return }
-                }
-                platformState.showsSelectionDetails = true
-            }
-            .onChange(of: snapshot.entries.map(\.id)) { visiblePaths in
-                let nextSelection = platformState.selectedPaths.intersection(Set(visiblePaths))
-                if nextSelection != platformState.selectedPaths {
-                    platformState.selectedPaths = nextSelection
-                }
-
-                if let inlineRenamePath = platformState.inlineEditor?.renameEntryPath,
-                   !visiblePaths.contains(inlineRenamePath),
-                   platformState.inlineEditor?.isSubmitting == false {
-                    platformState.inlineEditor = nil
-                }
-            }
-            .onChange(of: snapshot.selectedPath) { newValue in
-                guard platformState.selectedPaths.count <= 1 else { return }
-
-                guard let newValue, snapshot.entries.contains(where: { $0.id == newValue }) else {
-                    if !platformState.selectedPaths.isEmpty {
-                        platformState.selectedPaths = []
-                    }
-                    return
-                }
-
-                if platformState.selectedPaths != [newValue] {
-                    platformState.selectedPaths = [newValue]
-                }
-            }
-    }
-
     func platformRenameSheetSizing<Content: View>(_ content: Content) -> some View {
         content.frame(
             minWidth: 460,
@@ -247,59 +195,18 @@ extension RemoteFileBrowserScreen {
         presentDeleteConfirmation(for: entries)
     }
 
-    func browserContent(_ snapshot: Snapshot) -> some View {
-        GeometryReader { proxy in
-            let splitMetrics = makeSplitMetrics(
-                totalWidth: proxy.size.width,
-                showsPreview: shouldShowPreview(snapshot)
-            )
-
-            VStack(spacing: 0) {
-                // Keep the same AppKit table between the first and second clicks.
-                HSplitView {
-                    fileTable(snapshot)
-                        .frame(
-                            minWidth: splitMetrics.showsPreview ? minimumTableWidth : 0,
-                            maxWidth: .infinity, maxHeight: .infinity
-                        )
-
-                    if splitMetrics.showsPreview {
-                        previewPanel(snapshot)
-                            .frame(
-                                minWidth: minimumPreviewWidth,
-                                idealWidth: splitMetrics.previewIdealWidth,
-                                maxWidth: splitMetrics.previewMaximumWidth,
-                                maxHeight: .infinity
-                            )
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                Divider()
-                pathBar(snapshot)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(canvasColor)
-            .contextMenu {
-                browserActionMenu(currentPath: snapshot.currentPath)
-            }
-        }
-    }
-
     func fileTable(_ snapshot: Snapshot) -> some View {
         MacOSRemoteFileTableView(
             isActive: isActive,
-            entries: snapshot.entries,
+            listing: snapshot.listing,
             currentPath: snapshot.currentPath,
-            selectedPaths: effectiveSelection(snapshot: snapshot, entries: snapshot.entries),
-            sort: snapshot.sort,
-            sortDirection: snapshot.sortDirection,
+            selectedPaths: effectiveSelection(in: snapshot),
             inlineCreateFolderParentPath: platformState.inlineEditor?.createFolderParentPath,
             inlineRenamePath: platformState.inlineEditor?.renameEntryPath,
             inlineProposedName: platformState.inlineEditor?.proposedName ?? "",
             isInlineSubmitting: platformState.inlineEditor?.isSubmitting == true,
-            onSelectionChange: { selection, modifierFlags in
-                handleSelectionChange(selection, modifierFlags: modifierFlags, entries: snapshot.entries)
+            onSelectionChange: { selection in
+                handleSelectionChange(selection, in: snapshot.listing)
             },
             onActivate: { entry in
                 previewEntry(entry)

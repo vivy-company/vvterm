@@ -47,6 +47,8 @@ final class RecordingRemoteFileService: RemoteFileService {
     let downloadGate: RemoteCopyDownloadGate?
     private(set) var operations: [Operation] = []
     private(set) var listedPaths: [String] = []
+    var capacity: (() async -> RemoteFileFilesystemCapacity)?
+    private(set) var capacityPaths: [String] = []
     private(set) var downloadedFileURLs: [URL] = []
     private(set) var dataUploadCount = 0
     private(set) var fileUploadCount = 0
@@ -151,6 +153,8 @@ final class RecordingRemoteFileService: RemoteFileService {
     }
 
     func fileSystemCapacity(at path: String) async throws -> RemoteFileFilesystemCapacity {
+        capacityPaths.append(path)
+        if let capacity { return await capacity() }
         throw RemoteFileBrowserError.failed("Unused in tests")
     }
 }

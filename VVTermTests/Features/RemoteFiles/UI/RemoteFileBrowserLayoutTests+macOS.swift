@@ -6,6 +6,19 @@ import XCTest
 
 @MainActor
 final class RemoteFileBrowserLayoutTests: XCTestCase {
+    func testInlineEditorInsetsStayInsideSmallAndUnlaidOutRows() {
+        let cell = MacOSRemoteFileTableView.InlineEditingTextFieldCell(textCell: "")
+        XCTAssertEqual(cell.drawingRect(forBounds: .zero), .zero)
+        XCTAssertEqual(
+            cell.drawingRect(forBounds: NSRect(x: 0, y: 0, width: 10, height: 24)),
+            NSRect(x: 5, y: 3, width: 0, height: 18)
+        )
+        XCTAssertEqual(
+            cell.drawingRect(forBounds: NSRect(x: 0, y: 0, width: 100, height: 24)),
+            NSRect(x: 8, y: 3, width: 84, height: 18)
+        )
+    }
+
     func testNativeSurfacesFollowAppearance() {
         let screen = makeScreen()
         XCTAssertEqual(screen.chromeSurfaceColor, Color(nsColor: .windowBackgroundColor))

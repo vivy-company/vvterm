@@ -1,109 +1,21 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 #if os(macOS)
 import AppKit
-import ObjectiveC.runtime
-
-struct RemoteFileSharePicker: NSViewRepresentable {
-    let item: RemoteFileShareItem
-    let onComplete: () -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onComplete: onComplete)
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        NSView(frame: .zero)
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.presentIfNeeded(item: item, from: nsView)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, NSSharingServicePickerDelegate, NSSharingServiceDelegate {
-        private let onComplete: () -> Void
-        private var activeItemID: UUID?
-        private var activePicker: NSSharingServicePicker?
-        private var activeService: NSSharingService?
-        private var didFinish = false
-
-        init(onComplete: @escaping () -> Void) {
-            self.onComplete = onComplete
-        }
-
-        func presentIfNeeded(item: RemoteFileShareItem, from view: NSView) {
-            guard activeItemID != item.id else { return }
-
-            activeItemID = item.id
-            didFinish = false
-
-            let picker = NSSharingServicePicker(items: [item.sourceURL])
-            picker.delegate = self
-            activePicker = picker
-
-            DispatchQueue.main.async { [weak view] in
-                guard let view else { return }
-                picker.show(relativeTo: view.bounds, of: view, preferredEdge: .maxY)
-            }
-        }
-
-        func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {
-            guard let service else {
-                finish()
-                return
-            }
-
-            activeService = service
-            service.delegate = self
-        }
-
-        func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
-            finish()
-        }
-
-        func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: Error) {
-            finish()
-        }
-
-        private func finish() {
-            guard !didFinish else { return }
-            didFinish = true
-            activePicker = nil
-            activeService = nil
-            activeItemID = nil
-            onComplete()
-        }
-    }
-}
-
-@MainActor
-final class MacOSMenuActionTarget: NSObject {
-    let actionHandler: () -> Void
-
-    init(actionHandler: @escaping () -> Void) {
-        self.actionHandler = actionHandler
-    }
-
-    @objc
-    func performAction(_ sender: Any?) {
-        actionHandler()
-    }
-}
 
 struct MacOSRemoteFileTableView: NSViewRepresentable {
     let isActive: Bool
-    let entries: [RemoteFileEntry]
+    let listing: RemoteFileListing
+    var entries: [RemoteFileEntry] { listing.entries }
     let currentPath: String
     let selectedPaths: Set<String>
-    let sort: RemoteFileSort
-    let sortDirection: RemoteFileSortDirection
+    var sort: RemoteFileSort { listing.options.sort }
+    var sortDirection: RemoteFileSortDirection { listing.options.direction }
     let inlineCreateFolderParentPath: String?
     let inlineRenamePath: String?
     let inlineProposedName: String
     let isInlineSubmitting: Bool
-    let onSelectionChange: @MainActor (Set<String>, NSEvent.ModifierFlags) -> Void
+    let onSelectionChange: @MainActor (Set<String>) -> Void
     let onActivate: @MainActor (RemoteFileEntry) -> Void
     let onSortChange: @MainActor (RemoteFileSort, RemoteFileSortDirection) -> Void
     let onUploadDroppedURLs: @MainActor ([URL], String) -> Void
@@ -140,20 +52,16 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
         }
 
         struct TableRenderState: Equatable {
-            let entries: [RemoteFileEntry]
+            let listingID: ObjectIdentifier
             let currentPath: String
-            let sort: RemoteFileSort
-            let sortDirection: RemoteFileSortDirection
             let inlineCreateFolderParentPath: String?
             let inlineRenamePath: String?
             let inlineProposedName: String
             let isInlineSubmitting: Bool
 
             init(parent: MacOSRemoteFileTableView) {
-                entries = parent.entries
+                listingID = parent.listing.id
                 currentPath = parent.currentPath
-                sort = parent.sort
-                sortDirection = parent.sortDirection
                 inlineCreateFolderParentPath = parent.inlineCreateFolderParentPath
                 inlineRenamePath = parent.inlineRenamePath
                 inlineProposedName = parent.inlineProposedName
@@ -217,7 +125,7 @@ struct MacOSRemoteFileTableView: NSViewRepresentable {
             tableView.onSelectAll = { [weak self] in
                 guard let self else { return }
                 let allPaths = Set(self.parent.entries.map(\.id))
-                self.parent.onSelectionChange(allPaths, [])
+                self.parent.onSelectionChange(allPaths)
             }
             tableView.target = self
             tableView.doubleAction = #selector(handleDoubleAction(_:))

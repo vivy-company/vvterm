@@ -48,7 +48,11 @@ extension MacOSRemoteFileTableView {
         }
 
         private func insetBounds(_ rect: NSRect) -> NSRect {
-            rect.insetBy(dx: horizontalInset, dy: verticalInset)
+            // AppKit can lay out a new cell at zero size. Excess padding produces a null rect.
+            rect.insetBy(
+                dx: min(horizontalInset, rect.width / 2),
+                dy: min(verticalInset, rect.height / 2)
+            )
         }
     }
 
@@ -98,6 +102,20 @@ extension MacOSRemoteFileTableView {
         }
     }
 
+}
+
+@MainActor
+private final class MacOSMenuActionTarget: NSObject {
+    private let actionHandler: () -> Void
+
+    init(actionHandler: @escaping () -> Void) {
+        self.actionHandler = actionHandler
+    }
+
+    @objc
+    func performAction(_ sender: Any?) {
+        actionHandler()
+    }
 }
 
 private var macOSMenuActionTargetAssociationKey: UInt8 = 0

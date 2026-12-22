@@ -8,15 +8,16 @@ struct RemoteFileLinkTests: RemoteFileTransferTestSupport {
     func fileLinkLoadsParentAndSelectsExactFile() async throws {
         let file = makeEntry(name: "a b.txt", path: "/tmp/a b.txt")
         let service = RecordingRemoteFileService(directoryContents: ["/tmp": [file]], statEntries: [file.path: file])
-        let result = try await RemoteFileBrowserStore.linkedPathSnapshot(file.path, service: service)
-        #expect(result.directory.path == "/tmp")
+        let result = try await RemoteFileDirectoryRequest.link(file.path).fetch(using: service)
+        #expect(result.path == "/tmp")
         #expect(result.file == file)
         #expect(service.listedPaths == ["/tmp"])
+        #expect(service.capacityPaths.isEmpty)
         let store = RemoteFileBrowserStore(defaults: makeDefaults())
         let tab = RemoteFileTab(serverId: UUID())
         let requestID = UUID()
         store.updateState(for: tab) { $0.directoryPhase.begin(requestID: requestID) }
-        store.applyLinkedPathSnapshot(result, to: tab, requestID: requestID)
+        try await store.applyDirectorySnapshot(result, to: tab, requestID: requestID, service: service)
         #expect(store.currentPath(for: tab) == "/tmp")
         #expect(store.selectedEntryPath(for: tab) == file.path)
     }
@@ -25,8 +26,8 @@ struct RemoteFileLinkTests: RemoteFileTransferTestSupport {
     func directoryLinkOpensDirectoryWithoutFileSelection() async throws {
         let directory = makeEntry(name: "docs", path: "/srv/docs", type: .directory)
         let service = RecordingRemoteFileService(directoryContents: [:], statEntries: [directory.path: directory])
-        let result = try await RemoteFileBrowserStore.linkedPathSnapshot(directory.path, service: service)
-        #expect(result.directory.path == directory.path)
+        let result = try await RemoteFileDirectoryRequest.link(directory.path).fetch(using: service)
+        #expect(result.path == directory.path)
         #expect(result.file == nil)
         #expect(service.listedPaths == [directory.path])
     }
@@ -34,19 +35,19 @@ struct RemoteFileLinkTests: RemoteFileTransferTestSupport {
     @Test
     func fileOutsideDirectoryLimitRemainsVisibleWithoutExceedingLimit() async throws {
         let file = makeEntry(name: ".target", path: "/tmp/.target")
-        let entries = (0...RemoteFileBrowserStore.directoryEntryLimit).map {
+        let entries = (0...RemoteFileDirectoryRequest.entryLimit).map {
             makeEntry(name: "item-\($0)", path: "/tmp/item-\($0)")
         }
         let service = RecordingRemoteFileService(directoryContents: ["/tmp": entries], statEntries: [file.path: file])
-        let result = try await RemoteFileBrowserStore.linkedPathSnapshot(file.path, service: service)
-        #expect(result.directory.entries.count == RemoteFileBrowserStore.directoryEntryLimit)
-        #expect(result.directory.entries.contains(file))
-        #expect(result.directory.isTruncated)
+        let result = try await RemoteFileDirectoryRequest.link(file.path).fetch(using: service)
+        #expect(result.entries.count == RemoteFileDirectoryRequest.entryLimit)
+        #expect(result.entries.contains(file))
+        #expect(result.isTruncated)
         let store = RemoteFileBrowserStore(defaults: makeDefaults())
         let tab = RemoteFileTab(serverId: UUID())
         let requestID = UUID()
         store.updateState(for: tab) { $0.directoryPhase.begin(requestID: requestID) }
-        store.applyLinkedPathSnapshot(result, to: tab, requestID: requestID)
+        try await store.applyDirectorySnapshot(result, to: tab, requestID: requestID, service: service)
         #expect(store.displayedEntries(for: tab).contains(file))
     }
 
@@ -54,7 +55,7 @@ struct RemoteFileLinkTests: RemoteFileTransferTestSupport {
     func missingLinkDoesNotFallBackToHome() async {
         let service = RecordingRemoteFileService(directoryContents: [:])
         await #expect(throws: RemoteFileBrowserError.pathNotFound) {
-            try await RemoteFileBrowserStore.linkedPathSnapshot("/missing", service: service)
+            try await RemoteFileDirectoryRequest.link("/missing").fetch(using: service)
         }
         #expect(service.listedPaths.isEmpty)
     }
@@ -81,19 +82,20 @@ struct RemoteFileLinkTests: RemoteFileTransferTestSupport {
     }
 
     @Test
-    func staleLinkCannotReplaceNavigationOrRecreateClosedTab() {
+    func staleLinkCannotReplaceNavigationOrRecreateClosedTab() async throws {
         let store = RemoteFileBrowserStore(defaults: makeDefaults())
         let tab = RemoteFileTab(serverId: UUID())
         let oldRequestID = UUID()
         let currentRequestID = UUID()
         let file = makeEntry(name: "a", path: "/old/a")
-        let result = (directory: RemoteFileBrowserStore.DirectorySnapshot(path: "/old", entries: [file], isTruncated: false, filesystemStatus: nil), file: Optional(file))
+        let service = RecordingRemoteFileService(directoryContents: [:])
+        let result = RemoteFileDirectoryRequest.Snapshot(path: "/old", entries: [file], isTruncated: false, file: file)
         store.updateState(for: tab) { $0.directoryPhase.begin(requestID: currentRequestID) }
-        store.applyLinkedPathSnapshot(result, to: tab, requestID: oldRequestID)
+        try await store.applyDirectorySnapshot(result, to: tab, requestID: oldRequestID, service: service)
         #expect(store.selectedEntryPath(for: tab) == nil)
         #expect(store.state(for: tab).isLoadingDirectory)
         store.removeRuntimeState(for: tab.id)
-        store.applyLinkedPathSnapshot(result, to: tab, requestID: currentRequestID)
+        try await store.applyDirectorySnapshot(result, to: tab, requestID: currentRequestID, service: service)
         #expect(store.states[tab.id] == nil)
     }
 
