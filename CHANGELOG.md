@@ -2,8 +2,15 @@
 
 ## 3.3.5
 
+### Changed
+
+- Files shows folder contents without waiting for a free space check. Selecting items in large folders is faster on Mac.
+- The SSH key exchange warning now appears once per server connection, even when you open more terminals.
+
 ### Fixed
 
+- Fixed a scroll jump on Mac that could interrupt a double-click when the Details panel opened.
+- Fixed an issue where Files could misread a file URL during drag and drop on iPhone and iPad.
 - Fixed an issue where an interrupted server save could block further edits and deletions.
 - Fixed Replace with Cloud Data when a server change is stuck. VVTerm checks the full iCloud copy and backs up local server and workspace data before replacing it.
 
