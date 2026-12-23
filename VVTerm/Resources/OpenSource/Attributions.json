@@ -26,7 +26,7 @@
         "identity": "swift-et",
         "location": "https://github.com/wiedymi/swift-et",
         "state": {
-          "revision": "6b7390b412fa46c59c54311bc688dd743b014a7b"
+          "revision": "be59674ff7dd2e3e2e7d45ce2cd5fb0aa409a048"
         },
         "classification": "openSource",
         "attributionID": "swift-et"
@@ -287,7 +287,7 @@
       "id": "swift-et",
       "name": "Swift Eternal Terminal",
       "role": "sessionProtocol",
-      "projectURL": "https://github.com/wiedymi/swift-et/tree/6b7390b412fa46c59c54311bc688dd743b014a7b",
+      "projectURL": "https://github.com/wiedymi/swift-et/tree/be59674ff7dd2e3e2e7d45ce2cd5fb0aa409a048",
       "licenseName": "MIT",
       "licenseResource": "SwiftET.txt"
     },

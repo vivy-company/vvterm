@@ -6,14 +6,20 @@ import Testing
 struct OpenSourceAttributionCatalogTests {
     @Test("The checked-in manifest has complete, readable documents")
     func checkedInManifest() throws {
+        let licenseDirectoryURL = repositoryRoot
+            .appendingPathComponent("VVTerm/Resources/OpenSource/Licenses")
         let documents = try OpenSourceAttributionCatalog.load(
             manifestURL: repositoryRoot
                 .appendingPathComponent("VVTerm/Resources/OpenSource/Attributions.json"),
-            licenseDirectoryURL: repositoryRoot
-                .appendingPathComponent("VVTerm/Resources/OpenSource/Licenses")
+            licenseDirectoryURL: licenseDirectoryURL
         )
+        let resources = try FileManager.default.contentsOfDirectory(
+            at: licenseDirectoryURL,
+            includingPropertiesForKeys: nil,
+            options: .skipsHiddenFiles
+        ).map(\.lastPathComponent)
 
-        #expect(documents.count == 20)
+        #expect(documents.map(\.attribution.licenseResource).sorted() == resources.sorted())
         #expect(Set(documents.map(\.id)).count == documents.count)
         #expect(documents.allSatisfy { !$0.legalText.isEmpty })
         #expect(documents.allSatisfy { $0.attribution.projectURL.scheme == "https" })
