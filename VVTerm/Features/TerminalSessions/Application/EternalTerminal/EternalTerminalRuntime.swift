@@ -233,13 +233,6 @@ final class EternalTerminalRuntime {
                     return
                 }
                 try await prepared.session.connect()
-                guard ownerAccess.isCurrent(paneId, runtimeToken),
-                      self?.ownsConnectAttempt(
-                        attemptID
-                      ) == true else { return }
-                try? await prepared.session.persistCheckpoint {
-                    ownerAccess.isCurrent(paneId, runtimeToken)
-                }
             } catch is CancellationError {
                 // The accepted session is closed by the owner that detached it.
             } catch {

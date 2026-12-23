@@ -31,10 +31,7 @@ struct EternalTerminalRuntimeRecoveryTests {
             operations.append("probe")
             if activity == .foreground { continuation.yield(.connected) }
         }
-        func persistCheckpoint(ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool) async throws {}
-        func prepareForApplicationBackground(
-            ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-        ) async throws {
+        func prepareForApplicationBackground() async throws {
             activity = .background
             operations.append("checkpoint")
             if let checkpointFailure { throw checkpointFailure }
@@ -128,13 +125,18 @@ struct EternalTerminalRuntimeRecoveryTests {
     }
 
     @Test
-    func foregroundResumesWritesBeforeVerifyingTheSameConnection() async {
+    func foregroundKeepsHealthyTransportUntilAnActualPathChange() async {
         let fixture = Fixture()
         await fixture.start()
         await fixture.runtime.prepareForApplicationBackground()
+        await fixture.runtime.resumeFromApplicationBackground()
+        let resumed = await fixture.preparer.session.recordedOperations()
+        #expect(resumed.contains("resume"))
+        #expect(!resumed.contains("probe"))
+        #expect(fixture.states.last == .connected)
         await fixture.preparer.session.emit(.reconnecting)
         #expect(await fixture.wait { fixture.states.last == .reconnecting(attempt: 1) })
-        await fixture.runtime.resumeFromApplicationBackground()
+        await fixture.runtime.notifyNetworkPathChanged()
 
         #expect(await fixture.wait { fixture.states.last == .connected })
         let operations = await fixture.preparer.session.recordedOperations()

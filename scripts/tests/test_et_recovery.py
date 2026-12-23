@@ -8,7 +8,6 @@ Run from any directory: python3 scripts/tests/test_et_recovery.py
 import asyncio
 import base64
 import getpass
-import json
 import os
 from pathlib import Path
 import plistlib
@@ -169,9 +168,8 @@ async def test(directory):
             "emit\nwhile IFS= read -r -n 1 key; do\n"
             "  if [[ $key == x ]]; then count=$((count + 1)); emit; fi\ndone\n"
         )
-        runtimes = json.loads(await run("xcrun", "simctl", "list", "runtimes", "-j"))["runtimes"]
-        runtime = next(value for value in runtimes if value["isAvailable"] and "SimRuntime.iOS-" in value["identifier"])
-        device = await run("xcrun", "simctl", "create", "VVTerm ET Regression", "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", runtime["identifier"])
+        # Let simctl select the newest runtime compatible with this device.
+        device = await run("xcrun", "simctl", "create", "VVTerm ET Regression", "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro")
         await run("xcrun", "simctl", "boot", device)
         await run("xcrun", "simctl", "bootstatus", device, "-b")
         print("Building the iOS test bundle with default Derived Data", flush=True)

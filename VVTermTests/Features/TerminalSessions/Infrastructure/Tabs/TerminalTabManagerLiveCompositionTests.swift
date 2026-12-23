@@ -80,7 +80,7 @@ private final class LiveCompositionEternalTerminalResumeStore:
     func checkpoint(for paneId: UUID) throws -> ETSessionCheckpoint? { nil }
     func hasCheckpoint(for paneId: UUID) -> Bool { checkpointPaneIDs.contains(paneId) }
     func save(_ credentials: EternalTerminalResumeCredentials, for paneId: UUID) throws {}
-    func save(_ checkpoint: ETSessionCheckpoint, for paneId: UUID) throws {}
+    func replaceCheckpoint(with data: Data, for paneId: UUID) throws -> FileHandle? { nil }
     func deleteResumeState(for paneId: UUID) throws {}
 }
 

@@ -56,7 +56,9 @@ protocol EternalTerminalResumeStoring: Sendable {
     func checkpoint(for paneId: UUID) throws -> ETSessionCheckpoint?
     func hasCheckpoint(for paneId: UUID) -> Bool
     func save(_ credentials: EternalTerminalResumeCredentials, for paneId: UUID) throws
-    func save(_ checkpoint: ETSessionCheckpoint, for paneId: UUID) throws
+    /// Replace the saved stream and return its file for incremental writes.
+    /// Stores without an appendable file receive full snapshots.
+    func replaceCheckpoint(with data: Data, for paneId: UUID) throws -> FileHandle?
     func deleteResumeState(for paneId: UUID) throws
 }
 
@@ -84,12 +86,16 @@ final class EternalTerminalResumeStore: EternalTerminalResumeStoring, @unchecked
         guard let url = checkpointURL(for: paneId) else {
             throw EternalTerminalResumeCredentialError.checkpointStorageUnavailable
         }
-        guard fileManager.fileExists(atPath: url.path) else { return nil }
+        let data: Data
         do {
-            return try PropertyListDecoder().decode(
-                ETSessionCheckpoint.self,
-                from: Data(contentsOf: url)
-            )
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        } catch {
+            throw EternalTerminalResumeCredentialError.checkpointStorageUnavailable
+        }
+        do {
+            return try EternalTerminalCheckpointJournal.decode(data)
         } catch {
             throw EternalTerminalResumeCredentialError.corruptStoredCheckpoint
         }
@@ -132,7 +138,7 @@ final class EternalTerminalResumeStore: EternalTerminalResumeStoring, @unchecked
         }
     }
 
-    func save(_ checkpoint: ETSessionCheckpoint, for paneId: UUID) throws {
+    func replaceCheckpoint(with data: Data, for paneId: UUID) throws -> FileHandle? {
         guard let checkpointDirectory, let url = checkpointURL(for: paneId) else {
             throw EternalTerminalResumeCredentialError.checkpointStorageUnavailable
         }
@@ -141,15 +147,13 @@ final class EternalTerminalResumeStore: EternalTerminalResumeStoring, @unchecked
                 at: checkpointDirectory,
                 withIntermediateDirectories: true
             )
-            let encoder = PropertyListEncoder()
-            encoder.outputFormat = .binary
-            let data = try encoder.encode(checkpoint)
             try data.write(to: url, options: .atomic)
             var attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
             #if os(iOS)
             attributes[.protectionKey] = FileProtectionType.completeUntilFirstUserAuthentication
             #endif
             try fileManager.setAttributes(attributes, ofItemAtPath: url.path)
+            return try FileHandle(forWritingTo: url)
         } catch {
             throw EternalTerminalResumeCredentialError.checkpointStorageUnavailable
         }

@@ -28,7 +28,7 @@ private final class FailingEternalTerminalResumeStore: EternalTerminalResumeStor
     func checkpoint(for paneId: UUID) throws -> ETSessionCheckpoint? { nil }
     func hasCheckpoint(for paneId: UUID) -> Bool { false }
     func save(_ credentials: EternalTerminalResumeCredentials, for paneId: UUID) throws {}
-    func save(_ checkpoint: ETSessionCheckpoint, for paneId: UUID) throws {}
+    func replaceCheckpoint(with data: Data, for paneId: UUID) throws -> FileHandle? { nil }
     func deleteResumeState(for paneId: UUID) throws {}
 }
 
@@ -159,13 +159,7 @@ actor TestEternalTerminalSession: EternalTerminalSession {
 
     func notifyNetworkPathChanged() async {}
 
-    func persistCheckpoint(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws {}
-
-    func prepareForApplicationBackground(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws {}
+    func prepareForApplicationBackground() async throws {}
 
     func resumeFromApplicationBackground() async {}
     func preparedStartupPlan() async -> TerminalShellStartupPlan { startupPlan }

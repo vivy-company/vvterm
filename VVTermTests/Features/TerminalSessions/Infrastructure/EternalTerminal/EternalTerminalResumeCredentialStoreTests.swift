@@ -23,8 +23,9 @@ private final class InMemoryETResumeStore: EternalTerminalResumeStoring, @unchec
         checkpoints[paneId] != nil
     }
 
-    func save(_ checkpoint: ETSessionCheckpoint, for paneId: UUID) throws {
-        checkpoints[paneId] = checkpoint
+    func replaceCheckpoint(with data: Data, for paneId: UUID) throws -> FileHandle? {
+        checkpoints[paneId] = try EternalTerminalCheckpointJournal.decode(data)
+        return nil
     }
 
     func deleteResumeState(for paneId: UUID) throws {
@@ -43,7 +44,7 @@ struct EternalTerminalResumeCredentialStoreTests {
         )
     }
 
-    private func checkpoint() throws -> ETSessionCheckpoint {
+    private func checkpoint(sequence: Int64 = 0) throws -> ETSessionCheckpoint {
         struct Reader: Codable {
             let nonce: Data
             let sequenceNumber: Int64
@@ -62,14 +63,90 @@ struct EternalTerminalResumeCredentialStoreTests {
             reader: Reader(nonce: Data(repeating: 0, count: 24), sequenceNumber: 0),
             writer: Writer(
                 nonce: Data(repeating: 0, count: 24),
-                sequenceNumber: 0,
-                serializedBackupPackets: []
+                sequenceNumber: sequence,
+                serializedBackupPackets: sequence > 0 ? [Data([1, 1, 2])] : []
             )
         )
         return try JSONDecoder().decode(
             ETSessionCheckpoint.self,
             from: JSONEncoder().encode(fixture)
         )
+    }
+
+    private func update(sequence: Int64 = 1) throws -> ETSessionCheckpoint.Update {
+        let data = try PropertyListEncoder().encode(checkpoint(sequence: sequence))
+        var fields = try #require(
+            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        )
+        fields["retainedCount"] = 1
+        return try PropertyListDecoder().decode(
+            ETSessionCheckpoint.Update.self,
+            from: PropertyListSerialization.data(fromPropertyList: fields, format: .binary, options: 0)
+        )
+    }
+
+    @Test
+    func readsLegacySnapshotsAndOnlyCompleteOrderedChanges() throws {
+        let initial = try checkpoint()
+        let legacy = try PropertyListEncoder().encode(initial)
+        #expect(try EternalTerminalCheckpointJournal.decode(legacy) == initial)
+        let base = try EternalTerminalCheckpointJournal.frame(initial)
+        let change = try EternalTerminalCheckpointJournal.frame(update())
+        let full = base + change
+        let advanced = try checkpoint(sequence: 1)
+        #expect(try EternalTerminalCheckpointJournal.decode(full) == advanced)
+        #expect(try EternalTerminalCheckpointJournal.decode(full.dropLast()) == initial)
+        #expect(try EternalTerminalCheckpointJournal.decode(full + change.prefix(2)) == advanced)
+        #expect(throws: (any Error).self) { try EternalTerminalCheckpointJournal.decode(base.dropLast()) }
+        #expect(throws: (any Error).self) { try EternalTerminalCheckpointJournal.decode(full + change) }
+        let gap = try EternalTerminalCheckpointJournal.frame(update(sequence: 3))
+        #expect(throws: (any Error).self) { try EternalTerminalCheckpointJournal.decode(full + gap) }
+    }
+
+    @Test
+    func unreadableCheckpointKeepsCredentialsForRetry() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EternalTerminalResumeStore(checkpointDirectory: directory)
+        let pane = UUID()
+        #expect(try store.checkpoint(for: pane) == nil)
+        _ = try store.replaceCheckpoint(with: EternalTerminalCheckpointJournal.frame(checkpoint()), for: pane)
+        let file = try #require(FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil
+        ).first)
+        try FileManager.default.removeItem(at: file)
+        // An I/O failure cannot establish that the saved stream is corrupt.
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        #expect(throws: EternalTerminalResumeCredentialError.checkpointStorageUnavailable) {
+            try store.checkpoint(for: pane)
+        }
+        try FileManager.default.removeItem(at: file)
+        try Data([0, 1]).write(to: file)
+        #expect(throws: EternalTerminalResumeCredentialError.corruptStoredCheckpoint) {
+            try store.checkpoint(for: pane)
+        }
+    }
+
+    @Test
+    func checkpointWritesStayWithTheirOriginalSession() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EternalTerminalResumeStore(checkpointDirectory: directory)
+        let pane = UUID()
+        let original = EternalTerminalCheckpointWriter(store: store, paneID: pane, isCurrentOwner: { true })
+        let initial = try checkpoint()
+        try await original.replace(with: initial)
+        let change = try update()
+        #expect(await original.append(change))
+        #expect(try store.checkpoint(for: pane) == checkpoint(sequence: 1))
+        let replacement = EternalTerminalCheckpointWriter(store: store, paneID: pane, isCurrentOwner: { true })
+        try await replacement.replace(with: initial)
+        _ = await original.append(try update(sequence: 2))
+        #expect(try store.checkpoint(for: pane) == initial)
+        #expect(await replacement.append(change))
+        let stale = EternalTerminalCheckpointWriter(store: store, paneID: pane, isCurrentOwner: { false })
+        await #expect(throws: CancellationError.self) { try await stale.replace(with: initial) }
+        #expect(try store.checkpoint(for: pane) == checkpoint(sequence: 1))
     }
 
     @Test
@@ -111,7 +188,7 @@ struct EternalTerminalResumeCredentialStoreTests {
         let expected = try checkpoint()
 
         #expect(!store.hasCheckpoint(for: paneId))
-        try store.save(expected, for: paneId)
+        _ = try store.replaceCheckpoint(with: EternalTerminalCheckpointJournal.frame(expected), for: paneId)
         #expect(store.hasCheckpoint(for: paneId))
         #expect(try store.checkpoint(for: paneId) == expected)
 

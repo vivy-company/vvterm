@@ -26,6 +26,11 @@ struct LiveEternalTerminalSessionPreparer: EternalTerminalSessionPreparing {
             client: sshClientFactory.makeClient(),
             startupPlanProvider: startupPlanProvider
         )
+        let checkpointWriter = EternalTerminalCheckpointWriter(
+            store: resumeStore,
+            paneID: request.paneId,
+            isCurrentOwner: isCurrentOwner
+        )
         let port = UInt16(exactly: request.server.eternalTerminalPort) ?? 2022
 
         do {
@@ -42,8 +47,7 @@ struct LiveEternalTerminalSessionPreparer: EternalTerminalSessionPreparing {
                         session: LiveEternalTerminalSession(
                             session: session,
                             executor: executor,
-                            paneId: request.paneId,
-                            resumeStore: resumeStore
+                            checkpointWriter: checkpointWriter
                         ),
                         origin: .resumed
                     )
@@ -88,8 +92,7 @@ struct LiveEternalTerminalSessionPreparer: EternalTerminalSessionPreparing {
                 session: LiveEternalTerminalSession(
                     session: session,
                     executor: executor,
-                    paneId: request.paneId,
-                    resumeStore: resumeStore
+                    checkpointWriter: checkpointWriter
                 ),
                 origin: .bootstrapped
             )
@@ -108,19 +111,16 @@ struct LiveEternalTerminalSessionPreparer: EternalTerminalSessionPreparing {
 private nonisolated struct LiveEternalTerminalSession: EternalTerminalSession {
     private let session: ETTerminalSession
     private let executor: SSHETBootstrapExecutor
-    private let paneId: UUID
-    private let resumeStore: any EternalTerminalResumeStoring
+    private let checkpointWriter: EternalTerminalCheckpointWriter
 
     nonisolated init(
         session: ETTerminalSession,
         executor: SSHETBootstrapExecutor,
-        paneId: UUID,
-        resumeStore: any EternalTerminalResumeStoring
+        checkpointWriter: EternalTerminalCheckpointWriter
     ) {
         self.session = session
         self.executor = executor
-        self.paneId = paneId
-        self.resumeStore = resumeStore
+        self.checkpointWriter = checkpointWriter
     }
 
     nonisolated var output: AsyncStream<Data> {
@@ -144,7 +144,7 @@ private nonisolated struct LiveEternalTerminalSession: EternalTerminalSession {
     }
 
     func connect() async throws {
-        try await mapFailure { try await session.connect() }
+        try await mapFailure { try await session.connect(checkpointSink: checkpointWriter) }
     }
 
     func send(_ data: Data) async throws {
@@ -171,27 +171,10 @@ private nonisolated struct LiveEternalTerminalSession: EternalTerminalSession {
         await session.notifyNetworkPathChanged()
     }
 
-    func persistCheckpoint(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws {
-        try await mapFailure {
-            let checkpoint = try await session.checkpoint()
-            guard await ifCurrentOwner() else { throw CancellationError() }
-            try await MainActor.run {
-                try resumeStore.save(checkpoint, for: paneId)
-            }
-        }
-    }
-
-    func prepareForApplicationBackground(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws {
+    func prepareForApplicationBackground() async throws {
         try await mapFailure {
             let checkpoint = try await session.prepareForApplicationBackground()
-            guard await ifCurrentOwner() else { throw CancellationError() }
-            try await MainActor.run {
-                try resumeStore.save(checkpoint, for: paneId)
-            }
+            try await checkpointWriter.replace(with: checkpoint)
         }
     }
 

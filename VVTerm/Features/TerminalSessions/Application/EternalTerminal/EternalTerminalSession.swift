@@ -41,12 +41,7 @@ nonisolated protocol EternalTerminalSession: Sendable {
         pixelHeight: Int?
     ) async throws
     func notifyNetworkPathChanged() async
-    func persistCheckpoint(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws
-    func prepareForApplicationBackground(
-        ifCurrentOwner: @MainActor @Sendable @escaping () -> Bool
-    ) async throws
+    func prepareForApplicationBackground() async throws
     func resumeFromApplicationBackground() async
     func preparedStartupPlan() async -> TerminalShellStartupPlan
     func withBootstrapSSHClient<Result: Sendable>(

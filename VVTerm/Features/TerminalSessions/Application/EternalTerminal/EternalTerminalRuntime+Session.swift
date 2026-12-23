@@ -2,27 +2,10 @@ import Foundation
 import os.log
 
 extension EternalTerminalRuntime {
-    func persistCheckpoint() async {
-        guard let session else { return }
-        do {
-            try await session.persistCheckpoint { [weak self] in
-                self?.isCurrentOwner == true
-            }
-        } catch EternalTerminalSessionFailure.connectionClosed {
-            return
-        } catch is CancellationError {
-            return
-        } catch {
-            logger.warning("Failed to save ET recovery checkpoint: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     func prepareForApplicationBackground() async {
         guard let session else { return }
         do {
-            try await session.prepareForApplicationBackground { [weak self] in
-                self?.isCurrentOwner == true
-            }
+            try await session.prepareForApplicationBackground()
         } catch EternalTerminalSessionFailure.connectionClosed {
             return
         } catch is CancellationError {
@@ -35,20 +18,13 @@ extension EternalTerminalRuntime {
     func resumeFromApplicationBackground() async {
         guard let session, isCurrentOwner else { return }
         await session.resumeFromApplicationBackground()
-        guard isCurrentOwner else { return }
-        // Resume writes before checking a socket that may have become stale
-        // during suspension. ET restores the existing reliable byte stream.
-        await session.notifyNetworkPathChanged()
     }
 
     func prepareForReconnect() async throws {
         guard let session else { return }
         do {
-            // The last background snapshot can predate input, heartbeats, and
-            // output on this live session. Freeze writes and save before detach.
-            try await session.prepareForApplicationBackground { [weak self] in
-                self?.isCurrentOwner == true
-            }
+            // Drain pending input and include the latest output before detaching.
+            try await session.prepareForApplicationBackground()
             try Task.checkCancellation()
         } catch EternalTerminalSessionFailure.connectionClosed {
             // An ended client no longer has protocol state to save.
@@ -100,14 +76,6 @@ extension EternalTerminalRuntime {
         return true
     }
 
-    func ownsConnectAttempt(
-        _ attemptID: UUID
-    ) -> Bool {
-        connectAttemptID == attemptID
-            && session != nil
-            && isCurrentOwner
-    }
-
     func finishConnectAttempt(_ attemptID: UUID) {
         guard connectAttemptID == attemptID else { return }
         connectAttemptID = nil
@@ -157,7 +125,7 @@ extension EternalTerminalRuntime {
                     self?.finishConnectedState(work)
                 } catch EternalTerminalSessionFailure.applicationSuspended {
                     // Background preparation can pause writes after the
-                    // connected event. Foreground verification reapplies size.
+                    // connected event. ET publishes the connection again on resume.
                 } catch {
                     self?.publishFailure(error, host: host, port: port)
                 }
