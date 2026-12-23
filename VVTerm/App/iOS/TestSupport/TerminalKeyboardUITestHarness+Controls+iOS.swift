@@ -228,8 +228,9 @@ extension TerminalKeyboardUITestHarness {
         HStack(spacing: 8) {
             Button("Other App") {
                 lifecycleStatus = .inactive
+                // The scene remains visible while another window takes focus.
                 applyRouteActivation(
-                    .foregroundInactive,
+                    .foregroundActive,
                     windowOwnership: .notKey
                 )
             }

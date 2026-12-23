@@ -203,7 +203,12 @@ final class TerminalKeyboardLifecycleUITests: TerminalKeyboardUITestCase {
         wait(for: diagnostics, labelContaining: "hardware=false", timeout: 5, diagnostics: diagnosticsText(in: app))
         let transitionBaseline = try keyboardTransitionBaseline(in: app)
 
-        terminal.typeText("hello")
+        // Type on the software keyboard. Injected hardware input can dismiss it.
+        for letter in "hello" {
+            let key = app.keys[String(letter)]
+            XCTAssertTrue(key.waitForExistence(timeout: 5), diagnosticsText(in: app))
+            key.tap()
+        }
         assertKeyboardAndAccessoryVisible(in: app)
         wait(for: diagnostics, labelContaining: "hardware=false", timeout: 5, diagnostics: diagnosticsText(in: app))
 

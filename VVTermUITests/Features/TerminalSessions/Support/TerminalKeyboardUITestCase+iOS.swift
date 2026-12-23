@@ -260,9 +260,10 @@ class TerminalKeyboardUITestCase: XCTestCase {
         wait(for: diagnostics, labelContaining: "keyboardVisible=false", timeout: 8, diagnostics: diagnosticsText(in: app))
         wait(for: diagnostics, labelContaining: "inputViewMode=testUnexpectedHidden", timeout: 5, diagnostics: diagnosticsText(in: app))
         wait(for: diagnostics, labelContaining: "accessoryAttached=false", timeout: 5, diagnostics: diagnosticsText(in: app))
-        wait(for: diagnostics, labelContaining: "accessorySuppressed=true", timeout: 5, diagnostics: diagnosticsText(in: app))
+        // A settled system hide without a hardware keyboard enters browse mode.
+        wait(for: diagnostics, labelContaining: "browse=true", timeout: 5, diagnostics: diagnosticsText(in: app))
+        wait(for: diagnostics, labelContaining: "accessorySuppressed=false", timeout: 5, diagnostics: diagnosticsText(in: app))
         wait(for: diagnostics, labelContaining: "hardware=false", timeout: 5, diagnostics: diagnosticsText(in: app))
-        wait(for: diagnostics, labelContaining: "browse=false", timeout: 5, diagnostics: diagnosticsText(in: app))
         wait(for: diagnostics, labelContaining: "softwareInputActive=true", timeout: 5, diagnostics: diagnosticsText(in: app))
         wait(for: diagnostics, labelContaining: "hideRequests=0", timeout: 5, diagnostics: diagnosticsText(in: app))
         assertKeyboardAndAccessoryHidden(in: app)

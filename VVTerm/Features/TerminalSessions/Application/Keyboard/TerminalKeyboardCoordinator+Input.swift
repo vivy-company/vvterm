@@ -202,6 +202,11 @@ extension TerminalKeyboardCoordinator {
         let activeInputNeedsRepair = activeTerminal?
             .keyboardCoordinatorDiagnosticSnapshot()
             .isSoftwareInputActive == true
+        if keyboardVisibilityIntent == .observedHidden, !isSoftwareKeyboardVisible {
+            // Browse mode currently hides both views. Keep the toolbar detached
+            // until UIKit confirms a keyboard frame during the new request.
+            activeTerminal?.setTerminalInputAccessorySuppressed(true)
+        }
         pendingPresentationRequest = .forceSoftwareKeyboard(
             repairActiveSession: requiresFindRepair
                 || (!isUserHidden && activeInputNeedsRepair)

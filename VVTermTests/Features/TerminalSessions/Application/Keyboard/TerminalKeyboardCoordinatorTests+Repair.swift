@@ -122,11 +122,12 @@ extension TerminalKeyboardCoordinatorTests {
             #expect(replacementSession.accessorySuppressionRequests == [false])
         }
     
-        @Test
+        @Test(arguments: [false, true])
         @MainActor
-        func explicitShowBeginsOnePresentationWithoutRebuildingActiveInput() async {
+        func explicitShowOnlyRebuildsAfterFailedPresentation(hardwareAttached: Bool) async {
             let paneId = UUID()
             let session = TerminalKeyboardInputSessionSpy()
+            session.snapshot.hasHardwareKeyboardAttached = hardwareAttached
             let coordinator = makeTerminalKeyboardCoordinator()
             coordinator.terminalProvider = { requestedPaneId in
                 requestedPaneId == paneId ? session : nil
@@ -148,6 +149,12 @@ extension TerminalKeyboardCoordinatorTests {
             #expect(session.forceSoftwareKeyboardCount == 1)
             #expect(coordinator.keyboardUITestPresentationVerificationPending)
             #expect(session.rebuildCount == 0)
+
+            // UIKit accepted the responder but never showed a keyboard.
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            await drainMainQueue()
+            #expect(session.rebuildCount == (hardwareAttached ? 0 : 1))
+            #expect(session.forceSoftwareKeyboardCount == 2)
         }
     
         @Test

@@ -215,6 +215,14 @@ extension TerminalKeyboardCoordinatorTests {
             #expect(session.releaseCount == 0)
             #expect(session.snapshot.isSoftwareInputActive)
             #expect(session.rebuildCount == 0)
+
+            session.snapshot.keyboardLayoutFrame = nil
+            coordinator.userRequestedShow()
+            await drainMainQueue()
+            #expect(session.accessorySuppressionRequests.last == true)
+            #expect(session.rebuildCount == 0)
+            eventSource.send(.frameChanged(docked))
+            #expect(session.accessorySuppressionRequests.last == false)
         }
     
         @Test

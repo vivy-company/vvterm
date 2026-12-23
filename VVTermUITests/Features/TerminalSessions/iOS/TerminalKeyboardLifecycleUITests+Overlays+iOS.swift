@@ -183,6 +183,8 @@ extension TerminalKeyboardLifecycleUITests {
         )
         let transferButton = app.buttons["vvterm.keyboardTest.window.notKey"]
         XCTAssertTrue(transferButton.waitForExistence(timeout: 5), diagnosticsText(in: app))
+        let gridRows = try requiredDiagnosticMetric("gridRows", in: app)
+        let rebuildCount = try requiredDiagnosticMetric("inputRebuilds", in: app)
         transferButton.tap()
         wait(
             for: diagnostics,
@@ -198,13 +200,13 @@ extension TerminalKeyboardLifecycleUITests {
         )
         wait(
             for: diagnostics,
-            labelContaining: "sizePreserved=false",
+            labelContaining: "imeProxyFirstResponder=false",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
         wait(
             for: diagnostics,
-            labelContaining: "accessorySuppressed=false",
+            labelContaining: "coordinatorKeyboardVisible=false",
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
@@ -214,7 +216,8 @@ extension TerminalKeyboardLifecycleUITests {
             timeout: 5,
             diagnostics: diagnosticsText(in: app)
         )
-        let rebuildCount = try requiredDiagnosticMetric("inputRebuilds", in: app)
+        // The size preference remains enabled while another window has focus.
+        XCTAssertEqual(try requiredDiagnosticMetric("gridRows", in: app), gridRows, diagnosticsText(in: app))
 
         let returnButton = app.buttons["vvterm.keyboardTest.window.key"]
         XCTAssertTrue(returnButton.waitForExistence(timeout: 5), diagnosticsText(in: app))

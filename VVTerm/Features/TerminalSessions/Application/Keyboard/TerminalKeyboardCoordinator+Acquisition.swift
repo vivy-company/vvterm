@@ -288,7 +288,14 @@ extension TerminalKeyboardCoordinator {
                 }
                 if let retryRequest,
                    self.presentationRefreshAttemptCount < self.presentationRefreshAttemptLimit {
-                    self.pendingPresentationRequest = retryRequest
+                    // If Show Keyboard acquired input but UIKit never presented
+                    // it, spend the one retry on a fresh input session. Hardware
+                    // can legitimately keep the software keyboard hidden.
+                    if retryRequest.isExplicitSoftwareKeyboardRequest, !snapshot.hasHardwareKeyboardAttached {
+                        self.pendingPresentationRequest = .forceSoftwareKeyboard(repairActiveSession: true)
+                    } else {
+                        self.pendingPresentationRequest = retryRequest
+                    }
                     self.markDirty(reason: "presentationUnverified")
                     return
                 }
