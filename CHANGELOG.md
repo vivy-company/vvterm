@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.6
+
+### Fixed
+
+- Eternal Terminal sessions resume more reliably after a resize or an unexpected quit. Returning to VVTerm keeps healthy connections open.
+- Startup commands run once in each new standalone Eternal Terminal shell. Resuming the same shell does not repeat the command.
+- Session details show Eternal Terminal even when the session is disconnected.
+- Improved stability when typing after selecting text on iPhone and iPad.
+- Fixed an issue that could prevent the keyboard from reappearing on iPhone and iPad.
+
 ## 3.3.5
 
 ### Changed
