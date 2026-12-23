@@ -92,6 +92,10 @@ extension GhosttyTerminalView {
         onAttachmentButtonTapped = nil
         richPasteInterceptor = nil
         writeCallback = nil
+        if #available(iOS 17.0, *), let nativeSelectionDisplay {
+            imeProxyTextView.removeInteraction(nativeSelectionDisplay)
+            imeProxyTextView.removeGestureRecognizer(nativeSelectionHandlePanRecognizer)
+        }
         if let nativeTextInteraction {
             imeProxyTextView.removeInteraction(nativeTextInteraction)
             self.nativeTextInteraction = nil
@@ -161,6 +165,7 @@ extension GhosttyTerminalView {
     func resumeRendering() {
         guard !isShuttingDown else { return }
         isPaused = false
+        updateNativeSelectionDisplay()
 
         if let surface = surface?.unsafeCValue {
             ghostty_surface_set_occlusion(surface, true)

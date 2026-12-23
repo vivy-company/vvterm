@@ -247,14 +247,6 @@ extension GhosttyTerminalView {
         scheduleNativeSelectionTerminalInputRestoration(restorationID)
     }
 
-    func updateNativeSelectionDisplay() {
-        if #available(iOS 17.0, *),
-           let display = imeProxyTextView.interactions.compactMap({ $0 as? UITextSelectionDisplayInteraction }).first {
-            display.isActivated = nativeSelectedRange != nil
-            display.layoutManagedSubviews()
-        }
-    }
-
     func freeNativeSelectionDragAnchor() {
         stopSelectionAutoscroll()
         nativeSelectionHandleDrag = nil

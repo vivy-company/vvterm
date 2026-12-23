@@ -25,20 +25,15 @@ extension GhosttyTerminalView {
             let traits: any UITextInputTraits = imeProxyTextView
             return traits.writingToolsBehavior == UIWritingToolsBehavior.none
         }()
-        let startHandleCenter: CGPoint? = {
+        func handleCenter(_ edge: TerminalSelectionHandle) -> CGPoint? {
             guard #available(iOS 17.0, *),
-                  let display = imeProxyTextView.interactions.compactMap({ $0 as? UITextSelectionDisplayInteraction }).first,
-                  let handle = display.handleViews.first,
-                  !handle.isHidden, !handle.bounds.isEmpty else { return nil }
+                  let display = nativeSelectionDisplay, display.isActivated,
+                  let handle = edge == .start ? display.handleViews.first : display.handleViews.last,
+                  handle.window != nil, !handle.isHidden, !handle.bounds.isEmpty else { return nil }
             return handle.convert(CGPoint(x: handle.bounds.midX, y: handle.bounds.midY), to: self)
-        }()
-        let endHandleCenter: CGPoint? = {
-            guard #available(iOS 17.0, *),
-                  let display = imeProxyTextView.interactions.compactMap({ $0 as? UITextSelectionDisplayInteraction }).first,
-                  let handle = display.handleViews.last,
-                  !handle.isHidden, !handle.bounds.isEmpty else { return nil }
-            return handle.convert(CGPoint(x: handle.bounds.midX, y: handle.bounds.midY), to: self)
-        }()
+        }
+        let startHandleCenter = handleCenter(.start)
+        let endHandleCenter = handleCenter(.end)
         let snapshot = keyboardCoordinatorDiagnosticSnapshot()
         let accessoryAttached = keyboardToolbar?.window != nil
         let accessoryAppearance = keyboardToolbar?.diagnosticBackgroundAppearance ?? "missing"

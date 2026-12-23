@@ -5,7 +5,7 @@ extension GhosttyTerminalView {
     @available(iOS 17.0, *)
     func nativeSelectionHandle(at point: CGPoint) -> TerminalSelectionHandle? {
         guard nativeSelectedRange != nil,
-              let display = imeProxyTextView.interactions.compactMap({ $0 as? UITextSelectionDisplayInteraction }).first else { return nil }
+              let display = nativeSelectionDisplay, display.isActivated else { return nil }
         let candidates = zip([TerminalSelectionHandle.start, .end], display.handleViews).compactMap { edge, view -> (TerminalSelectionHandle, CGFloat)? in
             let visible = edge == .start ? nativeSelectionSnapshot.selectionStartIsVisible : nativeSelectionSnapshot.selectionEndIsVisible
             guard visible, !view.isHidden, !view.bounds.isEmpty else { return nil }

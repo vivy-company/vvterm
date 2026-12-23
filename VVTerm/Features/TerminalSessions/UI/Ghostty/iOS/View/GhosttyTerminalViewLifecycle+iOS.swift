@@ -40,6 +40,7 @@ extension GhosttyTerminalView {
         logKeyboardLifecycle("terminal.didMoveToWindow", detail: "attached=\(isVisible)")
 
         if isVisible {
+            updateNativeSelectionDisplay()
             updateHardwareKeyboardState(reloadInputViewsIfNeeded: true)
             sizeDidChange(frame.size)
             requestRender()

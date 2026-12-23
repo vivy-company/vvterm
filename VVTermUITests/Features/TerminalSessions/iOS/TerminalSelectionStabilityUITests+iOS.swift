@@ -4,6 +4,36 @@ import UIKit
 
 final class TerminalSelectionStabilityUITests: TerminalKeyboardUITestCase {
     @MainActor
+    func testTypingClearsSelectionAfterReturningToTerminal() throws {
+        let app = launchKeyboardHarness(seedsTerminalSelectionFixture: true)
+        let terminal = waitForTerminal(in: app)
+        terminal.tap()
+        assertKeyboardAndAccessoryVisible(in: app)
+        let diagnostics = app.staticTexts["vvterm.keyboardTest.diagnostics"]
+        let height = try requiredDiagnosticMetric("linkCellHeight", in: app)
+        terminal.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 20, dy: height * 20.5)).doubleTap()
+        waitForDiagnosticMetrics(in: app) { ($0["nativeSelectionLength"] ?? 0) > 0 }
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(waitForBackgroundState(of: app, timeout: 8))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 8))
+        wait(for: diagnostics, labelContaining: "renderingPaused=false", timeout: 5, diagnostics: diagnosticsText(in: app))
+        waitForDiagnosticMetrics(in: app) { ($0["nativeSelectionLength"] ?? 0) > 0 }
+        let copy = app.menuItems["Copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5), diagnosticsText(in: app))
+        let key = app.keys["x"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5), diagnosticsText(in: app))
+        key.tap()
+        wait(for: diagnostics, labelContaining: "inputHex=78", timeout: 5, diagnostics: diagnosticsText(in: app))
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 5), diagnosticsText(in: app))
+        waitForDiagnosticMetrics(in: app) {
+            $0["nativeSelectionLength"] == 0 && $0["nativeSelectionEndHandleY"] == -1
+        }
+    }
+
+    @MainActor
     func testSelectionHandlesRemainDrawn() throws {
         let app = launchKeyboardHarness(simulatesKeyboardFrames: true, seedsTerminalSelectionFixture: true)
         let terminal = waitForTerminal(in: app)
@@ -234,7 +264,9 @@ final class TerminalSelectionStabilityUITests: TerminalKeyboardUITestCase {
         let width = try requiredDiagnosticMetric("selectionCellWidth", in: app)
         let rows = try requiredDiagnosticMetric("gridRows", in: app)
         let origin = terminal.coordinate(withNormalizedOffset: .zero)
-        let initial = origin.withOffset(CGVector(dx: width * 2, dy: height * 10.5))
+        // The harness controls cover the top rows on a phone.
+        let initialY = height * 20.5
+        let initial = origin.withOffset(CGVector(dx: width * 2, dy: initialY))
         let dragStart: XCUICoordinate
         if longPress {
             dragStart = initial
@@ -264,7 +296,7 @@ final class TerminalSelectionStabilityUITests: TerminalKeyboardUITestCase {
         latest.tap()
         waitForDiagnosticMetrics(in: app) { ($0["nativeSelectionEndHandleY"] ?? -1) >= 0 }
         XCTAssertEqual(try selectionText(in: app), selected)
-        XCTAssertEqual(try requiredDiagnosticMetric("nativeSelectionEndHandleY", in: app), height * 10.5, accuracy: 1)
+        XCTAssertEqual(try requiredDiagnosticMetric("nativeSelectionEndHandleY", in: app), initialY, accuracy: 1)
     }
 
     @MainActor

@@ -221,10 +221,11 @@ extension GhosttyTerminalView {
         if let surface = surface?.unsafeCValue { ghostty_surface_clear_selection(surface) }
         freeNativeSelectionDragAnchor()
         nativeSelectionLifecycle.cancel()
-        updateNativeSelectionDisplay()
         if hadSelection {
             imeProxyTextView.inputDelegate?.selectionDidChange(imeProxyTextView)
+            if editMenuPresentation == .selection { dismissEditMenuIfNeeded() }
         }
+        updateNativeSelectionDisplay()
     }
 
     func setTerminalInputAcquisitionAllowed(_ allowed: Bool) {

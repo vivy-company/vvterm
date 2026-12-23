@@ -95,7 +95,8 @@ struct GhosttyTerminalInteractionOwnershipTests {
             useCustomIO: true
         )
         defer { terminal.cleanup() }
-        let interaction = try #require(terminal.nativeTextInteraction)
+        // Exercise the legacy delegate on systems that use a separate display interaction.
+        let interaction = terminal.nativeTextInteraction ?? UITextInteraction(for: .editable)
         terminal.acceptsTerminalInput = true
         terminal.setTerminalInputAcquisitionAllowed(false)
         #expect(!terminal.canRouteTerminalInput)
@@ -153,9 +154,16 @@ struct GhosttyTerminalInteractionOwnershipTests {
         defer { terminal.cleanup() }
 
         let presenter = UIViewController()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.frame = terminal.frame
         window.rootViewController = presenter
         window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousKeyWindow?.makeKey()
+        }
         presenter.view.addSubview(terminal)
 
         terminal.terminalContextMenuActions = TerminalContextMenuActions(
@@ -168,13 +176,24 @@ struct GhosttyTerminalInteractionOwnershipTests {
             setTitle: { _ in }
         )
 
-        let nativeSelection = try #require(terminal.nativeTextInteraction)
+        let nativeSelection: any UIInteraction
+        let interactionTextInput: AnyObject?
+        if #available(iOS 17.0, *) {
+            let display = try #require(terminal.imeProxyTextView.interactions.compactMap {
+                $0 as? TerminalSelectionDisplayInteraction
+            }.first)
+            nativeSelection = display
+            interactionTextInput = display.textInput
+        } else {
+            let interaction = try #require(terminal.nativeTextInteraction)
+            #expect(interaction.textInteractionMode == .editable)
+            nativeSelection = interaction
+            interactionTextInput = interaction.textInput
+        }
         let pointerMenu = try #require(terminal.editMenuInteraction)
-        let interactionTextInput = nativeSelection.textInput as AnyObject?
 
         terminal.layoutIfNeeded()
         #expect(nativeSelection.view === terminal.imeProxyTextView)
-        #expect(nativeSelection.textInteractionMode == .editable)
         #expect(interactionTextInput === terminal.imeProxyTextView)
         #expect(interactionTextInput !== terminal)
         #expect(terminal.imeProxyTextView.textInputView === terminal.imeProxyTextView)
@@ -206,11 +225,6 @@ struct GhosttyTerminalInteractionOwnershipTests {
         terminal.setTerminalInputAcquisitionAllowed(true)
         terminal.keyboardUITestSetHardwareKeyboardAttached(false)
 
-        terminal.nativeSelectionSnapshot = TerminalNativeTextSnapshot(
-            lines: ["one two"],
-            cellSize: CGSize(width: 10, height: 20),
-            columns: 7
-        )
         let textInput = terminal.imeProxyTextView
         #expect(terminal.terminalInputConfiguration == .systemWithAccessory)
         #expect(textInput.inputView == nil)
@@ -230,11 +244,13 @@ struct GhosttyTerminalInteractionOwnershipTests {
         #expect(textInput.inputView == nil)
         #expect(textInput.inputAccessoryView != nil)
 
+        try #require(await terminal.receiveTerminalOutput(Data("one two".utf8)))
         terminal.nativeSelectionLifecycle.prepare(restoreTerminalInput: true)
         terminal.nativeSelectionLifecycle.beginInteraction(restoreTerminalInput: true)
-        _ = terminal.nativeSelectionLifecycle.setSelection(
-            NSRange(location: 0, length: 3)
-        )
+        terminal.refreshNativeSelectionSnapshot()
+        let range = (terminal.nativeSelectionSnapshot.text as NSString).range(of: "one")
+        try #require(range.location != NSNotFound)
+        try #require(terminal.applyNativeSelectionRange(range, anchor: nil))
         _ = terminal.nativeSelectionLifecycle.endInteraction()
 
         #expect(textInput.documentMode == .nativeSelection)
@@ -254,16 +270,17 @@ struct GhosttyTerminalInteractionOwnershipTests {
         #expect(selectionMenuTitles.contains(String(localized: "Select All")))
         #expect(selectionMenuTitles.contains(String(localized: "Find")))
 
-        let minimumPosition = TerminalNativeTextPosition(offset: Int.min)
-        let maximumPosition = TerminalNativeTextPosition(offset: Int.max)
-        #expect(textInput.offset(from: minimumPosition, to: maximumPosition) == 7)
+        let minimumPosition = textInput.makeTextPosition(offset: Int.min)
+        let maximumPosition = textInput.makeTextPosition(offset: Int.max)
+        let length = terminal.nativeSelectionSnapshot.length
+        #expect(textInput.offset(from: minimumPosition, to: maximumPosition) == length)
         let extremeRange = try #require(
             textInput.textRange(from: minimumPosition, to: maximumPosition)
                 as? TerminalNativeTextRange
         )
         #expect(extremeRange.nsRange == NSRange(location: 0, length: Int.max))
         #expect(
-            textInput.characterOffset(of: maximumPosition, within: extremeRange) == 7
+            textInput.characterOffset(of: maximumPosition, within: extremeRange) == length
         )
 
         terminal.clearNativeSelectionStateForTerminalInput()
