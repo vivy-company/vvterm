@@ -123,7 +123,9 @@ extension TerminalRemoteSessionCoordinator {
             : configuredStartupAction
         guard isEnabled(for: serverID) else {
             disableAttachment(for: paneID, status: .off)
-            return plainShellStartupPlan(startupAction)
+            // ET asks for a plan only when bootstrapping a new shell. A restored
+            // stream bypasses this path, so a previous shell's guard cannot apply.
+            return plainShellStartupPlan(transport == .eternalTerminal ? configuredStartupAction : startupAction)
         }
         if let configuredStartupAction,
            RemoteSessionStartupConflictPolicy.invokesSessionManager(

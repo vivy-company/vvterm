@@ -79,15 +79,15 @@ extension TerminalTabManagerDependencyIsolationTests {
         await manager.resetForTesting()
     }
 
-    @Test
-    func pendingStartupActionIsNotPlannedAgain() async throws {
+    @Test(arguments: [ShellTransport.ssh, .mosh, .eternalTerminal])
+    func pendingStartupActionAppliesOnlyToANewStandaloneETShell(transport: ShellTransport) async throws {
         let remoteSessions = RecordingTerminalRemoteTmuxService()
         let manager = makeManager(
             network: PassthroughSubject<TerminalNetworkReadiness, Never>(),
             effects: TerminalEffectRecorder(),
             remoteSessions: remoteSessions,
             remoteMosh: RecordingTerminalRemoteMoshService(),
-            startupAction: try RemoteShellStartupAction(command: "notify-deployment"),
+            startupAction: try RemoteShellStartupAction(command: "tmux attach"),
             deviceID: "pending-custom-startup-device"
         )
         let tab = TerminalTab(serverId: UUID(), title: "Pending custom startup")
@@ -104,11 +104,13 @@ extension TerminalTabManagerDependencyIsolationTests {
             for: tab.rootPaneId,
             serverID: tab.serverId,
             client: client,
-            startToken: startToken
+            startToken: startToken,
+            transport: transport
         )
 
-        #expect(plan.command == nil)
-        #expect(!plan.mayExecuteUserStartupAction)
+        #expect(plan.command == (transport == .eternalTerminal ? "tmux attach" : nil))
+        #expect(plan.mayExecuteUserStartupAction == (transport == .eternalTerminal))
+        #expect(manager.sessionState.paneState(for: tab.rootPaneId)?.startupActionReplayPending == true)
         #expect(await remoteSessions.availabilityProbeCount() == 0)
         manager.transportCoordinator.finishShellStart(
             for: tab.rootPaneId,
@@ -197,8 +199,8 @@ extension TerminalTabManagerDependencyIsolationTests {
         await manager.resetForTesting()
     }
 
-    @Test
-    func persistentStartupCommandRunsForCreateButNotReconnect() async throws {
+    @Test(arguments: [ShellTransport.ssh, .eternalTerminal])
+    func persistentStartupCommandRunsForCreateButNotReconnect(transport: ShellTransport) async throws {
         let probe = RemoteSessionProbe(
             backendIdentifier: .tmux,
             executable: try RemoteSessionExecutable(validating: "/usr/bin/tmux"),
@@ -236,7 +238,8 @@ extension TerminalTabManagerDependencyIsolationTests {
             for: tab.rootPaneId,
             serverID: tab.serverId,
             client: firstClient,
-            startToken: firstToken
+            startToken: firstToken,
+            transport: transport
         )
         manager.transportCoordinator.finishShellStart(
             for: tab.rootPaneId,
@@ -256,7 +259,8 @@ extension TerminalTabManagerDependencyIsolationTests {
             for: tab.rootPaneId,
             serverID: tab.serverId,
             client: reconnectClient,
-            startToken: reconnectToken
+            startToken: reconnectToken,
+            transport: transport
         )
 
         let requests = await remoteSessions.launchRequests()

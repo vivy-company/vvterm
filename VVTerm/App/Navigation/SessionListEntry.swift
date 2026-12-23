@@ -14,6 +14,15 @@ struct SessionListEntry: Identifiable {
         let status: SessionConnectionStatus
         let transport: ShellTransport
         let remoteSession: String
+
+        static func transport(for state: TerminalPaneState?, server: Server) -> ShellTransport {
+            let transport = state?.activeTransport ?? .ssh
+            // The runtime resets to SSH when detached. ET has no SSH fallback.
+            if transport == .ssh, state?.connectionState.isConnected != true, server.connectionMode == .eternalTerminal {
+                return .eternalTerminal
+            }
+            return transport
+        }
     }
 
     var statuses: [SessionConnectionStatus] {
@@ -49,7 +58,7 @@ struct SessionListEntry: Identifiable {
                      return Pane(id: paneID,
                                  title: tabManager.titleStore.displayTitle(forPane: paneID, fallback: tab.title) ?? tab.title,
                                  status: status ?? .ended,
-                                 transport: state?.activeTransport ?? .ssh,
+                                 transport: Pane.transport(for: state, server: server),
                                  remoteSession: (state?.remoteSessionStatus ?? .off).shortLabel(backendName: backend))
                  }, fileStatus: nil, path: nil)
         }

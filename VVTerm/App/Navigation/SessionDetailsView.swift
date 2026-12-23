@@ -13,7 +13,11 @@ struct SessionDetailsView: View {
             ForEach(entry.panes) { pane in
                 Section(pane.title) {
                     Text(pane.status.label)
-                    Text(verbatim: pane.transport.rawValue)
+                    if pane.transport == .eternalTerminal {
+                        Text("Eternal Terminal")
+                    } else {
+                        Text(verbatim: pane.transport.rawValue)
+                    }
                     if !pane.remoteSession.isEmpty { Text(pane.remoteSession) }
                 }
             }
